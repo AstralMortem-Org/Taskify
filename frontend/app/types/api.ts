@@ -30,6 +30,8 @@ export interface User extends Person {
   role: 'admin' | 'user'
   is_active: boolean
   email_notifications: boolean
+  // Whether AI assistants may connect with the API keys of the user.
+  mcp_enabled: boolean
   oauth_accounts: OAuthAccount[]
 }
 
@@ -293,10 +295,16 @@ export interface Integrations {
   github: GitHubConnection | null
 }
 
+export type ApiTokenAccess = 'read' | 'full'
+
 export interface ApiToken {
   id: string
   name: string
   created_at: string
+  access: ApiTokenAccess
+  is_enabled: boolean
+  // null: works until it is deleted.
+  expires_at: string | null
   last_used_at: string | null
 }
 

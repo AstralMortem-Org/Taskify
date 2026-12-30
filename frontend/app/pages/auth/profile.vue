@@ -5,7 +5,8 @@ useSeoMeta({ title: 'Profile' })
 const security = [
   { label: 'Change password', slot: 'password' as const },
   { label: 'Connected accounts', slot: 'oauth' as const },
-  { label: 'API tokens', slot: 'tokens' as const }
+  { label: 'API keys', slot: 'keys' as const },
+  { label: 'AI assistants (MCP)', slot: 'mcp' as const }
 ]
 </script>
 
@@ -29,8 +30,11 @@ const security = [
         <template #oauth>
           <ProfileOAuthAccounts class="px-1 pb-4" />
         </template>
-        <template #tokens>
-          <ProfileApiTokens class="px-1 pb-4" />
+        <template #keys>
+          <ProfileApiKeys class="px-1 pb-4" />
+        </template>
+        <template #mcp>
+          <ProfileMcp class="px-1 pb-4" />
         </template>
       </UAccordion>
     </div>
