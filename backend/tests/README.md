@@ -32,7 +32,7 @@ tests/
   users/
     domain/                 # entities, value objects, ids — plain `def`
     application/handlers/   # one file per handler — async
-    infrastructure/         # PwdlibHasher for real, JWT, GitHub client
+    infrastructure/         # PwdlibHasher for real, JWT, GitHub and Google clients
   health/
     application/            # readiness query handler — async
 ```

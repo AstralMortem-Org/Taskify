@@ -19,10 +19,13 @@ async function unlink(account: OAuthAccount) {
         class="flex items-center gap-3"
       >
         <UIcon
-          name="i-simple-icons-github"
+          :name="oauthProviders[account.provider].icon"
           class="size-6"
         />
-        <span class="min-w-0 flex-1 truncate">{{ account.account_email }}</span>
+        <span class="min-w-0 flex-1">
+          {{ oauthProviders[account.provider].label }}
+          <span class="block truncate text-sm text-muted">{{ account.account_email }}</span>
+        </span>
         <DeleteModal
           :title="t('profile.disconnectAccount')"
           question="confirm.disconnect"

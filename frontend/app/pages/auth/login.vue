@@ -43,7 +43,7 @@ async function onSubmit(event: FormSubmitEvent<{ login: string, password: string
           block
         />
         <USeparator :label="t('auth.or')" />
-        <GitHubButton />
+        <OAuthButtons />
       </div>
     </template>
   </UAuthForm>

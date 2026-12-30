@@ -1,6 +1,6 @@
 # Taskify
 
-Kanban boards in team workspaces with roles, public links and GitHub sign-in: FastAPI backend + Nuxt / Nuxt UI frontend, deployed as Docker images to the shared
+Kanban boards in team workspaces with roles, public links, GitHub and Google sign-in: FastAPI backend + Nuxt / Nuxt UI frontend, deployed as Docker images to the shared
 dev server (`devserver` repo): host nginx serves `/` from the `web`
 container and `/api/` from the `api` container, both behind Cloudflare.
 
@@ -52,13 +52,15 @@ A client-rendered SPA (`ssr: false`), built with `pnpm generate` and served by n
 | `app/utils/i18n.ts`, `i18n/locales/` | `t()` and the texts, in English and Ukrainian. Another language: its file, a line in `nuxt.config.ts` and one in `uiLocales`. Emails are in English |
 | `app/components/` | `board/` (view, column, task, members, labels), `task/` (parts of the card dialog), `nav/`, `profile/`, `workspace/` and shared pieces |
 | `app/types/api.ts` | Response types, kept by hand next to the backend schemas they mirror |
-| `app/pages/` | `/`, `/my-work`, `/boards/:id`, `/workspaces/:id`, `/invite`, `/public/:hash`, `/welcome`, `/auth/{login,signup,profile,forgot-password,forgot-password/verify,verify-email,github}` |
+| `app/pages/` | `/`, `/my-work`, `/boards/:id`, `/workspaces/:id`, `/invite`, `/public/:hash`, `/welcome`, `/auth/{login,signup,profile,forgot-password,forgot-password/verify,verify-email,github,google}` |
 
 Emails (password reset, email confirmation, invitations) are only logged until `EMAIL__SMTP_HOST` is set;
 the Celery worker then delivers them. Their links start with `APP__FRONTEND_URL`.
 
 GitHub sign-in needs `OAUTH__GITHUB_CLIENT_ID` and `OAUTH__GITHUB_CLIENT_SECRET`; the callback URL
 of the GitHub OAuth app and `OAUTH__GITHUB_REDIRECT_URL` are both `<origin>/auth/github`.
+Google sign-in needs the same three with `GOOGLE`, from an OAuth client of the type "Web application" in the Google Cloud
+console; its authorized redirect URI is `<origin>/auth/google`.
 Avatars and board background images need object storage (`STORAGE__*`).
 
 Card descriptions are Markdown. What the cards of a board show is set for everybody under Card look in the board header.
@@ -94,7 +96,7 @@ migrations share one concurrency group, so they never run compose at the same ti
    as `APP__FRONTEND_URL`.
 2. Give `web` that domain. It passes `/api/` on to `api`, so `api` needs none: delete the one generated for it, which
    also shows `/metrics` to everybody.
-3. Email, GitHub sign-in and file storage are off until their `EMAIL__*`, `OAUTH__*` and `STORAGE__*` variables
+3. Email, GitHub and Google sign-in and file storage are off until their `EMAIL__*`, `OAUTH__*` and `STORAGE__*` variables
    (`backend/env.example`) are set for `api` and `worker`.
 
 Logs, metrics, traces and profiles go to its observability stack, which has to be on (`OBSERVABILITY=true`). Errors go to the

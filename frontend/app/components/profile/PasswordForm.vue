@@ -22,7 +22,7 @@ async function onSubmit() {
   toast.add({ title: t('profile.passwordChanged'), color: 'success' })
 }
 
-// Accounts created through GitHub have no password their owner knows.
+// Accounts created through GitHub or Google have no password their owner knows.
 async function requestReset() {
   if (!await attempt(() => api('/auth/password-reset/request', { method: 'POST', body: { email: user.value?.email } }))) return
   toast.add({ title: t('profile.tokenSent'), color: 'success' })

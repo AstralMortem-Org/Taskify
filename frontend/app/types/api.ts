@@ -12,7 +12,7 @@ export interface OAuthUrl {
 
 export interface OAuthAccount {
   id: string
-  provider: 'github'
+  provider: 'github' | 'google'
   account_id: string
   account_email: string
 }

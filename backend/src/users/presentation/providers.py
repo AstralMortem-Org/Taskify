@@ -49,6 +49,7 @@ from users.application.ports.tokens import ITokens
 from users.application.ports.uow import IUserUnitOfWork
 from users.domain.enums import OAuthProvider
 from users.infrastructure.github_oauth import GitHubOAuthClient
+from users.infrastructure.google_oauth import GoogleOAuthClient
 from users.infrastructure.hasher import PwdlibHasher
 from users.infrastructure.jwt_tokens import JWTTokens
 from users.infrastructure.token_denylist import RedisRefreshTokenDenylist
@@ -95,10 +96,14 @@ RefreshTokenDenylistDep = Annotated[
 
 
 async def get_oauth_client(provider: OAuthProvider, config: ConfigDep):
-    """``provider`` is the path parameter of the OAuth routes; GitHub is the only one."""
-    if not config.oauth.github_client_id:
+    """``provider`` is the path parameter of the OAuth routes."""
+    client_id, client = {
+        OAuthProvider.GITHUB: (config.oauth.github_client_id, GitHubOAuthClient),
+        OAuthProvider.GOOGLE: (config.oauth.google_client_id, GoogleOAuthClient),
+    }[provider]
+    if not client_id:
         raise OAuthNotConfigured({"provider": provider.value})
-    return GitHubOAuthClient(config.oauth)
+    return client(config.oauth)
 
 
 OAuthClientDep = Annotated[IOAuthClient, Depends(get_oauth_client)]

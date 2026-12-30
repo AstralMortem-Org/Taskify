@@ -6,7 +6,7 @@ observability (structlog JSON logs, Prometheus, OpenTelemetry → Tempo,
 GlitchTip, Pyroscope) wired to the shared Grafana stack. Production runs under
 **gunicorn with uvicorn workers**.
 
-Modules: `users` (accounts, sessions, GitHub sign-in, profile, avatars),
+Modules: `users` (accounts, sessions, GitHub and Google sign-in, profile, avatars),
 `workspaces` (teams, roles, invitations), `boards` (boards, members, columns, cards),
 `notifications` (what people are told, in the app and by email), `files` (admin uploads) and `health`
 (liveness/readiness). Copy the shape of `users` for every new module.
@@ -96,7 +96,7 @@ nested delimiter:
 | `EMAIL__` | SMTP server and sender. Emails are only logged while `SMTP_HOST` is empty; otherwise the Celery worker sends them |
 | `HTTP__` | Shared outbound httpx client |
 | `JWT__` | Token secret/lifetimes |
-| `OAUTH__` | GitHub sign-in (disabled while `GITHUB_CLIENT_ID` is empty) |
+| `OAUTH__` | GitHub and Google sign-in (each disabled while its `…_CLIENT_ID` is empty) |
 | `CORS__` | Browser origins |
 | `STORAGE__` | S3 / MinIO (disabled while `BUCKET` is empty) |
 | `OBSERVABILITY__` | Service name, log level/format, OTLP, sampling, metrics, Sentry, Pyroscope |
@@ -137,7 +137,7 @@ Details in [ARCHITECTURE.md](ARCHITECTURE.md).
 | PUT | `/api/v1/auth/me/avatar` (multipart) | Bearer |
 | POST | `/api/v1/auth/password-reset/request` · `/password-reset/confirm` | — |
 | POST | `/api/v1/auth/email-verification/request` · `/confirm` | Bearer / — |
-| GET / POST | `/api/v1/auth/oauth/github/authorize` · `/oauth/github/callback` | — |
+| GET / POST | `/api/v1/auth/oauth/{github,google}/authorize` · `…/callback` | — |
 | DELETE | `/api/v1/auth/oauth/accounts/{id}` | Bearer |
 | GET | `/api/v1/users?search=` | Bearer |
 | GET | `/api/v1/users/{id}/avatar` | — redirects to storage |

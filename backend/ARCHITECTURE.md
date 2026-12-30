@@ -37,7 +37,7 @@ src/
   worker.py        Celery app (composition root for tasks)
   migrations/      Alembic; env.py imports every module's orm.py
   shared/          kernel — imports no module
-  users/           accounts, sessions, GitHub sign-in, profile (the reference module)
+  users/           accounts, sessions, GitHub and Google sign-in, profile (the reference module)
   workspaces/      teams: roles, invitations
   notifications/   what people are told, in the app and by email
   boards/          boards, members, lists, cards
@@ -80,7 +80,7 @@ pre-commit and CI).
 |---|---|
 | domain | `entities.py` (`User`, `OAuthAccount`), `value_objects.py` (`Email`, `HashedPassword`, `OAuthIdentity`), `ids.py`, `enums.py` (`UserRole`, `OAuthProvider`, `TokenType`), `tokens.py` (`TokenPayload`), `repository.py` (`IUserRepository`), `cache_keys.py` |
 | application | `commands.py`, `queries.py`, `exceptions.py` (`UserErrorCode`), `ports/` (`IUserUnitOfWork`, `IHasher`, `ITokens`, `IOAuthClient`, `IRefreshTokenDenylist`), `handlers/` — one file per use case |
-| infrastructure | `orm.py`, `repository.py`, `uow.py` (`SAUserUnitOfWork`), `hasher.py`, `jwt_tokens.py`, `github_oauth.py`, `token_denylist.py` |
+| infrastructure | `orm.py`, `repository.py`, `uow.py` (`SAUserUnitOfWork`), `hasher.py`, `jwt_tokens.py`, `github_oauth.py`, `google_oauth.py`, `token_denylist.py` |
 | presentation | `endpoints.py`, `schemas.py`, `providers.py`, `security.py` (bearer auth, role guards), `errors.py` |
 
 ### The `boards` module

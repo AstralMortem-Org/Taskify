@@ -8,7 +8,7 @@ states the rules that always apply. Where this file and the live code disagree,
 ## Project
 
 The **Taskify** API: a clean-architecture + CQRS FastAPI service for kanban
-boards. The `users` module (accounts, sessions, GitHub sign-in, profile) is the
+boards. The `users` module (accounts, sessions, GitHub and Google sign-in, profile) is the
 reference for every pattern; `boards` (boards, members, lists, cards) is the
 core of the product. Who may do what on a board lives in
 `boards/application/access.py`. Composition root: `src/main.py` (exposes `app`) and `src/worker.py` (Celery).

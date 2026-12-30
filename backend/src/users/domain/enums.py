@@ -8,6 +8,7 @@ class UserRole(StrEnum):
 
 class OAuthProvider(StrEnum):
     GITHUB = "github"
+    GOOGLE = "google"
 
 
 class TokenType(StrEnum):

@@ -88,6 +88,12 @@ class OAuthConfig(BaseSettings):
     )
     # Frontend page GitHub redirects back to, e.g. https://<app>/auth/github
     github_redirect_url: str = Field(default="", alias="GITHUB_REDIRECT_URL")
+    google_client_id: str = Field(default="", alias="GOOGLE_CLIENT_ID")
+    google_client_secret: SecretStr = Field(
+        default=SecretStr(""), alias="GOOGLE_CLIENT_SECRET"
+    )
+    # The same for Google: https://<app>/auth/google
+    google_redirect_url: str = Field(default="", alias="GOOGLE_REDIRECT_URL")
 
 
 class SMTPSecurity(StrEnum):
