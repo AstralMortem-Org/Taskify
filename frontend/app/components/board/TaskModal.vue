@@ -3,10 +3,12 @@ import type { ApiErrorBody, BoardList, Card, Label } from '~/types/api'
 
 const props = defineProps<{ card: Card, list: BoardList, lists: BoardList[], labels: Label[], boardKey: string, readonly?: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
-const { people, isOwner, editCard, moveCard, removeCard, addLabel } = useBoard()
+const { people, canManage, editCard, moveCard, removeCard, addLabel } = useBoard()
 const { detail, load } = useCard()
 const attempt = useErrorToast()
 const formId = useId()
+// Public boards show the card alone; people who may only view a board see all of it.
+const isPublic = computed(() => props.card.version === undefined)
 
 function savedState() {
   const { card } = props
@@ -36,7 +38,7 @@ function fill() {
 watch(open, async (isOpen) => {
   if (!isOpen) return
   fill()
-  if (props.readonly) return
+  if (isPublic.value) return
   const untouched = JSON.stringify(state)
   // The board may have been open for hours: show what the card looks like now.
   if (await attempt(() => load(props.card)) && JSON.stringify(state) === untouched) fill()
@@ -106,7 +108,7 @@ const tabs = computed(() => [
     v-model:open="open"
     :title="`${boardKey}-${card.number}`"
     :description="readonly ? 'Task' : 'Edit task'"
-    :ui="{ content: readonly ? 'max-w-xl' : 'max-w-4xl', footer: 'justify-end' }"
+    :ui="{ content: isPublic ? 'max-w-xl' : 'max-w-4xl', footer: 'justify-end' }"
     @after:leave="move"
   >
     <template #body>
@@ -125,7 +127,7 @@ const tabs = computed(() => [
         :state="state"
         :disabled="readonly"
         class="grid gap-6"
-        :class="{ 'md:grid-cols-[1fr_16rem]': !readonly }"
+        :class="{ 'md:grid-cols-[1fr_16rem]': !isPublic }"
         @submit="submit"
       >
         <div class="flex min-w-0 flex-col gap-4">
@@ -227,7 +229,7 @@ const tabs = computed(() => [
               />
             </div>
           </UFormField>
-          <template v-if="!readonly">
+          <template v-if="!isPublic">
             <UFormField
               label="Assigned to"
               name="assigned_to_id"
@@ -237,7 +239,7 @@ const tabs = computed(() => [
                 :items="assignees"
                 value-key="value"
                 placeholder="Nobody"
-                clear
+                :clear="!readonly"
                 class="w-full"
               />
             </UFormField>
@@ -256,7 +258,7 @@ const tabs = computed(() => [
       </UForm>
 
       <div
-        v-if="!readonly"
+        v-if="!isPublic"
         class="mt-6 flex flex-col gap-6 border-t border-default pt-6"
       >
         <template v-if="detail?.id === card.id">
@@ -288,7 +290,7 @@ const tabs = computed(() => [
       #footer
     >
       <DeleteModal
-        v-if="isOwner"
+        v-if="canManage"
         kind="task"
         :name="card.title"
         :action="() => removeCard(list, card)"

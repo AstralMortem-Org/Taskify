@@ -2,7 +2,7 @@
 definePageMeta({ middleware: 'auth', alias: '/boards/member/:id' })
 
 const route = useRoute()
-const { board, load } = useBoard()
+const { board, canEdit, load } = useBoard()
 const error = ref('')
 useSeoMeta({ title: () => board.value?.title ?? 'Board' })
 
@@ -19,6 +19,7 @@ onMounted(async () => {
   <BoardView
     v-if="board && board.id === route.params.id"
     :board="board"
+    :readonly="!canEdit"
   />
   <BoardUnavailable
     v-else

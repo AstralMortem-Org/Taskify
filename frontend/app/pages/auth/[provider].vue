@@ -9,8 +9,8 @@ const error = ref('')
 onMounted(async () => {
   const { code, state } = route.query
   try {
-    await completeOAuth(route.params.provider as string, String(code ?? ''), String(state ?? ''))
-    await navigateTo('/', { replace: true })
+    const target = await completeOAuth(route.params.provider as string, String(code ?? ''), String(state ?? ''))
+    await navigateTo(target, { replace: true })
   } catch (err) {
     error.value = apiErrorMessage(err, 'Sign-in was cancelled or has expired')
   }

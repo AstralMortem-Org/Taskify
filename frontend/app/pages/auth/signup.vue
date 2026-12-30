@@ -6,6 +6,7 @@ useSeoMeta({ title: 'Sign up' })
 
 const auth = useAuth()
 const attempt = useErrorToast()
+const route = useRoute()
 
 interface SignUp { email: string, username: string, full_name?: string, password: string, confirm: string }
 
@@ -23,7 +24,9 @@ function validate(state: Partial<SignUp>): FormError[] {
 
 async function onSubmit(event: FormSubmitEvent<SignUp>) {
   const { email, username, full_name = '', password } = event.data
-  if (await attempt(() => auth.register({ email, username, full_name, password }))) await navigateTo('/welcome')
+  if (!await attempt(() => auth.register({ email, username, full_name, password }))) return
+  const target = safeRedirect(route.query.redirect)
+  await navigateTo(target === '/' ? '/welcome' : target) // the home page has nothing to show yet
 }
 </script>
 
@@ -40,7 +43,7 @@ async function onSubmit(event: FormSubmitEvent<SignUp>) {
     <template #footer>
       <UButton
         label="Log In"
-        to="/auth/login"
+        :to="{ path: '/auth/login', query: route.query }"
         variant="link"
         block
       />

@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { Board } from '~/types/api'
+import type { ListedBoard } from '~/types/api'
 
-const props = defineProps<{ board: Board }>()
-const { user } = useAuth()
+const props = defineProps<{ board: ListedBoard }>()
 const { remove } = useBoards()
 const route = useRoute()
 const editing = ref(false)
@@ -13,7 +12,7 @@ const items = computed<DropdownMenuItem[]>(() => [
   { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => {
     editing.value = true
   } },
-  ...(props.board.owner_id === user.value?.id
+  ...(props.board.right === 'manage'
     ? [{ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => {
         deleting.value = true
       } }]
@@ -28,7 +27,10 @@ async function removeBoard() {
 
 <template>
   <div>
-    <UDropdownMenu :items="items">
+    <UDropdownMenu
+      v-if="board.right !== 'view'"
+      :items="items"
+    >
       <UButton
         icon="i-lucide-ellipsis"
         variant="ghost"

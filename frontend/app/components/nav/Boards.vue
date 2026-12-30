@@ -2,18 +2,14 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 
 const { user, logout } = useAuth()
-const { boards, load } = useBoards()
+const { load } = useBoards()
+const groups = useBoardGroups()
 const attempt = useErrorToast()
 
 const items: DropdownMenuItem[][] = [
   [{ label: 'Profile', icon: 'i-lucide-user', to: '/auth/profile' }],
   [{ label: 'Log out', icon: 'i-lucide-log-out', color: 'error', onSelect: () => logout() }]
 ]
-
-const sections = computed(() => [
-  { label: 'My Boards', boards: boards.value?.owned, canCreate: true, empty: 'No boards yet' },
-  { label: 'Joined Boards', boards: boards.value?.joined, canCreate: false, empty: 'Nobody has shared a board with you yet' }
-])
 
 onMounted(() => attempt(load))
 </script>
@@ -43,23 +39,26 @@ onMounted(() => attempt(load))
     </UDropdownMenu>
 
     <UCollapsible
-      v-for="section in sections"
-      :key="section.label"
+      v-for="group in groups"
+      :key="group.workspace?.id ?? group.name"
       default-open
     >
       <template #default="{ open }">
         <button
           type="button"
-          class="flex w-full cursor-pointer items-center justify-between rounded-md text-xl font-bold outline-primary focus-visible:outline-2"
+          class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left text-xl font-bold outline-primary focus-visible:outline-2"
         >
-          {{ section.label }}
-          <UIcon :name="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" />
+          <span class="min-w-0 truncate">{{ group.name }}</span>
+          <UIcon
+            :name="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+            class="shrink-0"
+          />
         </button>
       </template>
       <template #content>
         <ul class="flex flex-col gap-1 pt-2">
           <li
-            v-for="board in section.boards"
+            v-for="board in group.boards"
             :key="board.id"
             class="flex items-center gap-1"
           >
@@ -72,17 +71,14 @@ onMounted(() => attempt(load))
             </ULink>
             <BoardActions :board="board" />
           </li>
-          <li v-if="!section.boards">
-            <USkeleton class="h-9" />
-          </li>
           <li
-            v-else-if="!section.boards.length"
+            v-if="!group.boards.length"
             class="p-2 text-sm text-muted"
           >
-            {{ section.empty }}
+            No boards yet
           </li>
-          <li v-if="section.canCreate">
-            <BoardForm>
+          <li v-if="group.canCreate">
+            <BoardForm :workspace-id="group.workspace?.id">
               <UButton
                 label="Add board"
                 icon="i-lucide-plus"
@@ -92,8 +88,25 @@ onMounted(() => attempt(load))
               />
             </BoardForm>
           </li>
+          <li v-if="group.workspace">
+            <UButton
+              label="Members and settings"
+              :aria-label="`Members and settings of ${group.name}`"
+              icon="i-lucide-users"
+              color="neutral"
+              variant="ghost"
+              block
+              class="justify-start"
+              :to="`/workspaces/${group.workspace.id}`"
+            />
+          </li>
         </ul>
       </template>
     </UCollapsible>
+    <USkeleton
+      v-if="!groups"
+      class="h-24"
+    />
+    <WorkspaceForm v-else />
   </nav>
 </template>

@@ -2,34 +2,41 @@
 definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Boards' })
 
-const { boards } = useBoards()
-const sections = computed(() => [
-  { label: 'My Boards', boards: boards.value?.owned, own: true },
-  { label: 'Joined Boards', boards: boards.value?.joined, own: false }
-])
+const groups = useBoardGroups()
 </script>
 
 <template>
   <UCard class="rounded-4xl">
-    <div class="flex flex-col gap-8">
+    <h1 class="sr-only">
+      Boards
+    </h1>
+    <div
+      v-if="!groups"
+      class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      aria-label="Loading boards"
+      aria-busy="true"
+    >
+      <USkeleton
+        v-for="i in 3"
+        :key="i"
+        class="h-15 rounded-2xl"
+      />
+    </div>
+    <div
+      v-else
+      class="flex flex-col gap-8"
+    >
       <section
-        v-for="section in sections"
-        :key="section.label"
+        v-for="group in groups"
+        :key="group.workspace?.id ?? group.name"
         class="flex flex-col gap-4"
       >
-        <h1 class="border-b border-default pb-4 text-2xl font-bold">
-          {{ section.label }}
-        </h1>
+        <h2 class="border-b border-default pb-4 text-2xl font-bold wrap-anywhere">
+          {{ group.name }}
+        </h2>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          <template v-if="!section.boards">
-            <USkeleton
-              v-for="i in 3"
-              :key="i"
-              class="h-15 rounded-2xl"
-            />
-          </template>
           <NuxtLink
-            v-for="board in section.boards"
+            v-for="board in group.boards"
             :key="board.id"
             :to="`/boards/${board.id}`"
             class="truncate rounded-2xl bg-primary/5 p-4 text-center text-lg font-bold outline-primary hover:bg-primary/10 focus-visible:outline-2"
@@ -39,16 +46,16 @@ const sections = computed(() => [
           </NuxtLink>
         </div>
         <UEmpty
-          v-if="section.boards && !section.boards.length"
+          v-if="!group.boards.length"
           variant="naked"
-          :title="section.own ? 'No boards yet' : 'Nothing shared with you'"
-          :description="section.own ? 'Create your first board to start organizing tasks.' : 'Boards you are added to appear here.'"
+          title="No boards yet"
+          :description="group.canCreate ? 'Create the first board to start organizing tasks.' : 'Boards open to this workspace appear here.'"
         >
           <template
-            v-if="section.own"
+            v-if="group.canCreate"
             #actions
           >
-            <BoardForm>
+            <BoardForm :workspace-id="group.workspace?.id">
               <UButton
                 label="Add board"
                 icon="i-lucide-plus"

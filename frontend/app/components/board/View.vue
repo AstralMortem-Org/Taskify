@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import draggable from 'vuedraggable'
-import type { BoardList, PublicBoard } from '~/types/api'
+import type { BoardDetail, BoardList, PublicBoard } from '~/types/api'
 
-const props = defineProps<{ board: PublicBoard, readonly?: boolean }>()
+const props = defineProps<{ board: PublicBoard | BoardDetail, readonly?: boolean }>()
 const { addList, saveListPosition } = useBoard()
 const attempt = useErrorToast()
 const adding = ref(false)
@@ -42,10 +42,16 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
         </UPopover>
       </div>
       <div
-        v-if="!readonly"
+        v-if="'people' in board"
         class="flex shrink-0 items-center gap-2"
       >
-        <BoardLabels />
+        <UBadge
+          v-if="readonly"
+          label="View only"
+          color="neutral"
+          variant="subtle"
+        />
+        <BoardLabels v-else />
         <BoardMembers />
       </div>
     </div>

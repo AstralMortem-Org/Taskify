@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { board, isOwner, addLabel, editLabel, removeLabel } = useBoard()
+const { board, canManage, addLabel, editLabel, removeLabel } = useBoard()
 const attempt = useErrorToast()
 const name = ref('')
 
@@ -44,7 +44,7 @@ async function add() {
             @update:model-value="value => String(value).trim() && attempt(() => editLabel(label, { name: String(value), color: label.color }))"
           />
           <DeleteModal
-            v-if="isOwner"
+            v-if="canManage"
             kind="label"
             :name="label.name"
             :action="() => removeLabel(label)"

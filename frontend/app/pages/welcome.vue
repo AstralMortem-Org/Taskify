@@ -25,7 +25,7 @@ async function finish() {
   saving.value = true
   let path = ''
   await attempt(async () => {
-    const board = await create({ title: state.board, description: null, background: null })
+    const board = await create({ title: state.board, description: null, background: null, workspace_id: null, is_shared: true })
     path = `/boards/${board.id}`
     let first: BoardList | undefined
     for (const title of filled(state.lists)) {

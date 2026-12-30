@@ -14,7 +14,7 @@ const fields: AuthFormField[] = [
 
 async function onSubmit(event: FormSubmitEvent<{ email: string }>) {
   if (!await attempt(() => api('/auth/password-reset/request', { method: 'POST', body: event.data }))) return
-  toast.add({ title: 'If that email is registered, a reset token is on its way.', color: 'success' })
+  toast.add({ title: 'If that email is registered, a reset link is on its way.', color: 'success' })
   await navigateTo('/auth/forgot-password/verify')
 }
 </script>
@@ -22,9 +22,9 @@ async function onSubmit(event: FormSubmitEvent<{ email: string }>) {
 <template>
   <UAuthForm
     title="Forgot Password"
-    description="We'll email you a token to reset your password."
+    description="We'll email you a link to reset your password."
     :fields="fields"
-    :submit="{ label: 'Send reset token' }"
+    :submit="{ label: 'Send reset link' }"
     loading-auto
     @submit="onSubmit"
   >

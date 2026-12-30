@@ -1,33 +1,43 @@
-import type { Board, BoardFields, Boards } from '~/types/api'
+import type { Board, BoardFields, ListedBoard, NewBoardFields } from '~/types/api'
 
 // The boards listed in the navigation and on the home page.
 export function useBoards() {
   const api = useApi()
-  const boards = useState<Boards | null>('boards', () => null)
+  const boards = useState<ListedBoard[] | null>('boards', () => null)
+  const { load: loadWorkspaces } = useWorkspaces()
 
   async function load() {
-    boards.value = await api<Boards>('/boards')
+    const [listed] = await Promise.all([api<ListedBoard[]>('/boards'), loadWorkspaces()])
+    boards.value = listed
   }
 
-  async function create(body: BoardFields) {
+  async function create(body: NewBoardFields) {
     const board = await api<Board>('/boards', { method: 'POST', body })
-    boards.value?.owned.unshift(board)
+    await load() // the first board brings a workspace with it
     return board
   }
 
-  async function edit(id: string, body: BoardFields) {
-    const board = await api<Board>(`/boards/${id}`, { method: 'PUT', body })
-    for (const listed of [...boards.value?.owned ?? [], ...boards.value?.joined ?? []]) {
-      if (listed.id === id) Object.assign(listed, board)
-    }
+  function update(board: Board) {
+    const listed = boards.value?.find(item => item.id === board.id)
+    if (listed) Object.assign(listed, board)
     const { board: open } = useBoard()
-    if (open.value?.id === id) Object.assign(open.value, board)
+    if (open.value?.id === board.id) Object.assign(open.value, board)
+  }
+
+  async function edit(id: string, body: BoardFields) {
+    update(await api<Board>(`/boards/${id}`, { method: 'PUT', body }))
+  }
+
+  async function moveToWorkspace(id: string, workspaceId: string) {
+    update(await api<Board>(`/boards/${id}/workspace`, { method: 'PUT', body: { workspace_id: workspaceId } }))
+    const { board: open, load: reload } = useBoard()
+    if (open.value?.id === id) await reload(id) // other people can open it now
   }
 
   async function remove(id: string) {
     await api(`/boards/${id}`, { method: 'DELETE' })
-    if (boards.value) boards.value.owned = boards.value.owned.filter(board => board.id !== id)
+    boards.value = boards.value?.filter(board => board.id !== id) ?? null
   }
 
-  return { boards, load, create, edit, remove }
+  return { boards, load, create, edit, moveToWorkspace, remove }
 }

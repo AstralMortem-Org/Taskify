@@ -1,48 +1,23 @@
 <script setup lang="ts">
-import type { Person } from '~/types/api'
+import type { BoardPerson, BoardRole } from '~/types/api'
 
-const { board, isOwner, addMember, removeMember, setVisibility } = useBoard()
-const api = useApi()
+const { board, canManage, setMember, removeMember, setVisibility } = useBoard()
+const { workspaces } = useWorkspaces()
 const toast = useToast()
 const attempt = useErrorToast()
 
-const term = ref('')
-const found = ref<Person[]>([])
-const searching = ref(false)
+const roles: { label: string, value: BoardRole }[] = [
+  { label: 'Editor', value: 'editor' },
+  { label: 'Viewer', value: 'viewer' }
+]
+const workspaceName = computed(() => workspaces.value?.find(workspace => workspace.id === board.value?.workspace_id)?.name)
+const added = computed(() => board.value?.people.filter(person => person.role || person.id === board.value?.owner_id).map(person => person.id) ?? [])
 
-watch(term, (text, _, onCleanup) => {
-  let stale = false
-  found.value = []
-  searching.value = text.trim().length >= 2
-  if (!searching.value) return
-  const timer = setTimeout(async () => {
-    const people = await api<Person[]>('/users', { query: { search: text.trim() } }).catch(() => [])
-    if (stale) return
-    found.value = people
-    searching.value = false
-  }, 300)
-  onCleanup(() => {
-    stale = true
-    clearTimeout(timer)
-  })
-})
-
-const candidates = computed(() => found.value
-  .filter(person => !board.value?.members.some(member => member.id === person.id))
-  .map(person => ({
-    person,
-    label: personName(person),
-    description: person.email,
-    avatar: { src: avatarSrc(person), alt: personName(person) }
-  })))
-
-// Only a trigger to add somebody: emptied again so that the picker shows its placeholder.
-const picked = ref<typeof candidates.value[number]>()
-watch(picked, async (item) => {
-  if (!item) return
-  if (await attempt(() => addMember(item.person))) term.value = ''
-  picked.value = undefined
-})
+function standing(person: BoardPerson) {
+  if (person.id === board.value?.owner_id) return 'Owner'
+  if (person.role) return person.role === 'editor' ? 'Editor' : 'Viewer'
+  return person.right === 'manage' ? 'Workspace admin' : person.right === 'edit' ? 'Workspace member' : 'Workspace viewer'
+}
 
 const publicLink = computed(() => `${location.origin}/public/${board.value?.public_hash}`)
 
@@ -69,7 +44,7 @@ function copyLink() {
         size="sm"
       >
         <UserAvatar
-          v-for="person in [board.owner, ...board.members]"
+          v-for="person in board.people"
           :key="person.id"
           :person="person"
         />
@@ -78,69 +53,63 @@ function copyLink() {
 
     <template #body>
       <div class="flex flex-col gap-6">
-        <USelectMenu
-          v-if="isOwner"
-          v-model:search-term="term"
-          v-model="picked"
-          :items="candidates"
-          :loading="searching"
-          ignore-filter
-          icon="i-lucide-user-plus"
+        <PersonPicker
+          v-if="canManage"
           placeholder="Add a member"
-          :search-input="{ placeholder: 'Search by email or username' }"
-          class="w-full"
-        >
-          <template #empty>
-            {{ term.trim().length < 2 ? 'Type at least 2 characters' : searching ? 'Searching…' : 'Nobody found' }}
-          </template>
-        </USelectMenu>
+          :exclude="added"
+          :add="person => setMember(person, 'editor')"
+        />
 
         <ul class="flex flex-col gap-3">
-          <li
-            v-for="person in [board.owner, ...board.members]"
+          <PersonRow
+            v-for="person in board.people"
             :key="person.id"
-            class="flex items-center gap-3"
+            :person="person"
           >
-            <UserAvatar
-              :person="person"
-              size="xl"
-            />
-            <div class="min-w-0 flex-1">
-              <p class="truncate font-semibold">
-                {{ personName(person) }}
-              </p>
-              <p class="truncate text-sm text-muted">
-                {{ person.email }}
-              </p>
-            </div>
+            <template v-if="canManage && person.role && person.id !== board.owner_id">
+              <USelect
+                :model-value="person.role"
+                :items="roles"
+                :aria-label="`Role of ${personName(person)}`"
+                class="w-28"
+                @update:model-value="role => attempt(() => setMember(person, role))"
+              />
+              <UButton
+                icon="i-lucide-user-minus"
+                color="error"
+                variant="ghost"
+                loading-auto
+                :aria-label="`Remove ${personName(person)}`"
+                @click="() => attempt(() => removeMember(person))"
+              />
+            </template>
             <UBadge
-              v-if="person.id === board.owner_id"
-              label="Owner"
+              v-else
+              :label="standing(person)"
               variant="subtle"
+              :color="person.id === board.owner_id ? 'primary' : 'neutral'"
             />
-            <UButton
-              v-else-if="isOwner"
-              icon="i-lucide-user-minus"
-              color="error"
-              variant="ghost"
-              loading-auto
-              :aria-label="`Remove ${personName(person)}`"
-              @click="() => attempt(() => removeMember(person))"
-            />
-          </li>
+          </PersonRow>
         </ul>
 
         <div
-          v-if="isOwner || board.is_public"
-          class="flex flex-col gap-3 border-t border-default pt-4"
+          v-if="canManage || board.is_public"
+          class="flex flex-col gap-4 border-t border-default pt-4"
         >
-          <USwitch
-            v-if="isOwner"
-            :model-value="board.is_public"
-            label="Public link"
-            description="Anybody with the link can view this board."
-            @update:model-value="value => attempt(() => setVisibility(value))"
-          />
+          <template v-if="canManage">
+            <USwitch
+              :model-value="board.is_shared"
+              :label="`Open to ${workspaceName ?? 'the workspace'}`"
+              description="Its members can edit this board and its viewers can read it. Admins always can."
+              @update:model-value="value => attempt(() => setVisibility({ is_shared: value }))"
+            />
+            <USwitch
+              :model-value="board.is_public"
+              label="Public link"
+              description="Anybody with the link can view this board."
+              @update:model-value="value => attempt(() => setVisibility({ is_public: value }))"
+            />
+          </template>
           <div
             v-if="board.is_public"
             class="flex gap-2"

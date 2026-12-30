@@ -3,7 +3,7 @@ import type { Card } from '~/types/api'
 
 const props = defineProps<{ card: Card }>()
 const { detail, addAttachment, removeAttachment, download } = useCard()
-const { isOwner } = useBoard()
+const { canEdit, canManage } = useBoard()
 const { user } = useAuth()
 const attempt = useErrorToast()
 const input = useTemplateRef('input')
@@ -31,6 +31,7 @@ async function upload() {
         Files
       </h3>
       <UButton
+        v-if="canEdit"
         label="Attach"
         icon="i-lucide-paperclip"
         color="neutral"
@@ -67,7 +68,7 @@ async function upload() {
         />
         <span class="ml-auto shrink-0 text-xs text-muted">{{ size.format(file.size) }}</span>
         <DeleteModal
-          v-if="isOwner || file.uploaded_by_id === user?.id"
+          v-if="canManage || (canEdit && file.uploaded_by_id === user?.id)"
           kind="file"
           :name="file.filename"
           :action="() => removeAttachment(card, file)"

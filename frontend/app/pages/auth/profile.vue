@@ -15,6 +15,7 @@ const security = [
         Profile
       </h1>
       <USeparator label="Profile info" />
+      <ProfileVerifyEmail />
       <ProfileAvatar />
       <ProfileForm />
       <USeparator label="Security" />

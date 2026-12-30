@@ -36,7 +36,7 @@ async function onSubmit(event: FormSubmitEvent<{ login: string, password: string
       <div class="flex flex-col gap-4">
         <UButton
           label="Sign Up"
-          to="/auth/signup"
+          :to="{ path: '/auth/signup', query: route.query }"
           variant="link"
           block
         />

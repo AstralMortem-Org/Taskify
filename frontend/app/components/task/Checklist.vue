@@ -3,6 +3,7 @@ import type { Card } from '~/types/api'
 
 const props = defineProps<{ card: Card }>()
 const { detail, addItem, editItem, removeItem } = useCard()
+const { canEdit } = useBoard()
 const attempt = useErrorToast()
 const title = ref('')
 const done = computed(() => detail.value?.checklist.filter(item => item.is_done).length ?? 0)
@@ -42,11 +43,13 @@ async function add() {
         <UCheckbox
           :model-value="item.is_done"
           :label="item.title"
+          :disabled="!canEdit"
           class="min-w-0 flex-1"
           :ui="{ label: item.is_done ? 'wrap-anywhere text-muted line-through' : 'wrap-anywhere' }"
           @update:model-value="value => attempt(() => editItem(card, item, { is_done: value === true }))"
         />
         <UButton
+          v-if="canEdit"
           icon="i-lucide-x"
           color="neutral"
           variant="ghost"
@@ -57,6 +60,7 @@ async function add() {
       </li>
     </ul>
     <form
+      v-if="canEdit"
       class="flex gap-2"
       @submit.prevent="add"
     >

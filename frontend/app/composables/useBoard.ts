@@ -1,12 +1,12 @@
-import type { Board, BoardDetail, BoardList, Card, CardFields, Label, LabelFields, Person } from '~/types/api'
+import type { Board, BoardDetail, BoardList, BoardRole, Card, CardFields, Label, LabelFields, Person } from '~/types/api'
 
 // The board open on the board page.
 export function useBoard() {
   const api = useApi()
-  const { user } = useAuth()
   const board = useState<BoardDetail | null>('board', () => null)
-  const people = computed(() => board.value ? [board.value.owner, ...board.value.members] : [])
-  const isOwner = computed(() => !!board.value && board.value.owner_id === user.value?.id)
+  const people = computed(() => board.value?.people ?? [])
+  const canManage = computed(() => board.value?.right === 'manage')
+  const canEdit = computed(() => canManage.value || board.value?.right === 'edit')
 
   async function load(id: string) {
     if (board.value?.id !== id) board.value = null
@@ -23,19 +23,23 @@ export function useBoard() {
     }
   }
 
-  async function setVisibility(isPublic: boolean) {
-    const id = board.value!.id
-    Object.assign(board.value!, await api<Board>(`/boards/${id}/visibility`, { method: 'PUT', body: { is_public: isPublic } }))
+  // These change who can open the board, which only the server can tell.
+  async function setVisibility(changes: Partial<Pick<Board, 'is_public' | 'is_shared'>>) {
+    const { id, is_public, is_shared } = board.value!
+    await api(`/boards/${id}/visibility`, { method: 'PUT', body: { is_public, is_shared, ...changes } })
+    await load(id)
   }
 
-  async function addMember(person: Person) {
-    await api(`/boards/${board.value!.id}/members/${person.id}`, { method: 'PUT' })
-    board.value!.members.push(person)
+  async function setMember(person: Person, role: BoardRole) {
+    const { id } = board.value!
+    await api(`/boards/${id}/members/${person.id}`, { method: 'PUT', body: { role } })
+    await load(id)
   }
 
   async function removeMember(person: Person) {
-    await api(`/boards/${board.value!.id}/members/${person.id}`, { method: 'DELETE' })
-    board.value!.members = board.value!.members.filter(member => member.id !== person.id)
+    const { id } = board.value!
+    await api(`/boards/${id}/members/${person.id}`, { method: 'DELETE' })
+    await load(id)
   }
 
   async function addList(title: string) {
@@ -108,7 +112,7 @@ export function useBoard() {
   }
 
   return {
-    board, people, isOwner, load, setVisibility, addMember, removeMember,
+    board, people, canEdit, canManage, load, setVisibility, setMember, removeMember,
     addList, renameList, removeList, saveListPosition, moveList,
     addLabel, editLabel, removeLabel,
     addCard, editCard, removeCard, saveCardPosition, moveCard

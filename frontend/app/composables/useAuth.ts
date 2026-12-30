@@ -1,6 +1,7 @@
 import type { OAuthUrl, Tokens, User } from '~/types/api'
 
 const OAUTH_STATE_KEY = 'oauth_state'
+const OAUTH_REDIRECT_KEY = 'oauth_redirect'
 
 let refreshing: Promise<boolean> | null = null
 
@@ -67,12 +68,14 @@ export function useAuth() {
     await fetchUser()
   }
 
-  async function startOAuth(provider: string) {
+  async function startOAuth(provider: string, redirect: string) {
     const { authorization_url, state } = await useApi()<OAuthUrl>(`/auth/oauth/${provider}/authorize`)
     sessionStorage.setItem(OAUTH_STATE_KEY, state)
+    sessionStorage.setItem(OAUTH_REDIRECT_KEY, redirect)
     await navigateTo(authorization_url, { external: true })
   }
 
+  // Resolves to where the user was going.
   async function completeOAuth(provider: string, code: string, state: string) {
     // The state must come from this browser, or a stranger's link could sign us in to their account.
     const expected = sessionStorage.getItem(OAUTH_STATE_KEY)
@@ -80,15 +83,16 @@ export function useAuth() {
     if (!state || state !== expected) throw new Error('OAuth state mismatch')
     setTokens(await useApi()<Tokens>(`/auth/oauth/${provider}/callback`, { method: 'POST', body: { code, state } }))
     await fetchUser()
+    return safeRedirect(sessionStorage.getItem(OAUTH_REDIRECT_KEY))
   }
 
-  async function logout() {
+  async function logout(redirect?: string) {
     if (refreshToken.value) {
       await useApi()('/auth/logout', { method: 'POST', body: { refresh_token: refreshToken.value } }).catch(() => {})
     }
     clear()
-    clearNuxtState(['boards', 'board'])
-    await navigateTo('/auth/login')
+    clearNuxtState(['workspaces', 'boards', 'board', 'card'])
+    await navigateTo({ path: '/auth/login', query: { redirect } })
   }
 
   return {

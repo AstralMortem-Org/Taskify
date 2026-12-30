@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { startOAuth } = useAuth()
+const route = useRoute()
 const attempt = useErrorToast()
 </script>
 
@@ -11,6 +12,6 @@ const attempt = useErrorToast()
     variant="outline"
     block
     loading-auto
-    @click="() => attempt(() => startOAuth('github'))"
+    @click="() => attempt(() => startOAuth('github', safeRedirect(route.query.redirect)))"
   />
 </template>

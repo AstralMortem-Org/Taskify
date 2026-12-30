@@ -1,4 +1,4 @@
-// Mirrors backend/src/{users,boards}/presentation/schemas.py
+// Mirrors backend/src/{users,workspaces,boards}/presentation/schemas.py
 export interface Tokens {
   access_token: string
   refresh_token: string
@@ -23,12 +23,39 @@ export interface Person {
   username: string
   full_name: string | null
   avatar_url: string | null
+  email_verified: boolean
 }
 
 export interface User extends Person {
   role: 'admin' | 'user'
   is_active: boolean
   oauth_accounts: OAuthAccount[]
+}
+
+export type WorkspaceRole = 'admin' | 'member' | 'viewer'
+
+export interface Workspace {
+  id: string
+  name: string
+  // Of the current user.
+  role: WorkspaceRole
+}
+
+export interface WorkspaceMember extends Person {
+  role: WorkspaceRole
+}
+
+export interface Invitation {
+  id: string
+  email: string
+  role: WorkspaceRole
+  expires_at: string
+}
+
+export interface WorkspaceDetail extends Workspace {
+  members: WorkspaceMember[]
+  // Only admins get these.
+  invitations: Invitation[]
 }
 
 export interface Board {
@@ -38,13 +65,25 @@ export interface Board {
   description: string | null
   background: string | null
   owner_id: string
+  workspace_id: string
+  // Open to the whole workspace.
+  is_shared: boolean
   is_public: boolean
   public_hash: string | null
 }
 
-export interface Boards {
-  owned: Board[]
-  joined: Board[]
+export type BoardRole = 'editor' | 'viewer'
+export type Right = 'view' | 'edit' | 'manage'
+
+export interface ListedBoard extends Board {
+  // Of the current user.
+  right: Right
+}
+
+export interface BoardPerson extends Person {
+  right: Right
+  // null: here through the workspace.
+  role: BoardRole | null
 }
 
 export type CardType = 'task' | 'story' | 'bug'
@@ -142,12 +181,12 @@ export interface PublicBoard {
   labels: Label[]
 }
 
-export interface BoardDetail extends Board, PublicBoard {
-  owner: Person
-  members: Person[]
+export interface BoardDetail extends ListedBoard, PublicBoard {
+  people: BoardPerson[]
 }
 
 export type BoardFields = Pick<Board, 'title' | 'description' | 'background'> & { key?: string | null }
+export type NewBoardFields = BoardFields & { workspace_id: string | null, is_shared: boolean }
 export type LabelFields = Omit<Label, 'id'>
 export type CardFields = Omit<Card, 'id' | 'number' | 'counts'>
 

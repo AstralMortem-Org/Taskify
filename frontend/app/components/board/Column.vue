@@ -4,7 +4,7 @@ import draggable from 'vuedraggable'
 import type { BoardList, Card, Label } from '~/types/api'
 
 const props = defineProps<{ list: BoardList, lists: BoardList[], background: string | null, labels: Label[], boardKey: string, readonly?: boolean }>()
-const { isOwner, renameList, removeList, moveList, addCard, saveCardPosition } = useBoard()
+const { canManage, renameList, removeList, moveList, addCard, saveCardPosition } = useBoard()
 const attempt = useErrorToast()
 const renaming = ref(false)
 const deleting = ref(false)
@@ -20,7 +20,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     { label: 'Move back', icon: 'i-lucide-arrow-left', disabled: index.value === 0, onSelect: () => move(-1) },
     { label: 'Move forward', icon: 'i-lucide-arrow-right', disabled: index.value === props.lists.length - 1, onSelect: () => move(1) }
   ],
-  isOwner.value
+  canManage.value
     ? [{ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => {
         deleting.value = true
       } }]

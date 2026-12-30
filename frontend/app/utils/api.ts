@@ -1,11 +1,26 @@
 import type { ApiErrorBody, Person } from '~/types/api'
 
+// For errors whose code alone does not tell the user what to do.
+const messages: Record<string, string> = {
+  attachment_too_large: 'Files can be up to 10 MB',
+  board_is_read_only: 'You can only view this board',
+  board_owner_required: 'Only people who manage this board can do that',
+  cannot_create_boards_here: 'You cannot add boards to this workspace',
+  email_not_verified: 'An account with this email exists, but the email is not confirmed. Log in with your password and confirm it in your profile first.',
+  invitation_closed: 'This invitation has expired or was already used',
+  invitation_for_another_email: 'This invitation was sent to another email address',
+  last_workspace_admin: 'A workspace needs at least one admin',
+  workspace_admin_required: 'Only admins of the workspace can do that',
+  workspace_not_empty: 'Delete or move the boards of this workspace first'
+}
+
 export function apiErrorMessage(err: unknown, fallback = 'Something went wrong') {
   const data = (err as { data?: ApiErrorBody })?.data
   if (data?.error?.code === 'user_already_exists') {
     return `This ${'username' in data.error.extra ? 'username' : 'email'} is already taken`
   }
-  if (data?.error?.code === 'attachment_too_large') return 'Files can be up to 10 MB'
+  const known = data?.error && messages[data.error.code]
+  if (known) return known
   const detail = data?.detail
   const message = data?.error?.code ?? (Array.isArray(detail) ? detail[0]?.msg : detail)
   if (!message) return fallback

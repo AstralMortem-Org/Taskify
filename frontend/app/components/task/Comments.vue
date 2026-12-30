@@ -4,7 +4,7 @@ import type { Card, CardComment } from '~/types/api'
 
 const props = defineProps<{ card: Card }>()
 const { detail, addComment, editComment, removeComment } = useCard()
-const { people, isOwner } = useBoard()
+const { people, canEdit, canManage } = useBoard()
 const { user } = useAuth()
 const attempt = useErrorToast()
 
@@ -49,6 +49,7 @@ async function saveEdited() {
     class="flex flex-col gap-4"
   >
     <form
+      v-if="canEdit"
       class="flex flex-col gap-2"
       @submit.prevent="add"
     >
@@ -83,6 +84,12 @@ async function saveEdited() {
       </div>
     </form>
 
+    <p
+      v-if="!canEdit && !detail.comments.length"
+      class="text-sm text-muted"
+    >
+      No comments yet.
+    </p>
     <article
       v-for="comment in detail.comments.toReversed()"
       :key="comment.id"
@@ -146,7 +153,7 @@ async function saveEdited() {
           </p>
           <div class="flex gap-3">
             <UButton
-              v-if="comment.author_id === user?.id"
+              v-if="canEdit && comment.author_id === user?.id"
               label="Edit"
               color="neutral"
               variant="link"
@@ -155,7 +162,7 @@ async function saveEdited() {
               @click="startEditing(comment)"
             />
             <DeleteModal
-              v-if="isOwner || comment.author_id === user?.id"
+              v-if="canManage || (canEdit && comment.author_id === user?.id)"
               kind="comment"
               :name="comment.body.slice(0, 80)"
               :action="() => removeComment(card, comment)"
