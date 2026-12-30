@@ -16,8 +16,8 @@ function save(email_notifications: boolean) {
   <USwitch
     v-if="user"
     :model-value="user.email_notifications"
-    label="Email me what I have not read"
-    :description="user.email_verified ? 'Mentions, assignments, due dates and changes to cards you watch.' : 'Starts once your email address is confirmed.'"
+    :label="t('profile.emailMe')"
+    :description="user.email_verified ? t('profile.emailMeText') : t('profile.emailMeLater')"
     @update:model-value="save"
   />
 </template>

@@ -67,7 +67,7 @@ function onMove(event: PointerEvent) {
             :x="LEFT - 8"
             :y="y(tick) + 4"
             text-anchor="end"
-          >{{ tick.toLocaleString() }}</text>
+          >{{ tick.toLocaleString(dateLocale()) }}</text>
         </template>
         <text
           v-for="tick in xTicks"

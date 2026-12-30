@@ -1,11 +1,12 @@
 import type { CardComment, LinkKind, ListCategory, CardPriority, CardType, FoundCard, Label, Person } from '~/types/api'
 
+// The labels are getters, as the language is known only once the app runs.
 export const cardTypes: Record<CardType, { label: string, icon: string, color: string }> = {
-  epic: { label: 'Epic', icon: 'i-lucide-zap', color: 'text-secondary' },
-  task: { label: 'Task', icon: 'i-lucide-square-check', color: 'text-primary' },
-  story: { label: 'Story', icon: 'i-lucide-bookmark', color: 'text-success' },
-  bug: { label: 'Bug', icon: 'i-lucide-bug', color: 'text-error' },
-  subtask: { label: 'Subtask', icon: 'i-lucide-corner-down-right', color: 'text-primary' }
+  epic: { get label() { return t('cardType.epic') }, icon: 'i-lucide-zap', color: 'text-secondary' },
+  task: { get label() { return t('cardType.task') }, icon: 'i-lucide-square-check', color: 'text-primary' },
+  story: { get label() { return t('cardType.story') }, icon: 'i-lucide-bookmark', color: 'text-success' },
+  bug: { get label() { return t('cardType.bug') }, icon: 'i-lucide-bug', color: 'text-error' },
+  subtask: { get label() { return t('cardType.subtask') }, icon: 'i-lucide-corner-down-right', color: 'text-primary' }
 }
 
 // Epics hold tasks, tasks hold subtasks.
@@ -14,22 +15,22 @@ export function cardLevel(type: CardType) {
 }
 
 export const listCategories: Record<ListCategory, { label: string, icon: string }> = {
-  todo: { label: 'To do', icon: 'i-lucide-circle' },
-  in_progress: { label: 'In progress', icon: 'i-lucide-circle-dot' },
-  done: { label: 'Done', icon: 'i-lucide-circle-check' }
+  todo: { get label() { return t('category.todo') }, icon: 'i-lucide-circle' },
+  in_progress: { get label() { return t('category.in_progress') }, icon: 'i-lucide-circle-dot' },
+  done: { get label() { return t('category.done') }, icon: 'i-lucide-circle-check' }
 }
 
 export function describeLink(kind: LinkKind, isSource: boolean) {
-  if (kind === 'relates') return 'relates to'
-  if (kind === 'blocks') return isSource ? 'blocks' : 'is blocked by'
-  return isSource ? 'duplicates' : 'is duplicated by'
+  if (kind === 'relates') return t('link.relates')
+  if (kind === 'blocks') return isSource ? t('link.blocks') : t('link.blockedBy')
+  return isSource ? t('link.duplicates') : t('link.duplicatedBy')
 }
 
 export const cardPriorities: Record<CardPriority, { label: string, icon: string, color: string }> = {
-  low: { label: 'Low', icon: 'i-lucide-chevron-down', color: 'text-muted' },
-  medium: { label: 'Medium', icon: 'i-lucide-equal', color: 'text-muted' },
-  high: { label: 'High', icon: 'i-lucide-chevron-up', color: 'text-warning' },
-  urgent: { label: 'Urgent', icon: 'i-lucide-chevrons-up', color: 'text-error' }
+  low: { get label() { return t('priority.low') }, icon: 'i-lucide-chevron-down', color: 'text-muted' },
+  medium: { get label() { return t('priority.medium') }, icon: 'i-lucide-equal', color: 'text-muted' },
+  high: { get label() { return t('priority.high') }, icon: 'i-lucide-chevron-up', color: 'text-warning' },
+  urgent: { get label() { return t('priority.urgent') }, icon: 'i-lucide-chevrons-up', color: 'text-error' }
 }
 
 // Turns { task: { label, icon } } into items for a select.
@@ -54,7 +55,7 @@ export function mentionParts(body: CardComment['body'], people: Person[]) {
 }
 
 export function formatMoment(date: string) {
-  return new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+  return new Date(date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 export function cardLink(card: FoundCard) {
@@ -63,8 +64,4 @@ export function cardLink(card: FoundCard) {
 
 export function sumEstimates(cards: { estimate?: number | null }[]) {
   return cards.reduce((sum, card) => sum + (card.estimate ?? 0), 0)
-}
-
-export function countOf(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`
 }

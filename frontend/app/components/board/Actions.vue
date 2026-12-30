@@ -9,11 +9,11 @@ const editing = ref(false)
 const deleting = ref(false)
 
 const items = computed<DropdownMenuItem[]>(() => [
-  { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => {
+  { label: t('common.edit'), icon: 'i-lucide-pencil', onSelect: () => {
     editing.value = true
   } },
   ...(props.board.right === 'manage'
-    ? [{ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => {
+    ? [{ label: t('common.delete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => {
         deleting.value = true
       } }]
     : [])
@@ -33,8 +33,9 @@ async function removeBoard() {
     >
       <UButton
         icon="i-lucide-ellipsis"
+        color="neutral"
         variant="ghost"
-        :aria-label="`Actions for ${board.title}`"
+        :aria-label="t('common.actionsFor', { name: board.title })"
       />
     </UDropdownMenu>
     <BoardForm
@@ -43,7 +44,7 @@ async function removeBoard() {
     />
     <DeleteModal
       v-model:open="deleting"
-      kind="board"
+      :title="t('board.delete')"
       :name="board.title"
       :action="removeBoard"
     />

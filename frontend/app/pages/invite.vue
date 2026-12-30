@@ -2,7 +2,7 @@
 import type { Workspace } from '~/types/api'
 
 definePageMeta({ layout: 'auth', middleware: 'auth' })
-useSeoMeta({ title: 'Invitation' })
+useSeoMeta({ title: t('invite.title') })
 
 const route = useRoute()
 const api = useApi()
@@ -26,15 +26,15 @@ onMounted(async () => {
         {{ error }}.
       </p>
       <p class="text-sm text-muted">
-        You are logged in as {{ user?.email }}.
+        {{ t('invite.loggedInAs', { email: user?.email ?? '' }) }}
       </p>
       <UButton
-        label="Use another account"
+        :label="t('invite.otherAccount')"
         variant="outline"
         @click="logout(route.fullPath)"
       />
       <UButton
-        label="Go home"
+        :label="t('common.goHome')"
         to="/"
       />
     </template>
@@ -43,7 +43,7 @@ onMounted(async () => {
         name="i-lucide-loader-circle"
         class="size-8 animate-spin text-primary"
       />
-      <p>Joining the workspace…</p>
+      <p>{{ t('invite.joining') }}</p>
     </template>
   </div>
 </template>

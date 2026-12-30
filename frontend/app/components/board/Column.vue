@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import draggable from 'vuedraggable'
-import type { BoardList, Card, Label } from '~/types/api'
+import type { BoardList, Card, CardField, Label } from '~/types/api'
 
-const props = defineProps<{ list: BoardList, lists: BoardList[], background: string | null, labels: Label[], boardKey: string, readonly?: boolean, matches?: (card: Card) => boolean }>()
+const props = defineProps<{ list: BoardList, lists: BoardList[], background: string | null, labels: Label[], boardKey: string, hidden?: CardField[], readonly?: boolean, matches?: (card: Card) => boolean }>()
 const { canManage, editList, removeList, moveList, addCard, saveCardPosition, startMove, endMove } = useBoard()
 const attempt = useErrorToast()
 const renaming = ref(false)
@@ -16,17 +16,17 @@ const index = computed(() => props.lists.findIndex(item => item.id === props.lis
 
 const items = computed<DropdownMenuItem[][]>(() => [
   [
-    { label: 'Rename', icon: 'i-lucide-pencil', onSelect: () => {
+    { label: t('common.rename'), icon: 'i-lucide-pencil', onSelect: () => {
       renaming.value = true
     } },
-    { label: 'Settings', icon: 'i-lucide-settings-2', onSelect: () => {
+    { label: t('common.settings'), icon: 'i-lucide-settings-2', onSelect: () => {
       configuring.value = true
     } },
-    { label: 'Move back', icon: 'i-lucide-arrow-left', disabled: index.value === 0, onSelect: () => move(-1) },
-    { label: 'Move forward', icon: 'i-lucide-arrow-right', disabled: index.value === props.lists.length - 1, onSelect: () => move(1) }
+    { label: t('column.moveBack'), icon: 'i-lucide-arrow-left', disabled: index.value === 0, onSelect: () => move(-1) },
+    { label: t('column.moveForward'), icon: 'i-lucide-arrow-right', disabled: index.value === props.lists.length - 1, onSelect: () => move(1) }
   ],
   canManage.value
-    ? [{ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => {
+    ? [{ label: t('common.delete'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => {
         deleting.value = true
       } }]
     : []
@@ -44,13 +44,13 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
 
 <template>
   <section
-    class="flex w-full shrink-0 flex-col gap-4 rounded-2xl bg-column p-4 md:w-56"
+    class="flex w-full shrink-0 flex-col gap-4 rounded-xl bg-column p-3 md:w-64"
     :aria-label="list.title"
   >
     <div class="flex items-center justify-between gap-2">
       <InlineTitle
         v-if="renaming"
-        label="Column title"
+        :label="t('board.columnTitle')"
         :initial="list.title"
         :save="title => editList(list, { title })"
         @close="renaming = false"
@@ -71,7 +71,7 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
         :color="isOver ? 'error' : 'neutral'"
         variant="subtle"
         size="sm"
-        :aria-label="`${list.cards.length} cards of ${list.card_limit} at most`"
+        :aria-label="t('column.limitOf', { count: list.cards.length, limit: list.card_limit })"
       />
       <UDropdownMenu
         v-if="!readonly"
@@ -83,7 +83,7 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
           variant="link"
           size="sm"
           class="text-inherit"
-          :aria-label="`Actions for ${list.title}`"
+          :aria-label="t('common.actionsFor', { name: list.title })"
         />
       </UDropdownMenu>
       <BoardColumnForm
@@ -92,9 +92,9 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
       />
       <DeleteModal
         v-model:open="deleting"
-        kind="column"
+        :title="t('column.delete')"
         :name="list.title"
-        note="Its cards are deleted too, including archived ones and those in the backlog or a sprint."
+        :note="t('column.deleteNote')"
         :action="() => removeList(list)"
       />
     </div>
@@ -108,7 +108,7 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
       :disabled="readonly"
       :delay="150"
       :delay-on-touch-only="true"
-      class="-m-1 flex max-h-[53vh] min-h-4 flex-col gap-2 overflow-y-auto p-1"
+      class="-m-1 flex md:max-h-[calc(100dvh-24rem)] md:min-h-24 min-h-4 flex-col gap-2 overflow-y-auto p-1"
       @start="startMove"
       @end="endMove"
       @change="onChange"
@@ -118,6 +118,7 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
           :card="element"
           :labels="labels"
           :board-key="boardKey"
+          :hidden="hidden"
           :class="{ hidden: matches && !matches(element) }"
         />
       </template>
@@ -126,15 +127,15 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
     <template v-if="!readonly">
       <InlineTitle
         v-if="adding"
-        label="Card title"
+        :label="t('board.cardTitle')"
         :save="title => addCard(list, title)"
         @close="adding = false"
       />
       <UButton
         v-else
-        label="Add card"
+        :label="t('board.addCard')"
         icon="i-lucide-plus"
-        variant="outline"
+        variant="soft"
         :color="background ? 'neutral' : 'primary'"
         block
         @click="adding = true"

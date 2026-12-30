@@ -20,13 +20,13 @@ function x(time: number) {
 function dayOf(index: number) {
   // The end of a day is midnight, which already belongs to the next one.
   const time = points.value[index]!.time
-  return index ? new Date(time - 1).toLocaleDateString([], { day: 'numeric', month: 'short' }) : 'Start'
+  return index ? new Date(time - 1).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }) : t('chart.start')
 }
 const xTicks = computed(() => {
   const room = Math.max(2, Math.floor((plot.value.right - plot.value.left) / 90))
   return Array.from({ length: room }, (_, index) => {
     const time = start.value + (end.value - start.value) * (index + 0.5) / room
-    return { x: x(time), label: new Date(time).toLocaleDateString([], { day: 'numeric', month: 'short' }) }
+    return { x: x(time), label: new Date(time).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }) }
   }).filter((tick, index, all) => tick.label !== all[index - 1]?.label)
 })
 const tip = computed(() => {
@@ -35,8 +35,8 @@ const tip = computed(() => {
     x: x(point.time),
     title: dayOf(hovered.value!),
     rows: [
-      { value: String(point.left), label: `${props.unit} left`, color: 'var(--color-series-1)' },
-      { value: String(point.all), label: 'in the sprint' }
+      { value: String(point.left), label: t(`chart.left.${props.unit}`), color: 'var(--color-series-1)' },
+      { value: String(point.all), label: t('chart.inSprint') }
     ]
   }
 })
@@ -54,7 +54,7 @@ function onKey(step: number) {
 <template>
   <div class="flex flex-col gap-2">
     <ChartPlot
-      :label="`Burndown: ${points.at(-1)!.left} of ${points.at(-1)!.all} ${unit} left. Arrow keys go through the days.`"
+      :label="t(`chart.burndownLabel.${unit}`, { left: points.at(-1)!.left, all: points.at(-1)!.all })"
       :max="Math.max(...points.map(point => point.left))"
       :x-ticks="xTicks"
       :tip="tip"
@@ -84,7 +84,7 @@ function onKey(step: number) {
             text-anchor="end"
             class="fill-(--ui-text-muted) text-xs"
           >
-            Dashed: an even pace
+            {{ t('chart.evenPace') }}
           </text>
         </template>
         <line
@@ -113,7 +113,7 @@ function onKey(step: number) {
       </template>
     </ChartPlot>
     <ChartTable
-      :columns="['Day', `Left, ${unit}`, `In the sprint, ${unit}`]"
+      :columns="[t('chart.day'), t(`chart.leftColumn.${unit}`), t(`chart.allColumn.${unit}`)]"
       :rows="points.map((point, index) => [dayOf(index), point.left, point.all])"
     />
   </div>

@@ -6,9 +6,9 @@ const attempt = useErrorToast()
 
 const state = reactive({ current_password: '', new_password: '', confirm: '' })
 const fields = [
-  { name: 'current_password', label: 'Current password', autocomplete: 'current-password' },
-  { name: 'new_password', label: 'New password', autocomplete: 'new-password' },
-  { name: 'confirm', label: 'Confirm new password', autocomplete: 'new-password' }
+  { name: 'current_password', label: t('auth.currentPassword'), autocomplete: 'current-password' },
+  { name: 'new_password', label: t('auth.newPassword'), autocomplete: 'new-password' },
+  { name: 'confirm', label: t('auth.confirmNewPassword'), autocomplete: 'new-password' }
 ] as const
 
 function validate(s: Partial<typeof state>) {
@@ -19,13 +19,13 @@ async function onSubmit() {
   const { current_password, new_password } = state
   if (!await attempt(() => api('/auth/change-password', { method: 'POST', body: { current_password, new_password } }))) return
   Object.assign(state, { current_password: '', new_password: '', confirm: '' })
-  toast.add({ title: 'Password changed', color: 'success' })
+  toast.add({ title: t('profile.passwordChanged'), color: 'success' })
 }
 
 // Accounts created through GitHub have no password their owner knows.
 async function requestReset() {
   if (!await attempt(() => api('/auth/password-reset/request', { method: 'POST', body: { email: user.value?.email } }))) return
-  toast.add({ title: 'A reset token is on its way to your email.', color: 'success' })
+  toast.add({ title: t('profile.tokenSent'), color: 'success' })
   await navigateTo('/auth/forgot-password/verify')
 }
 </script>
@@ -56,11 +56,11 @@ async function requestReset() {
     <div class="flex flex-wrap gap-2">
       <UButton
         type="submit"
-        label="Change password"
+        :label="t('profile.changePassword')"
         loading-auto
       />
       <UButton
-        label="Forgot password?"
+        :label="t('auth.forgot')"
         variant="link"
         loading-auto
         @click="requestReset"

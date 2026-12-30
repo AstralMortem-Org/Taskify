@@ -1,4 +1,4 @@
-import type { Board, BoardDetail, BoardList, BoardRole, Card, CardFields, CardFilter, CardType, Place, SavedView, Sprint, Label, LabelFields, Person } from '~/types/api'
+import type { Board, BoardDetail, BoardList, BoardRole, Card, CardField, CardFields, CardFilter, CardType, Place, SavedView, Sprint, Label, LabelFields, Person } from '~/types/api'
 
 // Moves show on screen before the server knows of them, so a board loaded meanwhile would undo
 // them for a moment. While any is under way, refresh() waits for it to finish.
@@ -81,6 +81,11 @@ export function useBoard() {
     const { id, is_public, is_shared } = board.value!
     await api(`/boards/${id}/visibility`, { method: 'PUT', body: { is_public, is_shared, ...changes } })
     await load(id)
+  }
+
+  async function setCardLook(hidden_fields: CardField[]) {
+    const { hidden_card_fields } = await api<Board>(`/boards/${board.value!.id}/card-look`, { method: 'PUT', body: { hidden_fields } })
+    board.value!.hidden_card_fields = hidden_card_fields
   }
 
   async function setMember(person: Person, role: BoardRole) {
@@ -252,7 +257,7 @@ export function useBoard() {
   }
 
   return {
-    board, archive, aside, plan, filter, people, canEdit, canManage, load, refresh, startMove, endMove, setVisibility, setMember, removeMember,
+    board, archive, aside, plan, filter, people, canEdit, canManage, load, refresh, startMove, endMove, setVisibility, setCardLook, setMember, removeMember,
     addList, editList, removeList, saveListPosition, moveList,
     addLabel, editLabel, removeLabel,
     addCard, editCard, removeCard, loadAside, loadPlan, addPlanned, planCard, addSprint, editSprint, completeSprint, removeSprint, loadArchive, archiveCard, restoreCard, removeArchived, saveView, removeView, saveCardPosition, moveCard

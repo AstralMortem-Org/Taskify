@@ -15,12 +15,12 @@ const toast = useToast()
 const workspace = ref<WorkspaceDetail | null>(null)
 const error = ref('')
 const isAdmin = computed(() => workspace.value?.role === 'admin')
-useSeoMeta({ title: () => workspace.value?.name ?? 'Workspace' })
+useSeoMeta({ title: () => workspace.value?.name ?? t('common.workspace') })
 
 const roles: { label: string, value: WorkspaceRole, description: string }[] = [
-  { label: 'Admin', value: 'admin', description: 'Manages people and every board' },
-  { label: 'Member', value: 'member', description: 'Creates boards and edits open ones' },
-  { label: 'Viewer', value: 'viewer', description: 'Reads open boards' }
+  { label: t('workspace.admin'), value: 'admin', description: t('workspace.adminText') },
+  { label: t('workspace.member'), value: 'member', description: t('workspace.memberText') },
+  { label: t('workspace.viewer'), value: 'viewer', description: t('workspace.viewerText') }
 ]
 const invited = reactive({ email: '', role: 'member' as WorkspaceRole })
 const name = ref('')
@@ -43,7 +43,7 @@ onMounted(async () => {
 async function saveName() {
   if (!await attempt(() => rename(id, name.value))) return
   workspace.value!.name = name.value.trim()
-  toast.add({ title: 'Workspace renamed', color: 'success' })
+  toast.add({ title: t('workspace.renamed'), color: 'success' })
 }
 
 async function setRole(person: Person, role: WorkspaceRole) {
@@ -62,7 +62,7 @@ async function invite() {
   const { email } = invited
   if (!await attempt(() => api(`/workspaces/${id}/invitations`, { method: 'POST', body: invited }))) return
   invited.email = ''
-  toast.add({ title: `Invitation sent to ${email}`, color: 'success' })
+  toast.add({ title: t('workspace.sent', { email }), color: 'success' })
   await attempt(load)
 }
 
@@ -78,14 +78,14 @@ async function removeWorkspace() {
 </script>
 
 <template>
-  <UCard class="rounded-4xl">
+  <UCard class="max-w-4xl">
     <UEmpty
       v-if="error"
       variant="naked"
       icon="i-lucide-users"
       :title="error"
-      description="It may have been deleted, or you are no longer in it."
-      :actions="[{ label: 'Go home', to: '/' }]"
+      :description="t('workspace.gone')"
+      :actions="[{ label: t('common.goHome'), to: '/' }]"
     />
     <USkeleton
       v-else-if="!workspace"
@@ -95,17 +95,18 @@ async function removeWorkspace() {
       v-else
       class="flex flex-col gap-8"
     >
-      <h1 class="border-b border-default pb-4 text-2xl font-bold wrap-anywhere">
-        {{ workspace.name }}
-      </h1>
+      <UPageHeader
+        :title="workspace.name"
+        class="mb-0"
+      />
 
       <section class="flex flex-col gap-4">
         <h2 class="text-lg font-bold">
-          Members
+          {{ t('workspace.members') }}
         </h2>
         <PersonPicker
           v-if="isAdmin"
-          placeholder="Add somebody who has an account"
+          :placeholder="t('workspace.addSomebody')"
           :exclude="workspace.members.map(person => person.id)"
           :add="person => setRole(person, 'member')"
         />
@@ -119,8 +120,8 @@ async function removeWorkspace() {
               v-if="isAdmin"
               :model-value="person.role"
               :items="roles"
-              :aria-label="`Role of ${personName(person)}`"
-              class="w-28"
+              :aria-label="t('people.roleOf', { name: personName(person) })"
+              class="w-36"
               :ui="{ content: 'min-w-fit' }"
               @update:model-value="role => attempt(() => setRole(person, role))"
             />
@@ -132,8 +133,9 @@ async function removeWorkspace() {
             />
             <DeleteModal
               v-if="isAdmin || person.id === user?.id"
-              :verb="person.id === user?.id ? 'Leave' : 'Remove'"
-              :kind="person.id === user?.id ? 'workspace' : 'member'"
+              :title="person.id === user?.id ? t('workspace.leave') : t('workspace.remove')"
+              :question="person.id === user?.id ? 'confirm.leave' : 'confirm.remove'"
+              :confirm="person.id === user?.id ? t('workspace.leaveShort') : t('workspace.removeShort')"
               :name="person.id === user?.id ? workspace.name : personName(person)"
               :action="() => removePerson(person)"
             >
@@ -141,7 +143,7 @@ async function removeWorkspace() {
                 :icon="person.id === user?.id ? 'i-lucide-log-out' : 'i-lucide-user-minus'"
                 color="error"
                 variant="ghost"
-                :aria-label="person.id === user?.id ? 'Leave workspace' : `Remove ${personName(person)}`"
+                :aria-label="person.id === user?.id ? t('workspace.leave') : t('common.removeOf', { name: personName(person) })"
               />
             </DeleteModal>
           </PersonRow>
@@ -151,7 +153,7 @@ async function removeWorkspace() {
       <template v-if="isAdmin">
         <section class="flex flex-col gap-4">
           <h2 class="text-lg font-bold">
-            Invite by email
+            {{ t('workspace.inviteTitle') }}
           </h2>
           <form
             class="flex flex-col gap-2 sm:flex-row"
@@ -161,20 +163,20 @@ async function removeWorkspace() {
               v-model="invited.email"
               type="email"
               placeholder="name@example.com"
-              aria-label="Email to invite"
+              :aria-label="t('workspace.inviteEmail')"
               required
               class="flex-1"
             />
             <USelect
               v-model="invited.role"
               :items="roles"
-              aria-label="Role of the invited person"
-              class="sm:w-32"
+              :aria-label="t('workspace.inviteRole')"
+              class="sm:w-36"
               :ui="{ content: 'min-w-fit' }"
             />
             <UButton
               type="submit"
-              label="Invite"
+              :label="t('workspace.invite')"
               class="justify-center"
             />
           </form>
@@ -189,14 +191,14 @@ async function removeWorkspace() {
             >
               <span class="min-w-0 flex-1 truncate">{{ invitation.email }}</span>
               <span class="shrink-0 text-sm text-muted">
-                {{ roles.find(role => role.value === invitation.role)?.label }}, until {{ formatMoment(invitation.expires_at) }}
+                {{ t('workspace.until', { role: roles.find(role => role.value === invitation.role)!.label, date: formatMoment(invitation.expires_at) }) }}
               </span>
               <UButton
-                label="Revoke"
+                :label="t('workspace.revoke')"
                 color="error"
                 variant="ghost"
                 size="sm"
-                :aria-label="`Revoke the invitation of ${invitation.email}`"
+                :aria-label="t('workspace.revokeOf', { email: invitation.email })"
                 @click="attempt(() => revoke(invitation))"
               />
             </li>
@@ -205,7 +207,7 @@ async function removeWorkspace() {
 
         <section class="flex flex-col gap-4">
           <h2 class="text-lg font-bold">
-            Settings
+            {{ t('common.settings') }}
           </h2>
           <form
             class="flex gap-2"
@@ -213,25 +215,25 @@ async function removeWorkspace() {
           >
             <UInput
               v-model="name"
-              aria-label="Workspace name"
+              :aria-label="t('workspace.name')"
               maxlength="255"
               required
               class="flex-1"
             />
             <UButton
               type="submit"
-              label="Rename"
+              :label="t('common.rename')"
               variant="outline"
               :disabled="!name.trim() || name.trim() === workspace.name"
             />
           </form>
           <DeleteModal
-            kind="workspace"
+            :title="t('workspace.delete')"
             :name="workspace.name"
             :action="removeWorkspace"
           >
             <UButton
-              label="Delete workspace"
+              :label="t('workspace.delete')"
               icon="i-lucide-trash-2"
               color="error"
               variant="outline"

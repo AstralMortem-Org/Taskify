@@ -26,21 +26,21 @@ async function add() {
   <section
     v-if="detail && (detail.children.length || (canEdit && !card.is_archived))"
     class="flex flex-col gap-2"
-    :aria-label="isEpic ? 'Cards in this epic' : 'Subtasks'"
+    :aria-label="isEpic ? t('children.epic') : t('children.subtasks')"
   >
     <h3 class="flex items-center justify-between font-semibold">
-      {{ isEpic ? 'Cards in this epic' : 'Subtasks' }}
+      {{ isEpic ? t('children.epic') : t('children.subtasks') }}
       <span
         v-if="detail.children.length"
         class="text-sm font-normal text-muted"
-      >{{ done }} of {{ detail.children.length }} done</span>
+      >{{ t('common.doneOf', { done, total: detail.children.length }) }}</span>
     </h3>
     <UProgress
       v-if="detail.children.length"
       :model-value="done"
       :max="detail.children.length"
       size="sm"
-      aria-label="Progress"
+      :aria-label="t('common.progress')"
     />
     <ul class="flex flex-col gap-1">
       <li
@@ -61,14 +61,14 @@ async function add() {
     >
       <UInput
         v-model="title"
-        :placeholder="isEpic ? 'Add a card to this epic' : 'Add a subtask'"
-        :aria-label="isEpic ? 'New card in this epic' : 'New subtask'"
+        :placeholder="isEpic ? t('children.addCard') : t('children.addSubtask')"
+        :aria-label="isEpic ? t('children.newCard') : t('children.newSubtask')"
         maxlength="255"
         class="flex-1"
       />
       <UButton
         type="submit"
-        label="Add"
+        :label="t('common.add')"
         color="neutral"
         variant="outline"
         :disabled="!title.trim()"

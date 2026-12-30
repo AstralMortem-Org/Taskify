@@ -20,7 +20,7 @@ const sprintId = computed(() => sprints.value.find(sprint => sprint.id === chose
 const hasPoints = computed(() => !!burndown.value?.points.some(point => point.points) || !!velocity.value?.some(item => item.at_start.points || item.at_end.points))
 const unit = computed(() => unitChoice.value ?? (hasPoints.value ? 'points' : 'cards'))
 
-const range = [30, 90, 180, 365].map(value => ({ value, label: `Last ${value} days` }))
+const range = [30, 90, 180, 365].map(value => ({ value, label: t('reports.last', { count: value }) }))
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 // Loaded again whenever somebody changes the board.
@@ -42,24 +42,24 @@ watch([board, days], ([, period]) => attempt(async () => {
     v-if="velocity && cycles"
     class="flex flex-col gap-4 text-default"
   >
-    <UCard>
+    <UCard class="rounded-xl bg-default ring ring-default">
       <div class="mb-4 flex flex-wrap items-center gap-3">
         <h2 class="mr-auto text-lg font-bold">
-          Burndown
+          {{ t('reports.burndown') }}
         </h2>
         <USelect
           v-if="sprintId"
           :model-value="sprintId"
           :items="sprints.map(sprint => ({ value: sprint.id, label: sprint.name }))"
-          aria-label="Sprint"
+          :aria-label="t('reports.sprint')"
           class="w-48"
           @update:model-value="id => chosen = id"
         />
         <USelect
           v-if="sprintId"
           :model-value="unit"
-          :items="[{ value: 'points', label: 'Points' }, { value: 'cards', label: 'Cards' }]"
-          aria-label="Count"
+          :items="[{ value: 'points', label: t('reports.points') }, { value: 'cards', label: t('reports.cards') }]"
+          :aria-label="t('reports.count')"
           class="w-28"
           @update:model-value="value => unitChoice = value as 'points' | 'cards'"
         />
@@ -73,12 +73,12 @@ watch([board, days], ([, period]) => attempt(async () => {
         v-else-if="!sprintId"
         class="text-sm text-muted"
       >
-        Start a sprint in the backlog to see how its work goes down day by day.
+        {{ t('reports.noSprint') }}
       </p>
     </UCard>
-    <UCard>
+    <UCard class="rounded-xl bg-default ring ring-default">
       <h2 class="mb-4 text-lg font-bold">
-        Velocity
+        {{ t('reports.velocity') }}
       </h2>
       <ChartVelocity
         v-if="velocity.length"
@@ -89,18 +89,18 @@ watch([board, days], ([, period]) => attempt(async () => {
         v-else
         class="text-sm text-muted"
       >
-        Complete a sprint to see how much the team gets done in one.
+        {{ t('reports.noVelocity') }}
       </p>
     </UCard>
-    <UCard>
+    <UCard class="rounded-xl bg-default ring ring-default">
       <div class="mb-4 flex flex-wrap items-center gap-3">
         <h2 class="mr-auto text-lg font-bold">
-          Cycle time
+          {{ t('reports.cycleTime') }}
         </h2>
         <USelect
           v-model="days"
           :items="range"
-          aria-label="Period"
+          :aria-label="t('reports.period')"
           class="w-40"
         />
       </div>
@@ -114,7 +114,7 @@ watch([board, days], ([, period]) => attempt(async () => {
         v-else
         class="text-sm text-muted"
       >
-        No cards went from a column where work is in progress to done in this time. Set the stage of each column in its settings.
+        {{ t('reports.noCycles') }}
       </p>
     </UCard>
   </div>

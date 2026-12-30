@@ -1,48 +1,41 @@
 <script setup lang="ts">
-import type { Activity, FieldChange } from '~/types/api'
+import type { Activity, CardPriority, CardType, FieldChange } from '~/types/api'
 
 const { detail } = useCard()
 const { people } = useBoard()
 
 function nameOf(id: unknown) {
   const person = [...people.value, ...detail.value?.people ?? []].find(person => person.id === id)
-  return person ? personName(person) : 'a former member'
-}
-
-const fieldNames: Record<string, string> = {
-  title: 'title', description: 'description', type: 'type', priority: 'priority',
-  assigned_to_id: 'assignee', due_date: 'due date', start_date: 'start date', label_ids: 'labels', estimate: 'estimate', parent_id: 'parent'
+  return person ? personName(person) : t('common.formerMember')
 }
 
 function show(field: string, value: unknown) {
-  if (value === null || (Array.isArray(value) && !value.length)) return 'nothing'
+  if (value === null || (Array.isArray(value) && !value.length)) return t('history.nothing')
   if (field === 'assigned_to_id') return nameOf(value)
   if (field === 'start_date') return formatDay(String(value))
   if (field === 'due_date') return formatMoment(String(value))
-  return Array.isArray(value) ? value.join(', ') : `“${value}”`
+  return Array.isArray(value) ? value.join(', ') : t('history.quoted', { value: nameOfValue(field, String(value)) })
+}
+
+function nameOfValue(field: string, value: string) {
+  if (field === 'type') return cardTypes[value as CardType]?.label ?? value
+  return field === 'priority' ? cardPriorities[value as CardPriority]?.label ?? value : value
 }
 
 function describeChange({ field, from, to }: FieldChange) {
-  if (field === 'is_completed') return to ? 'marked it as completed' : 'marked it as not completed'
-  const name = fieldNames[field] ?? field
-  return field === 'description' ? 'changed the description' : `changed the ${name} from ${show(field, from)} to ${show(field, to)}`
+  if (field === 'is_completed') return to ? t('history.completed') : t('history.reopened')
+  return field === 'description' ? t('history.description') : t('history.changed', { field: t(`field.${field}`), from: show(field, from), to: show(field, to) })
 }
 
 function describe({ kind, data }: Activity): string[] {
   switch (kind) {
-    case 'created': return [`created the card in ${data.list}`]
-    case 'moved': return [`moved it from ${data.from} to ${data.to}`]
-    case 'planned': return [`moved it from ${data.from} to ${data.to}`]
-    case 'linked': return [`added a link: ${describeLink(data.link!, data.is_source!)} ${data.other}`]
-    case 'unlinked': return [`removed a link: ${describeLink(data.link!, data.is_source!)} ${data.other}`]
-    case 'pull_request': return [`${data.state === 'open' ? 'opened' : data.state} the pull request ${data.title}`]
-    case 'commented': return ['commented']
-    case 'attached': return [`attached ${data.filename}`]
-    case 'detached': return [`deleted the file ${data.filename}`]
-    case 'deleted': return ['deleted the card']
-    case 'archived': return ['archived the card']
-    case 'restored': return ['restored the card']
+    case 'moved':
+    case 'planned': return [t('history.moved', { from: placeName(data.from!), to: placeName(data.to!) })]
+    case 'linked':
+    case 'unlinked': return [t(`history.${kind}`, { link: describeLink(data.link!, data.is_source!), other: data.other! })]
+    case 'pull_request': return [t({ open: 'history.prOpen', merged: 'history.prMerged', closed: 'history.prClosed' }[data.state!], { title: data.title! })]
     case 'edited': return data.changes?.map(describeChange) ?? []
+    default: return [t(`history.${kind}`, { list: data.list ?? '', file: data.filename ?? '' })]
   }
 }
 </script>
@@ -61,7 +54,17 @@ function describe({ kind, data }: Activity): string[] {
         v-for="line in describe(entry)"
         :key="line"
       >
-        <strong>{{ nameOf(entry.actor_id) }}</strong> {{ line }}
+        <i18n-t
+          keypath="history.entry"
+          scope="global"
+        >
+          <template #name>
+            <strong>{{ nameOf(entry.actor_id) }}</strong>
+          </template>
+          <template #what>
+            {{ line }}
+          </template>
+        </i18n-t>
       </p>
       <time
         :datetime="entry.created_at"
@@ -73,6 +76,6 @@ function describe({ kind, data }: Activity): string[] {
     v-else
     class="text-sm text-muted"
   >
-    Nothing has been recorded for this card yet.
+    {{ t('history.empty') }}
   </p>
 </template>

@@ -1,28 +1,29 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'auth' })
-useSeoMeta({ title: 'Profile' })
+useSeoMeta({ title: t('nav.profile') })
 
 const security = [
-  { label: 'Change password', slot: 'password' as const },
-  { label: 'Connected accounts', slot: 'oauth' as const },
-  { label: 'API keys', slot: 'keys' as const },
-  { label: 'AI assistants (MCP)', slot: 'mcp' as const }
+  { label: t('profile.changePassword'), slot: 'password' as const },
+  { label: t('profile.accounts'), slot: 'oauth' as const },
+  { label: t('profile.apiKeys'), slot: 'keys' as const },
+  { label: t('profile.mcp'), slot: 'mcp' as const }
 ]
 </script>
 
 <template>
-  <UCard class="rounded-4xl">
-    <div class="flex flex-col gap-6 p-2">
-      <h1 class="sr-only">
-        Profile
-      </h1>
-      <USeparator label="Profile info" />
+  <UCard class="max-w-4xl">
+    <UPageHeader :title="t('nav.profile')" />
+    <div class="flex flex-col gap-6">
       <ProfileVerifyEmail />
       <ProfileAvatar />
       <ProfileForm />
-      <USeparator label="Notifications" />
+      <h2 class="mt-2 text-lg font-bold">
+        {{ t('notifications.title') }}
+      </h2>
       <ProfileNotifications />
-      <USeparator label="Security" />
+      <h2 class="mt-2 text-lg font-bold">
+        {{ t('profile.security') }}
+      </h2>
       <UAccordion :items="security">
         <template #password>
           <ProfilePasswordForm class="px-1 pb-4" />

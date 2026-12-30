@@ -2,15 +2,15 @@
 import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 
 definePageMeta({ layout: 'auth', middleware: 'guest' })
-useSeoMeta({ title: 'Log in' })
+useSeoMeta({ title: t('auth.logIn') })
 
 const auth = useAuth()
 const attempt = useErrorToast()
 const route = useRoute()
 
 const fields: AuthFormField[] = [
-  { name: 'login', type: 'text', label: 'Email or username', placeholder: 'john@lennon.com', autocomplete: 'username', required: true },
-  { name: 'password', type: 'password', label: 'Password', placeholder: 'Password', autocomplete: 'current-password', required: true }
+  { name: 'login', type: 'text', label: t('auth.login'), placeholder: 'john@lennon.com', autocomplete: 'username', required: true },
+  { name: 'password', type: 'password', label: t('auth.password'), placeholder: t('auth.password'), autocomplete: 'current-password', required: true }
 ]
 
 async function onSubmit(event: FormSubmitEvent<{ login: string, password: string }>) {
@@ -20,27 +20,29 @@ async function onSubmit(event: FormSubmitEvent<{ login: string, password: string
 
 <template>
   <UAuthForm
-    title="Log In"
     :fields="fields"
-    :submit="{ label: 'Log In' }"
+    :submit="{ label: t('auth.logIn') }"
     loading-auto
     @submit="onSubmit"
   >
+    <template #title>
+      <h1>{{ t('auth.logIn') }}</h1>
+    </template>
     <template #password-hint>
       <ULink
         to="/auth/forgot-password"
         class="font-medium text-primary"
-      >Forgot password?</ULink>
+      >{{ t('auth.forgot') }}</ULink>
     </template>
     <template #footer>
       <div class="flex flex-col gap-4">
         <UButton
-          label="Sign Up"
+          :label="t('auth.noAccount')"
           :to="{ path: '/auth/signup', query: route.query }"
           variant="link"
           block
         />
-        <USeparator label="OR" />
+        <USeparator :label="t('auth.or')" />
         <GitHubButton />
       </div>
     </template>

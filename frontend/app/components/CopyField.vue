@@ -6,7 +6,7 @@ const attempt = useErrorToast()
 function copy() {
   return attempt(async () => {
     await navigator.clipboard.writeText(value)
-    toast.add({ title: 'Copied', color: 'success' })
+    toast.add({ title: t('common.copied'), color: 'success' })
   })
 }
 </script>
@@ -26,7 +26,7 @@ function copy() {
       <UButton
         icon="i-lucide-copy"
         variant="soft"
-        :aria-label="`Copy ${label}`"
+        :aria-label="t('common.copyOf', { name: label })"
         @click="copy"
       />
     </div>

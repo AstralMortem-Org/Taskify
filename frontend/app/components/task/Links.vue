@@ -34,10 +34,10 @@ async function add() {
   <section
     v-if="detail && (detail.links.length || canEdit)"
     class="flex flex-col gap-2"
-    aria-label="Linked cards"
+    :aria-label="t('links.title')"
   >
     <h3 class="font-semibold">
-      Linked cards
+      {{ t('links.title') }}
     </h3>
     <ul class="flex flex-col gap-1">
       <li
@@ -58,7 +58,7 @@ async function add() {
           color="neutral"
           variant="ghost"
           size="sm"
-          :aria-label="`Remove the link to ${link.card.title}`"
+          :aria-label="t('links.remove', { name: link.card.title })"
           @click="attempt(() => removeLink(card, link))"
         />
       </li>
@@ -71,22 +71,22 @@ async function add() {
       <USelect
         v-model="relation"
         :items="relations"
-        aria-label="Kind of link"
-        class="w-40"
+        :aria-label="t('links.kind')"
+        class="min-w-40"
       />
       <USelectMenu
         v-model="other"
         :items="items"
         value-key="value"
         :loading="!candidates"
-        placeholder="Choose a card"
-        aria-label="Card to link"
+        :placeholder="t('links.choose')"
+        :aria-label="t('links.card')"
         class="min-w-40 flex-1"
         @update:open="loadCandidates"
       />
       <UButton
         type="submit"
-        label="Link"
+        :label="t('links.add')"
         color="neutral"
         variant="outline"
         :disabled="!other"

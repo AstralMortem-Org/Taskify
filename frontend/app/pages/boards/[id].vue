@@ -4,11 +4,11 @@ definePageMeta({ middleware: 'auth', alias: '/boards/member/:id' })
 const route = useRoute()
 const { board, canEdit, load } = useBoard()
 const error = ref('')
-useSeoMeta({ title: () => board.value?.title ?? 'Board' })
+useSeoMeta({ title: () => board.value?.title ?? t('board.one') })
 
 // Gone while it was open: deleted, or no longer shared.
 watch(board, (now, before) => {
-  if (before && !now) error.value = 'Board not found'
+  if (before && !now) error.value = t('board.notFound')
 })
 
 onMounted(async () => {

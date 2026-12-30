@@ -6,11 +6,9 @@ const api = useApi()
 const toast = useToast()
 const attempt = useErrorToast()
 
-const input = useTemplateRef('input')
 const uploading = ref(false)
 
-async function upload() {
-  const file = input.value?.files?.[0]
+async function upload(file: File | null) {
   if (!file) return
   const body = new FormData()
   body.append('file', file)
@@ -19,8 +17,7 @@ async function upload() {
     user.value = await api<User>('/auth/me/avatar', { method: 'PUT', body })
   })
   uploading.value = false
-  input.value!.value = '' // lets the same file be picked again
-  if (saved) toast.add({ title: 'Avatar updated', color: 'success' })
+  if (saved) toast.add({ title: t('profile.avatarSaved'), color: 'success' })
 }
 </script>
 
@@ -33,26 +30,25 @@ async function upload() {
       :person="user"
       size="3xl"
     />
-    <div>
+    <!-- Holds nothing itself, so that the same file can be picked again. -->
+    <UFileUpload
+      v-slot="{ open }"
+      :model-value="null"
+      accept="image/png,image/jpeg,image/gif,image/webp"
+      :aria-label="t('profile.avatar')"
+      @update:model-value="file => upload(file as File | null)"
+    >
       <UButton
-        label="Change avatar"
+        :label="t('profile.changeAvatar')"
         icon="i-lucide-upload"
         color="neutral"
         variant="outline"
         :loading="uploading"
-        @click="input?.click()"
+        @click="open()"
       />
       <p class="mt-1 text-xs text-muted">
-        PNG, JPEG, GIF or WebP, up to 5 MB
+        {{ t('profile.avatarHelp') }}
       </p>
-    </div>
-    <input
-      ref="input"
-      type="file"
-      accept="image/png,image/jpeg,image/gif,image/webp"
-      class="hidden"
-      aria-label="Avatar image"
-      @change="upload"
-    >
+    </UFileUpload>
   </div>
 </template>

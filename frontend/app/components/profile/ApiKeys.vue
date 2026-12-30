@@ -8,14 +8,14 @@ const made = ref<NewApiToken>()
 const now = Date.now()
 
 const accesses: { value: ApiTokenAccess, label: string }[] = [
-  { value: 'read', label: 'Read only' },
-  { value: 'full', label: 'Read and change' }
+  { value: 'read', label: t('apiKeys.read') },
+  { value: 'full', label: t('apiKeys.full') }
 ]
 const lifetimes = [
-  { value: 30, label: 'Expires in 30 days' },
-  { value: 90, label: 'Expires in 90 days' },
-  { value: 365, label: 'Expires in a year' },
-  { value: 0, label: 'Never expires' }
+  { value: 30, label: t('apiKeys.in30') },
+  { value: 90, label: t('apiKeys.in90') },
+  { value: 365, label: t('apiKeys.in365') },
+  { value: 0, label: t('apiKeys.never') }
 ]
 const state = reactive({ name: '', access: 'full' as ApiTokenAccess, days: 90 })
 
@@ -51,26 +51,32 @@ function isExpired(key: ApiToken) {
 }
 
 function describe(key: ApiToken) {
-  const ends = key.expires_at && `${isExpired(key) ? 'expired' : 'expires'} ${formatMoment(key.expires_at)}`
+  const ends = key.expires_at && t(isExpired(key) ? 'apiKeys.expired' : 'apiKeys.expires', { date: formatMoment(key.expires_at) })
   return [
     accesses.find(item => item.value === key.access)!.label,
-    ends || 'never expires',
-    key.last_used_at ? `last used ${formatMoment(key.last_used_at)}` : 'never used'
+    ends || t('apiKeys.noExpiry'),
+    key.last_used_at ? t('apiKeys.lastUsed', { date: formatMoment(key.last_used_at) }) : t('apiKeys.unused')
   ].join(', ')
 }
 </script>
 
 <template>
   <div class="flex flex-col gap-4">
-    <p class="text-sm text-muted">
-      A key lets a script or an assistant work with your boards as you. It cannot change your account.
-      Send it as <code>Authorization: Bearer</code>.
-    </p>
+    <i18n-t
+      keypath="apiKeys.about"
+      tag="p"
+      scope="global"
+      class="text-sm text-muted"
+    >
+      <template #header>
+        <code>Authorization: Bearer</code>
+      </template>
+    </i18n-t>
     <CopyField
       v-if="made"
-      :label="`Key ${made.name}`"
+      :label="t('apiKeys.made', { name: made.name })"
       :value="made.token"
-      help="Copy it now: it is not shown again."
+      :help="t('common.copyNow')"
     />
     <ul class="flex flex-col gap-3">
       <li
@@ -88,20 +94,20 @@ function describe(key: ApiToken) {
         <USwitch
           :model-value="key.is_enabled && !isExpired(key)"
           :disabled="isExpired(key)"
-          :aria-label="`${key.name} is enabled`"
+          :aria-label="t('apiKeys.enabled', { name: key.name })"
           @update:model-value="value => toggle(key, value)"
         />
         <DeleteModal
-          kind="API key"
+          :title="t('apiKeys.delete')"
           :name="key.name"
-          note="What uses it stops working."
+          :note="t('apiKeys.deleteNote')"
           :action="() => remove(key)"
         >
           <UButton
             icon="i-lucide-trash-2"
             color="error"
             variant="ghost"
-            :aria-label="`Delete ${key.name}`"
+            :aria-label="t('common.deleteOf', { name: key.name })"
           />
         </DeleteModal>
       </li>
@@ -112,26 +118,26 @@ function describe(key: ApiToken) {
     >
       <UInput
         v-model="state.name"
-        placeholder="What is it for?"
-        aria-label="Name of the new key"
+        :placeholder="t('apiKeys.purpose')"
+        :aria-label="t('apiKeys.name')"
         maxlength="255"
         class="w-full"
       />
       <USelect
         v-model="state.access"
         :items="accesses"
-        aria-label="What the key may do"
+        :aria-label="t('apiKeys.access')"
         class="min-w-40 flex-1"
       />
       <USelect
         v-model="state.days"
         :items="lifetimes"
-        aria-label="When the key expires"
+        :aria-label="t('apiKeys.lifetime')"
         class="min-w-40 flex-1"
       />
       <UButton
         type="submit"
-        label="Create key"
+        :label="t('apiKeys.create')"
         :disabled="!state.name.trim()"
       />
     </form>

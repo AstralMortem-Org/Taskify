@@ -51,10 +51,10 @@ export function useBoardGroups() {
       canCreate: workspace.role !== 'viewer'
     }))
     // The first board brings a workspace with it.
-    if (!groups.some(group => group.canCreate)) groups.unshift({ workspace: null, name: 'My workspace', boards: [], canCreate: true })
+    if (!groups.some(group => group.canCreate)) groups.unshift({ workspace: null, name: t('nav.myWorkspace'), boards: [], canCreate: true })
     const known = new Set(workspaces.value.map(workspace => workspace.id))
     const shared = all.filter(board => !known.has(board.workspace_id))
-    if (shared.length) groups.push({ workspace: null, name: 'Shared with me', boards: shared, canCreate: false })
+    if (shared.length) groups.push({ workspace: null, name: t('nav.sharedWithMe'), boards: shared, canCreate: false })
     return groups
   })
 }

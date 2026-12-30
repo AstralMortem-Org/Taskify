@@ -11,11 +11,11 @@ export function addDays(day: string, days: number) {
 }
 
 export function formatDay(day: string) {
-  return new Date(day).toLocaleDateString([], { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  return new Date(day).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
 
 export function describeDaysLeft(endDay: string) {
   const days = Math.round((Date.parse(endDay) - Date.parse(toDay(new Date()))) / DAY_MS)
-  if (days < 0) return `Ended ${countOf(-days, 'day')} ago`
-  return days ? `${countOf(days, 'day')} left` : 'Last day'
+  if (days < 0) return t('sprint.ended', {}, -days)
+  return days ? t('sprint.left', {}, days) : t('sprint.lastDay')
 }

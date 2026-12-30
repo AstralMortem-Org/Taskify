@@ -42,7 +42,7 @@ async function submit() {
 <template>
   <UModal
     v-model:open="open"
-    :title="board ? 'Edit board' : 'Add board'"
+    :title="board ? t('board.edit') : t('nav.addBoard')"
   >
     <slot />
     <template #body>
@@ -52,13 +52,13 @@ async function submit() {
         @submit="submit"
       >
         <UFormField
-          label="Title"
+          :label="t('common.title')"
           name="title"
           required
         >
           <UInput
             v-model="state.title"
-            placeholder="My board"
+            :placeholder="t('welcome.myBoard')"
             maxlength="255"
             required
             autofocus
@@ -66,13 +66,13 @@ async function submit() {
           />
         </UFormField>
         <UFormField
-          label="Key"
+          :label="t('board.key')"
           name="key"
-          :help="`Starts every card key, as in ${state.key.toUpperCase() || 'ROAD'}-42.`"
+          :help="t('board.keyHelp', { example: `${state.key.toUpperCase() || 'ROAD'}-42` })"
         >
           <UInput
             v-model="state.key"
-            :placeholder="board ? undefined : 'Taken from the title'"
+            :placeholder="board ? undefined : t('board.keyAuto')"
             minlength="2"
             maxlength="10"
             :required="!!board"
@@ -81,43 +81,27 @@ async function submit() {
           />
         </UFormField>
         <UFormField
-          label="Description"
+          :label="t('common.description')"
           name="description"
         >
           <UTextarea
             v-model="state.description"
-            placeholder="What is this board for?"
+            :placeholder="t('board.purpose')"
             class="w-full"
           />
         </UFormField>
         <UFormField
-          label="Background color"
+          :label="t('board.background')"
           name="background"
         >
           <div class="flex gap-2">
-            <UPopover>
-              <UButton
-                :label="state.background || 'Choose color'"
-                color="neutral"
-                variant="outline"
-              >
-                <template #leading>
-                  <span
-                    :style="{ backgroundColor: state.background || 'white' }"
-                    class="size-4 rounded-full ring ring-accented"
-                  />
-                </template>
-              </UButton>
-              <template #content>
-                <UColorPicker
-                  v-model="state.background"
-                  class="p-2"
-                />
-              </template>
-            </UPopover>
+            <ColorButton
+              v-model="state.background"
+              :label="state.background || t('board.chooseColor')"
+            />
             <UButton
               v-if="state.background"
-              label="Clear"
+              :label="t('common.clear')"
               color="neutral"
               variant="ghost"
               @click="state.background = ''"
@@ -126,9 +110,9 @@ async function submit() {
         </UFormField>
         <UFormField
           v-if="canMove"
-          label="Workspace"
+          :label="t('common.workspace')"
           name="workspace_id"
-          :help="state.workspace_id === board?.workspace_id ? undefined : 'The board becomes private there. People added to it keep their access.'"
+          :help="state.workspace_id === board?.workspace_id ? undefined : t('board.moveHelp')"
         >
           <USelect
             v-model="state.workspace_id"
@@ -139,19 +123,19 @@ async function submit() {
         <USwitch
           v-if="!board"
           v-model="state.is_shared"
-          label="Open to the workspace"
-          description="Otherwise only you, its admins and people you add can open it."
+          :label="t('board.open')"
+          :description="t('board.openText')"
         />
         <div class="flex justify-end gap-2">
           <UButton
-            label="Cancel"
+            :label="t('common.cancel')"
             color="neutral"
             variant="outline"
             @click="open = false"
           />
           <UButton
             type="submit"
-            :label="board ? 'Save' : 'Create'"
+            :label="board ? t('common.save') : t('common.create')"
             loading-auto
           />
         </div>

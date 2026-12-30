@@ -5,48 +5,57 @@ const { user, logout } = useAuth()
 const { load } = useBoards()
 const groups = useBoardGroups()
 const attempt = useErrorToast()
+const languages = useLanguages()
 
-const items: DropdownMenuItem[][] = [
-  [{ label: 'Profile', icon: 'i-lucide-user', to: '/auth/profile' }],
-  [{ label: 'Log out', icon: 'i-lucide-log-out', color: 'error', onSelect: () => logout() }]
-]
+const items = computed<DropdownMenuItem[][]>(() => [
+  [
+    { label: t('nav.profile'), icon: 'i-lucide-user', to: '/auth/profile' },
+    { label: t('common.language'), icon: 'i-lucide-languages', children: languages.value }
+  ],
+  [{ label: t('nav.logOut'), icon: 'i-lucide-log-out', color: 'error', onSelect: () => logout() }]
+])
 
 onMounted(() => attempt(load))
 </script>
 
 <template>
   <nav
-    aria-label="Boards"
-    class="flex flex-col gap-6"
+    :aria-label="t('nav.boards')"
+    class="flex flex-col gap-4"
   >
     <UDropdownMenu
       v-if="user"
       :items="items"
+      :content="{ align: 'start' }"
     >
-      <button
-        type="button"
-        class="flex cursor-pointer items-center gap-3 rounded-lg text-left outline-primary focus-visible:outline-2"
+      <UButton
+        color="neutral"
+        variant="ghost"
+        block
+        trailing-icon="i-lucide-chevrons-up-down"
+        class="justify-start p-2 text-left"
       >
-        <UserAvatar
-          :person="user"
-          size="3xl"
+        <UUser
+          :name="personName(user)"
+          :description="user.email"
+          :avatar="{ src: avatarSrc(user), alt: personName(user) }"
+          size="lg"
+          class="min-w-0 flex-1"
+          :ui="{ wrapper: 'min-w-0', name: 'truncate', description: 'truncate font-normal' }"
         />
-        <span class="flex min-w-0 flex-col">
-          <span class="truncate font-semibold">{{ personName(user) }}</span>
-          <span class="truncate text-sm text-muted">{{ user.email }}</span>
-        </span>
-      </button>
+      </UButton>
     </UDropdownMenu>
 
     <UButton
-      label="My work"
+      :label="t('myWork.title')"
       icon="i-lucide-circle-user"
       color="neutral"
       variant="ghost"
       active-variant="soft"
       active-color="primary"
       to="/my-work"
-      class="-my-2"
+      block
+      class="justify-start"
     />
 
     <UCollapsible
@@ -54,44 +63,52 @@ onMounted(() => attempt(load))
       :key="group.workspace?.id ?? group.name"
       default-open
     >
-      <template #default="{ open }">
-        <button
-          type="button"
-          class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left text-xl font-bold outline-primary focus-visible:outline-2"
-        >
-          <span class="min-w-0 truncate">{{ group.name }}</span>
-          <UIcon
-            :name="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-            class="shrink-0"
-          />
-        </button>
-      </template>
+      <UButton
+        :label="group.name"
+        color="neutral"
+        variant="ghost"
+        size="lg"
+        block
+        trailing-icon="i-lucide-chevron-down"
+        class="group font-bold"
+        :ui="{ label: 'flex-1 truncate text-left', trailingIcon: 'transition-transform group-data-[state=open]:rotate-180' }"
+      />
       <template #content>
-        <ul class="flex flex-col gap-1 pt-2">
+        <ul class="flex flex-col gap-1 pt-1">
           <li
             v-for="board in group.boards"
             :key="board.id"
             class="flex items-center gap-1"
           >
-            <ULink
+            <UButton
+              :label="board.title"
               :to="`/boards/${board.id}`"
-              class="flex-1 truncate rounded-md p-2 font-medium hover:bg-elevated"
-              active-class="bg-primary/10 text-primary"
+              color="neutral"
+              variant="ghost"
+              active-variant="soft"
+              active-color="primary"
+              class="min-w-0 flex-1"
+              :ui="{ label: 'truncate' }"
             >
-              {{ board.title }}
-            </ULink>
+              <template #leading>
+                <span
+                  class="size-3 shrink-0 rounded-sm bg-column ring ring-accented"
+                  :style="tint(board.background, 1)"
+                />
+              </template>
+            </UButton>
             <BoardActions :board="board" />
           </li>
           <li
             v-if="!group.boards.length"
-            class="p-2 text-sm text-muted"
+            class="px-2.5 py-1.5 text-sm text-muted"
           >
-            No boards yet
+            {{ t('nav.noBoards') }}
           </li>
           <li v-if="group.canCreate">
             <BoardForm :workspace-id="group.workspace?.id">
               <UButton
-                label="Add board"
+                :label="t('nav.addBoard')"
                 icon="i-lucide-plus"
                 variant="ghost"
                 block
@@ -101,11 +118,13 @@ onMounted(() => attempt(load))
           </li>
           <li v-if="group.workspace">
             <UButton
-              label="Members and settings"
-              :aria-label="`Members and settings of ${group.name}`"
+              :label="t('nav.members')"
+              :aria-label="t('nav.membersOf', { name: group.name })"
               icon="i-lucide-users"
               color="neutral"
               variant="ghost"
+              active-variant="soft"
+              active-color="primary"
               block
               class="justify-start"
               :to="`/workspaces/${group.workspace.id}`"

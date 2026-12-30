@@ -13,14 +13,11 @@ watch(open, async (isOpen) => {
   <UModal
     v-if="board"
     v-model:open="open"
-    title="Archived cards"
+    :title="t('archive.title')"
   >
-    <UButton
+    <ToolButton
+      :label="t('archive.title')"
       icon="i-lucide-archive"
-      color="neutral"
-      variant="link"
-      class="text-inherit"
-      aria-label="Archived cards"
     />
     <template #body>
       <USkeleton
@@ -45,16 +42,16 @@ watch(open, async (isOpen) => {
           </ULink>
           <UButton
             v-if="canEdit"
-            label="Restore"
+            :label="t('common.restore')"
             variant="soft"
             size="sm"
             loading-auto
-            :aria-label="`Restore ${card.title}`"
+            :aria-label="t('common.restoreOf', { name: card.title })"
             @click="() => attempt(() => restoreCard(card))"
           />
           <DeleteModal
             v-if="canManage"
-            kind="card"
+            :title="t('card.delete')"
             :name="card.title"
             :action="() => removeArchived(card)"
           >
@@ -63,7 +60,7 @@ watch(open, async (isOpen) => {
               color="error"
               variant="ghost"
               size="sm"
-              :aria-label="`Delete ${card.title}`"
+              :aria-label="t('common.deleteOf', { name: card.title })"
             />
           </DeleteModal>
         </li>
@@ -72,7 +69,7 @@ watch(open, async (isOpen) => {
         v-else
         class="text-sm text-muted"
       >
-        Nothing is archived. Archive a card to take it off the board without deleting it.
+        {{ t('archive.empty') }}
       </p>
     </template>
   </UModal>

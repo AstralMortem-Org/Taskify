@@ -7,7 +7,7 @@ const route = useRoute()
 const api = useApi()
 const board = ref<PublicBoard | null>(null)
 const error = ref('')
-useSeoMeta({ title: () => board.value?.title ?? 'Public board', robots: 'noindex' })
+useSeoMeta({ title: () => board.value?.title ?? t('board.public'), robots: 'noindex' })
 
 onMounted(async () => {
   try {

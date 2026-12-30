@@ -6,7 +6,7 @@ const attempt = useErrorToast()
 
 async function send() {
   if (await attempt(() => api('/auth/email-verification/request', { method: 'POST' }))) {
-    toast.add({ title: `A confirmation link was sent to ${user.value?.email}`, color: 'success' })
+    toast.add({ title: t('profile.confirmationSent', { email: user.value!.email }), color: 'success' })
   }
 }
 </script>
@@ -17,8 +17,8 @@ async function send() {
     color="warning"
     variant="subtle"
     icon="i-lucide-mail-warning"
-    title="Confirm your email address"
-    description="Until then you cannot connect GitHub, and others see your address as not confirmed."
-    :actions="[{ label: 'Send confirmation link', color: 'warning', loadingAuto: true, onClick: send }]"
+    :title="t('profile.verify')"
+    :description="t('profile.verifyText')"
+    :actions="[{ label: t('profile.sendConfirmation'), color: 'warning', loadingAuto: true, onClick: send }]"
   />
 </template>

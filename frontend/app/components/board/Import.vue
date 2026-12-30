@@ -8,8 +8,8 @@ const api = useApi()
 const attempt = useErrorToast()
 
 const sources = [
-  { value: 'trello', label: 'Trello', accept: '.json,application/json', help: 'In Trello open the board menu, then Print, export and share, Export as JSON.' },
-  { value: 'jira', label: 'Jira', accept: '.csv,text/csv', help: 'In Jira search for the issues, then Export, Export CSV (all fields).' }
+  { value: 'trello', label: 'Trello', accept: '.json,application/json', help: t('import.trelloHelp') },
+  { value: 'jira', label: 'Jira', accept: '.csv,text/csv', help: t('import.jiraHelp') }
 ]
 const targets = computed(() => (workspaces.value ?? [])
   .filter(workspace => workspace.role !== 'viewer')
@@ -42,11 +42,11 @@ async function submit() {
 <template>
   <UModal
     v-model:open="open"
-    title="Import a board"
-    description="Always makes a new board, which only you and the workspace admins can open at first."
+    :title="t('import.title')"
+    :description="t('import.description')"
   >
     <UButton
-      label="Import a board"
+      :label="t('import.title')"
       icon="i-lucide-import"
       color="neutral"
       variant="outline"
@@ -59,7 +59,7 @@ async function submit() {
         @submit="submit"
       >
         <UFormField
-          label="From"
+          :label="t('import.from')"
           name="source"
           :help="source.help"
         >
@@ -70,7 +70,7 @@ async function submit() {
           />
         </UFormField>
         <UFormField
-          label="File"
+          :label="t('import.file')"
           name="file"
           required
         >
@@ -78,26 +78,26 @@ async function submit() {
             :key="state.source"
             v-model="state.file"
             :accept="source.accept"
-            label="Choose the exported file"
-            description="Up to 20 MB and 5000 cards"
+            :label="t('import.choose')"
+            :description="t('import.limits')"
             layout="list"
             class="w-full"
           />
         </UFormField>
         <UFormField
-          label="Title"
+          :label="t('common.title')"
           name="title"
         >
           <UInput
             v-model="state.title"
-            placeholder="As in the file"
+            :placeholder="t('import.asInFile')"
             maxlength="255"
             class="w-full"
           />
         </UFormField>
         <UFormField
           v-if="targets.length > 1"
-          label="Workspace"
+          :label="t('common.workspace')"
           name="workspace_id"
         >
           <USelect
@@ -107,18 +107,18 @@ async function submit() {
           />
         </UFormField>
         <p class="text-sm text-muted">
-          People, attachments and links between cards are not imported. Comments are added in your name.
+          {{ t('import.note') }}
         </p>
         <div class="flex justify-end gap-2">
           <UButton
-            label="Cancel"
+            :label="t('common.cancel')"
             color="neutral"
             variant="outline"
             @click="open = false"
           />
           <UButton
             type="submit"
-            label="Import"
+            :label="t('import.submit')"
             loading-auto
             :disabled="!state.file"
           />

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-const { verb = 'Delete', action } = defineProps<{ kind: string, name: string, verb?: string, note?: string, action: () => Promise<unknown> }>()
+// `question` is the key of a message with {name} in it.
+const { action, question = 'confirm.delete' } = defineProps<{ title: string, name: string, question?: string, confirm?: string, note?: string, action: () => Promise<unknown> }>()
 const open = defineModel<boolean>('open', { default: false })
 const attempt = useErrorToast()
 
-async function confirm() {
+async function submit() {
   if (await attempt(action)) open.value = false
 }
 </script>
@@ -11,17 +12,20 @@ async function confirm() {
 <template>
   <UModal
     v-model:open="open"
-    :title="`${verb} ${kind}`"
+    :title="title"
     :ui="{ footer: 'justify-end' }"
   >
     <slot />
     <template #body>
-      <p>
-        Are you sure you want to {{ verb.toLowerCase() }} <strong class="wrap-anywhere">{{ name }}</strong>?
-        <template v-if="verb === 'Delete'">
-          This cannot be undone.
+      <i18n-t
+        :keypath="question"
+        tag="p"
+        scope="global"
+      >
+        <template #name>
+          <strong class="wrap-anywhere">{{ name }}</strong>
         </template>
-      </p>
+      </i18n-t>
       <p
         v-if="note"
         class="mt-2"
@@ -31,16 +35,16 @@ async function confirm() {
     </template>
     <template #footer>
       <UButton
-        label="Cancel"
+        :label="t('common.cancel')"
         color="neutral"
         variant="outline"
         @click="open = false"
       />
       <UButton
-        :label="verb"
+        :label="confirm ?? t('common.delete')"
         color="error"
         loading-auto
-        @click="confirm"
+        @click="submit"
       />
     </template>
   </UModal>

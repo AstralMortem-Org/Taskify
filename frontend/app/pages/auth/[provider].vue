@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Signing in' })
+useSeoMeta({ title: t('auth.signingIn') })
 
 const route = useRoute()
 const { completeOAuth } = useAuth()
@@ -12,7 +12,7 @@ onMounted(async () => {
     const target = await completeOAuth(route.params.provider as string, String(code ?? ''), String(state ?? ''))
     await navigateTo(target, { replace: true })
   } catch (err) {
-    error.value = apiErrorMessage(err, 'Sign-in was cancelled or has expired')
+    error.value = apiErrorMessage(err, t('auth.oauthFailed'))
   }
 })
 </script>
@@ -24,7 +24,7 @@ onMounted(async () => {
         {{ error }}
       </p>
       <UButton
-        label="Back to log in"
+        :label="t('auth.backToLogIn')"
         to="/auth/login"
       />
     </template>
@@ -33,7 +33,7 @@ onMounted(async () => {
         name="i-lucide-loader-circle"
         class="size-8 animate-spin text-primary"
       />
-      <p>Signing you in…</p>
+      <p>{{ t('auth.signingYouIn') }}</p>
     </template>
   </div>
 </template>

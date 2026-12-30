@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Confirm email' })
+useSeoMeta({ title: t('auth.confirmEmail') })
 
 const route = useRoute()
 const api = useApi()
@@ -31,10 +31,10 @@ onMounted(async () => {
     />
     <template v-else>
       <p>
-        {{ state === 'done' ? 'Your email address is confirmed.' : 'This link has expired or belongs to an address you no longer use. Send a new one from your profile.' }}
+        {{ state === 'done' ? t('auth.emailConfirmed') : t('auth.emailLinkExpired') }}
       </p>
       <UButton
-        :label="state === 'done' ? 'Continue' : 'Go to profile'"
+        :label="state === 'done' ? t('auth.continue') : t('auth.goToProfile')"
         :to="state === 'done' ? '/' : '/auth/profile'"
       />
     </template>

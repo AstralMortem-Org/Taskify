@@ -10,7 +10,7 @@ const target = ref('backlog')
 const cards = computed(() => board.value?.lists.flatMap(list => list.cards).filter(card => card.sprint_id === props.sprint.id) ?? [])
 const left = computed(() => cards.value.filter(card => !card.is_completed).length)
 const targets = computed(() => [
-  { value: 'backlog', label: 'Backlog' },
+  { value: 'backlog', label: t('board.backlog') },
   ...board.value?.sprints.filter(sprint => sprint.status === 'planned').map(sprint => ({ value: sprint.id, label: sprint.name })) ?? []
 ])
 
@@ -22,17 +22,28 @@ async function complete() {
 <template>
   <UModal
     v-model:open="open"
-    title="Complete sprint"
+    :title="t('sprint.complete')"
     :ui="{ footer: 'justify-end' }"
   >
     <template #body>
-      <p>
-        <strong class="wrap-anywhere">{{ sprint.name }}</strong>: {{ cards.length - left }} of {{ countOf(cards.length, 'card') }} completed.
-        They leave the board, and search still finds them.
-      </p>
+      <i18n-t
+        keypath="sprint.summary"
+        tag="p"
+        scope="global"
+      >
+        <template #name>
+          <strong class="wrap-anywhere">{{ sprint.name }}</strong>
+        </template>
+        <template #done>
+          {{ cards.length - left }}
+        </template>
+        <template #cards>
+          {{ countOf(cards.length, 'card') }}
+        </template>
+      </i18n-t>
       <UFormField
         v-if="left"
-        :label="`Move ${countOf(left, 'open card')} to`"
+        :label="t('sprint.moveOpen', {}, left)"
         class="mt-4"
       >
         <USelect
@@ -44,13 +55,13 @@ async function complete() {
     </template>
     <template #footer>
       <UButton
-        label="Cancel"
+        :label="t('common.cancel')"
         color="neutral"
         variant="outline"
         @click="open = false"
       />
       <UButton
-        label="Complete"
+        :label="t('sprint.completeShort')"
         loading-auto
         @click="complete"
       />

@@ -1,15 +1,29 @@
 <template>
-  <header class="relative flex justify-center bg-linear-to-r from-primary-200 via-primary-500 to-primary-800 py-4">
-    <slot />
+  <UHeader
+    title="Taskify"
+    :toggle="false"
+  >
+    <template #left>
+      <slot name="left">
+        <!-- Or the header shows its title here. -->
+        <span />
+      </slot>
+    </template>
     <NuxtLink
       to="/"
-      class="flex items-center gap-4 rounded-md text-3xl font-bold text-inverted outline-inverted focus-visible:outline-2"
+      class="flex items-center gap-3 rounded-md text-2xl font-bold text-inverted outline-inverted focus-visible:outline-2 sm:text-3xl"
     >
       <img
         src="/img/logo.svg"
         alt=""
+        class="h-10"
       >
       Taskify
     </NuxtLink>
-  </header>
+    <template #right>
+      <slot name="right">
+        <NavLanguages />
+      </slot>
+    </template>
+  </UHeader>
 </template>

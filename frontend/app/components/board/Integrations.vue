@@ -8,9 +8,9 @@ const open = ref(false)
 const integrations = ref<Integrations>()
 
 const tabs = [
-  { label: 'Rules', slot: 'rules' as const },
+  { label: t('automation.rules'), slot: 'rules' as const },
   { label: 'GitHub', slot: 'github' as const },
-  { label: 'Webhooks', slot: 'webhooks' as const }
+  { label: t('automation.webhooks'), slot: 'webhooks' as const }
 ]
 
 watch(open, async (isOpen) => {
@@ -24,16 +24,13 @@ watch(open, async (isOpen) => {
 <template>
   <UModal
     v-model:open="open"
-    title="Automation"
-    description="What happens by itself, and what else hears of it."
+    :title="t('automation.title')"
+    :description="t('automation.description')"
     :ui="{ content: 'max-w-2xl' }"
   >
-    <UButton
+    <ToolButton
+      :label="t('automation.title')"
       icon="i-lucide-workflow"
-      color="neutral"
-      variant="link"
-      class="text-inherit"
-      aria-label="Automation"
     />
     <template #body>
       <USkeleton

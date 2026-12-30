@@ -1,41 +1,27 @@
 <script setup lang="ts">
 // The numbers behind a chart, for those who cannot or would rather not read it.
-defineProps<{ columns: string[], rows: (string | number)[][] }>()
+const { columns, rows } = defineProps<{ columns: string[], rows: (string | number)[][] }>()
 </script>
 
 <template>
-  <details class="text-sm">
-    <summary class="w-fit cursor-pointer rounded text-muted outline-primary focus-visible:outline-2">
-      Show as a table
-    </summary>
-    <div class="mt-2 max-h-72 overflow-auto">
-      <table class="w-full text-left tabular-nums">
-        <thead>
-          <tr>
-            <th
-              v-for="column in columns"
-              :key="column"
-              class="border-b border-default py-1 pr-4 font-semibold"
-            >
-              {{ column }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="(row, index) in rows"
-            :key="index"
-          >
-            <td
-              v-for="(value, column) in row"
-              :key="column"
-              class="border-b border-default py-1 pr-4"
-            >
-              {{ value }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </details>
+  <UCollapsible>
+    <UButton
+      :label="t('chart.table')"
+      color="neutral"
+      variant="link"
+      size="sm"
+      trailing-icon="i-lucide-chevron-down"
+      class="group px-0"
+      :ui="{ trailingIcon: 'transition-transform group-data-[state=open]:rotate-180' }"
+    />
+    <template #content>
+      <UTable
+        :data="rows"
+        :columns="columns.map((header, index) => ({ id: String(index), header, accessorFn: (row: (string | number)[]) => row[index] }))"
+        sticky
+        class="max-h-72"
+        :ui="{ th: 'py-2', td: 'py-1.5 whitespace-normal text-default tabular-nums' }"
+      />
+    </template>
+  </UCollapsible>
 </template>

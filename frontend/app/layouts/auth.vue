@@ -10,7 +10,7 @@
       alt=""
       class="absolute top-1/5 right-[-12%] hidden md:block"
     >
-    <NavTopBar class="relative" />
+    <NavTopBar />
     <main class="relative flex justify-center px-4 py-8">
       <UCard class="w-full max-w-sm">
         <div class="flex flex-col gap-5 p-4">

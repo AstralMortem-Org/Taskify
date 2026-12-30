@@ -22,19 +22,19 @@ function save(mcp_enabled: boolean) {
   >
     <USwitch
       :model-value="user.mcp_enabled"
-      label="Let AI assistants use my boards"
-      description="They connect over MCP with one of your API keys. A read-only key lets them look but not change anything. They cannot delete."
+      :label="t('profile.mcpSwitch')"
+      :description="t('profile.mcpText')"
       @update:model-value="save"
     />
     <template v-if="user.mcp_enabled">
       <CopyField
-        label="Server address"
+        :label="t('profile.mcpAddress')"
         :value="address"
       />
       <CopyField
-        label="Command for Claude Code"
+        :label="t('profile.mcpCommand')"
         :value="command"
-        help="Put an API key in place of YOUR_KEY. Other assistants need the address and the header Authorization: Bearer YOUR_KEY."
+        :help="t('profile.mcpHelp')"
       />
     </template>
   </div>

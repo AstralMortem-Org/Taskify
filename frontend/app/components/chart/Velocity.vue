@@ -28,8 +28,8 @@ const tip = computed(() => {
     x: center(hovered.value!),
     title: sprint.name,
     rows: [
-      { value: String(sprint.planned), label: 'planned', color: 'var(--color-series-2)' },
-      { value: String(sprint.completed), label: 'completed', color: 'var(--color-series-1)' }
+      { value: String(sprint.planned), label: t('chart.planned'), color: 'var(--color-series-2)' },
+      { value: String(sprint.completed), label: t('chart.completed'), color: 'var(--color-series-1)' }
     ]
   }
 })
@@ -44,11 +44,11 @@ function column(x: number, top: number, bottom: number) {
 <template>
   <div class="flex flex-col gap-2">
     <p class="flex gap-4 text-sm">
-      <span class="flex items-center gap-1.5"><span class="size-3 rounded-xs bg-series-2" /> Planned at the start</span>
-      <span class="flex items-center gap-1.5"><span class="size-3 rounded-xs bg-series-1" /> Completed</span>
+      <span class="flex items-center gap-1.5"><span class="size-3 rounded-xs bg-series-2" /> {{ t('chart.plannedAtStart') }}</span>
+      <span class="flex items-center gap-1.5"><span class="size-3 rounded-xs bg-series-1" /> {{ t('chart.completedLegend') }}</span>
     </p>
     <ChartPlot
-      :label="`Velocity: ${average} ${unit} completed in a sprint on average`"
+      :label="t(`chart.velocityLabel.${unit}`, { average })"
       :max="Math.max(...sprints.flatMap(sprint => [sprint.planned, sprint.completed]))"
       :x-ticks="xTicks"
       :tip="tip"
@@ -61,7 +61,7 @@ function column(x: number, top: number, bottom: number) {
           :key="sprint.id"
           tabindex="0"
           role="img"
-          :aria-label="`${sprint.name}: ${sprint.planned} planned, ${sprint.completed} completed`"
+          :aria-label="t('chart.velocityBar', { name: sprint.name, planned: sprint.planned, completed: sprint.completed })"
           class="outline-none"
           @pointerenter="hovered = index"
           @focus="hovered = index"
@@ -98,12 +98,12 @@ function column(x: number, top: number, bottom: number) {
           text-anchor="end"
           class="fill-(--ui-text-muted) text-xs"
         >
-          Average completed: {{ average }}
+          {{ t('chart.average', { average }) }}
         </text>
       </template>
     </ChartPlot>
     <ChartTable
-      :columns="['Sprint', `Planned, ${unit}`, `Completed, ${unit}`]"
+      :columns="[t('card.sprint'), t(`chart.plannedColumn.${unit}`), t(`chart.completedColumn.${unit}`)]"
       :rows="sprints.map(sprint => [sprint.name, sprint.planned, sprint.completed])"
     />
   </div>

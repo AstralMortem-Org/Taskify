@@ -73,7 +73,7 @@ watch(() => props.card, async (card) => {
 function copyLink() {
   return attempt(async () => {
     await navigator.clipboard.writeText(`${location.origin}${route.path}?card=${props.card.number}`)
-    toast.add({ title: 'Link copied', color: 'success' })
+    toast.add({ title: t('card.linkCopied'), color: 'success' })
   })
 }
 
@@ -87,7 +87,7 @@ const assignees = computed(() => {
   }))
   const current = props.card.assigned_to_id
   return current && !items.some(item => item.value === current)
-    ? [...items, { value: current, label: 'Former member' }]
+    ? [...items, { value: current, label: t('card.formerMember') }]
     : items
 })
 
@@ -101,13 +101,13 @@ const epicItems = computed(() => {
 })
 const placeItems = computed(() => {
   const items = [
-    { value: 'board', label: 'None, on the board' },
-    { value: 'backlog', label: 'Backlog' },
+    { value: 'board', label: t('card.onBoard') },
+    { value: 'backlog', label: t('board.backlog') },
     ...board.value?.sprints.map(sprint => ({ value: sprint.id, label: sprint.name })) ?? []
   ]
   return items.some(item => item.value === state.place)
     ? items
-    : [...items, { value: state.place, label: 'Completed sprint' }]
+    : [...items, { value: state.place, label: t('card.completedSprint') }]
 })
 
 async function createLabel(name: string) {
@@ -162,24 +162,37 @@ async function archive() {
   if (await attempt(() => archiveCard(card))) open.value = false
 }
 
+// Closing by a stray click must not lose what was typed.
+const discarding = ref(false)
+function close() {
+  if (locked.value || JSON.stringify(state) === filled) open.value = false
+  else discarding.value = true
+}
+
+async function discard() {
+  fill()
+  open.value = false
+}
+
 function validate() {
   return state.start_date && state.due_date && state.due_date.slice(0, 10) < state.start_date
-    ? [{ name: 'due_date', message: 'The card cannot be due before it starts' }]
+    ? [{ name: 'due_date', message: t('card.dueBeforeStart') }]
     : []
 }
 
 const tabs = computed(() => [
-  { label: 'Comments', slot: 'comments' as const, badge: detail.value?.comments.length || undefined },
-  { label: 'History', slot: 'history' as const }
+  { label: t('comments.title'), slot: 'comments' as const, badge: detail.value?.comments.length || undefined },
+  { label: t('history.title'), slot: 'history' as const }
 ])
 </script>
 
 <template>
   <UModal
-    v-model:open="open"
+    :open="open"
     :title="`${boardKey}-${card.number}`"
-    :description="locked ? 'Task' : 'Edit task'"
-    :ui="{ content: isPublic ? 'max-w-xl' : 'max-w-4xl', footer: 'justify-end' }"
+    :description="locked ? t('card.one') : t('card.edit')"
+    :ui="{ content: isPublic ? 'max-w-xl' : 'max-w-4xl', footer: 'flex-wrap justify-end' }"
+    @update:open="close"
   >
     <template
       v-if="!isPublic"
@@ -187,7 +200,7 @@ const tabs = computed(() => [
     >
       <UButton
         v-if="detail?.id === card.id"
-        :label="detail.is_watching ? 'Watching' : 'Watch'"
+        :label="detail.is_watching ? t('card.watching') : t('card.watch')"
         :icon="detail.is_watching ? 'i-lucide-bell-ring' : 'i-lucide-bell'"
         :aria-pressed="detail.is_watching"
         color="neutral"
@@ -200,7 +213,7 @@ const tabs = computed(() => [
         color="neutral"
         variant="ghost"
         size="sm"
-        aria-label="Copy link to this card"
+        :aria-label="t('card.copyLink')"
         @click="copyLink"
       />
     </template>
@@ -210,8 +223,8 @@ const tabs = computed(() => [
         color="neutral"
         variant="subtle"
         icon="i-lucide-archive"
-        title="This card is archived"
-        :actions="canEdit ? [{ label: 'Restore', color: 'neutral', loadingAuto: true, onClick: () => { attempt(() => restoreCard(card)) } }] : []"
+        :title="t('card.isArchived')"
+        :actions="canEdit ? [{ label: t('common.restore'), color: 'neutral', loadingAuto: true, onClick: () => { attempt(() => restoreCard(card)) } }] : []"
         class="mb-4"
       />
       <UAlert
@@ -219,16 +232,16 @@ const tabs = computed(() => [
         color="warning"
         variant="subtle"
         icon="i-lucide-triangle-alert"
-        title="Somebody else changed this card"
-        description="Your changes are not saved. Copy what you need, then load the latest version."
-        :actions="[{ label: 'Load latest version', color: 'warning', onClick: loadLatest }]"
+        :title="t('card.outdated')"
+        :description="t('card.outdatedText')"
+        :actions="[{ label: t('card.loadLatest'), color: 'warning', onClick: loadLatest }]"
         class="mb-4"
       />
       <p
         v-if="detail?.id === card.id && detail.parent && card.type === 'subtask'"
         class="mb-4 text-sm"
       >
-        Subtask of
+        {{ t('card.subtaskOf') }}
         <ULink
           :to="{ query: { ...route.query, card: detail.parent.number } }"
           class="font-medium text-primary"
@@ -245,7 +258,7 @@ const tabs = computed(() => [
       >
         <div class="flex min-w-0 flex-col gap-4">
           <UFormField
-            label="Title"
+            :label="t('common.title')"
             name="title"
             required
           >
@@ -257,28 +270,26 @@ const tabs = computed(() => [
             />
           </UFormField>
           <UFormField
-            label="Description"
+            :label="t('common.description')"
             name="description"
           >
-            <UTextarea
+            <LazyMarkdownEditor
               v-model="state.description"
-              autoresize
-              :rows="5"
-              :maxrows="20"
-              class="w-full"
+              :label="t('common.description')"
+              :disabled="locked"
             />
           </UFormField>
           <UFormField name="is_completed">
             <USwitch
               v-model="state.is_completed"
-              label="Completed"
+              :label="t('card.completed')"
             />
           </UFormField>
         </div>
         <div class="flex min-w-0 flex-col gap-4">
           <div class="grid grid-cols-2 gap-4 md:grid-cols-1">
             <UFormField
-              label="Type"
+              :label="t('card.type')"
               name="type"
             >
               <USelect
@@ -289,7 +300,7 @@ const tabs = computed(() => [
               />
             </UFormField>
             <UFormField
-              label="Priority"
+              :label="t('card.priority')"
               name="priority"
             >
               <USelect
@@ -301,7 +312,7 @@ const tabs = computed(() => [
             </UFormField>
           </div>
           <UFormField
-            label="Labels"
+            :label="t('card.labels')"
             name="label_ids"
           >
             <USelectMenu
@@ -310,7 +321,7 @@ const tabs = computed(() => [
               value-key="value"
               multiple
               :create-item="!locked"
-              placeholder="None"
+              :placeholder="t('common.none')"
               class="w-full"
               @create="createLabel"
             >
@@ -324,51 +335,42 @@ const tabs = computed(() => [
           </UFormField>
           <UFormField
             v-if="!isPublic"
-            label="Start date"
+            :label="t('card.startDate')"
             name="start_date"
           >
-            <UInput
+            <DateField
               v-model="state.start_date"
-              type="date"
-              class="w-full"
+              :label="t('card.startDate')"
+              :disabled="locked"
             />
           </UFormField>
           <UFormField
-            label="Due date"
+            :label="t('card.dueDate')"
             name="due_date"
           >
-            <div class="flex gap-2">
-              <UInput
-                v-model="state.due_date"
-                type="datetime-local"
-                class="min-w-0 flex-1"
-              />
-              <UButton
-                v-if="state.due_date && !locked"
-                icon="i-lucide-x"
-                aria-label="Clear due date"
-                color="neutral"
-                variant="ghost"
-                @click="state.due_date = ''"
-              />
-            </div>
+            <DateField
+              v-model="state.due_date"
+              :label="t('card.dueDate')"
+              time
+              :disabled="locked"
+            />
           </UFormField>
           <template v-if="!isPublic">
             <UFormField
-              label="Assigned to"
+              :label="t('card.assignedTo')"
               name="assigned_to_id"
             >
               <USelectMenu
                 v-model="state.assigned_to_id"
                 :items="assignees"
                 value-key="value"
-                placeholder="Nobody"
+                :placeholder="t('common.nobody')"
                 :clear="!locked"
                 class="w-full"
               />
             </UFormField>
             <UFormField
-              label="Column"
+              :label="t('card.column')"
               name="list_id"
             >
               <USelect
@@ -379,21 +381,21 @@ const tabs = computed(() => [
             </UFormField>
             <UFormField
               v-if="cardLevel(state.type) === 1 && epicItems.length"
-              label="Epic"
+              :label="t('card.epic')"
               name="parent_id"
             >
               <USelectMenu
                 v-model="state.parent_id"
                 :items="epicItems"
                 value-key="value"
-                placeholder="None"
+                :placeholder="t('common.none')"
                 :clear="!locked"
                 class="w-full"
               />
             </UFormField>
             <div class="grid grid-cols-2 gap-4 md:grid-cols-1">
               <UFormField
-                label="Sprint"
+                :label="t('card.sprint')"
                 name="place"
               >
                 <USelect
@@ -403,14 +405,14 @@ const tabs = computed(() => [
                 />
               </UFormField>
               <UFormField
-                label="Estimate"
+                :label="t('card.estimate')"
                 name="estimate"
               >
                 <UInputNumber
                   v-model="state.estimate"
                   :min="0"
                   :max="999"
-                  placeholder="Points"
+                  :placeholder="t('card.points')"
                   class="w-full"
                 />
               </UFormField>
@@ -462,19 +464,27 @@ const tabs = computed(() => [
       #footer
     >
       <DeleteModal
+        v-model:open="discarding"
+        :title="t('card.discard')"
+        :name="`${boardKey}-${card.number}`"
+        question="confirm.discard"
+        :confirm="t('card.discardShort')"
+        :action="discard"
+      />
+      <DeleteModal
         v-if="canManage"
-        kind="task"
+        :title="t('card.delete')"
         :name="card.title"
         :action="remove"
       >
         <UButton
-          label="Delete"
+          :label="t('common.delete')"
           color="error"
           variant="ghost"
         />
       </DeleteModal>
       <UButton
-        label="Archive"
+        :label="t('card.archive')"
         icon="i-lucide-archive"
         color="neutral"
         variant="ghost"
@@ -483,15 +493,15 @@ const tabs = computed(() => [
         @click="archive"
       />
       <UButton
-        label="Cancel"
+        :label="t('common.cancel')"
         color="neutral"
         variant="outline"
-        @click="open = false"
+        @click="close"
       />
       <UButton
         type="submit"
         :form="formId"
-        label="Save"
+        :label="t('common.save')"
       />
     </template>
   </UModal>

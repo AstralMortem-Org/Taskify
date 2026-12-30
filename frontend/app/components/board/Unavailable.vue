@@ -4,19 +4,19 @@ defineProps<{ error: string }>()
 </script>
 
 <template>
-  <UCard class="rounded-4xl">
+  <UCard>
     <UEmpty
       v-if="error"
       variant="naked"
       icon="i-lucide-square-kanban"
       :title="error"
-      description="It may have been deleted, or you no longer have access to it."
-      :actions="[{ label: 'Go home', to: '/' }]"
+      :description="t('board.gone')"
+      :actions="[{ label: t('common.goHome'), to: '/' }]"
     />
     <div
       v-else
       class="flex flex-col gap-6 py-4"
-      aria-label="Loading board"
+      :aria-label="t('board.loading')"
       aria-busy="true"
     >
       <USkeleton class="h-8 w-1/3" />

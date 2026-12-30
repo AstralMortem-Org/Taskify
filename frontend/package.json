@@ -14,7 +14,12 @@
   "dependencies": {
     "@iconify-json/lucide": "^1.2.168",
     "@iconify-json/simple-icons": "^1.2.107",
+    "@internationalized/date": "^3.12.4",
     "@nuxt/ui": "^4.13.3",
+    "@nuxtjs/i18n": "^10.8.0",
+    "@tiptap/extension-list": "3.24.0",
+    "@tiptap/extension-table": "3.24.0",
+    "marked": "17.0.6",
     "nuxt": "^4.7.1",
     "tailwindcss": "^4.3.5",
     "vuedraggable": "4.1.0"

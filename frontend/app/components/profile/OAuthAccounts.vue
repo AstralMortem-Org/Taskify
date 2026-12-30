@@ -24,12 +24,14 @@ async function unlink(account: OAuthAccount) {
         />
         <span class="min-w-0 flex-1 truncate">{{ account.account_email }}</span>
         <DeleteModal
-          kind="connected account"
+          :title="t('profile.disconnectAccount')"
+          question="confirm.disconnect"
+          :confirm="t('profile.disconnect')"
           :name="account.account_email"
           :action="() => unlink(account)"
         >
           <UButton
-            label="Disconnect"
+            :label="t('profile.disconnect')"
             color="error"
             variant="ghost"
           />
@@ -40,7 +42,7 @@ async function unlink(account: OAuthAccount) {
       v-if="!user?.oauth_accounts.length"
       class="text-sm text-muted"
     >
-      None. Log in with GitHub using {{ user?.email }} to connect it.
+      {{ t('profile.noAccounts', { email: user?.email ?? '' }) }}
     </p>
   </div>
 </template>

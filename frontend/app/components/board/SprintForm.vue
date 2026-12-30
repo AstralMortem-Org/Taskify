@@ -17,7 +17,7 @@ watch(open, (isOpen) => {
 
 function validate() {
   return state.start_date && state.end_date && state.end_date < state.start_date
-    ? [{ name: 'end_date', message: 'The sprint cannot end before it starts' }]
+    ? [{ name: 'end_date', message: t('sprint.endsBeforeStart') }]
     : []
 }
 
@@ -30,7 +30,7 @@ async function submit() {
 <template>
   <UModal
     v-model:open="open"
-    :title="start ? 'Start sprint' : 'Edit sprint'"
+    :title="start ? t('sprint.start') : t('sprint.edit')"
     :ui="{ footer: 'justify-end' }"
   >
     <template #body>
@@ -42,7 +42,7 @@ async function submit() {
         @submit="submit"
       >
         <UFormField
-          label="Name"
+          :label="t('common.name')"
           name="name"
           required
         >
@@ -53,30 +53,28 @@ async function submit() {
             class="w-full"
           />
         </UFormField>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid gap-4 sm:grid-cols-2">
           <UFormField
-            label="Starts"
+            :label="t('sprint.starts')"
             name="start_date"
           >
-            <UInput
+            <DateField
               v-model="state.start_date"
-              type="date"
-              class="w-full"
+              :label="t('sprint.starts')"
             />
           </UFormField>
           <UFormField
-            label="Ends"
+            :label="t('sprint.ends')"
             name="end_date"
           >
-            <UInput
+            <DateField
               v-model="state.end_date"
-              type="date"
-              class="w-full"
+              :label="t('sprint.ends')"
             />
           </UFormField>
         </div>
         <UFormField
-          label="Goal"
+          :label="t('sprint.goal')"
           name="goal"
         >
           <UTextarea
@@ -90,7 +88,7 @@ async function submit() {
     </template>
     <template #footer>
       <UButton
-        label="Cancel"
+        :label="t('common.cancel')"
         color="neutral"
         variant="outline"
         @click="open = false"
@@ -98,7 +96,7 @@ async function submit() {
       <UButton
         type="submit"
         :form="formId"
-        :label="start ? 'Start' : 'Save'"
+        :label="start ? t('sprint.startShort') : t('common.save')"
       />
     </template>
   </UModal>

@@ -15,11 +15,11 @@ async function submit() {
 <template>
   <UModal
     v-model:open="open"
-    title="Add workspace"
-    description="A workspace holds the boards and the people of one team."
+    :title="t('workspace.add')"
+    :description="t('workspace.addText')"
   >
     <UButton
-      label="Add workspace"
+      :label="t('workspace.add')"
       icon="i-lucide-folder-plus"
       color="neutral"
       variant="outline"
@@ -32,13 +32,13 @@ async function submit() {
         @submit="submit"
       >
         <UFormField
-          label="Name"
+          :label="t('common.name')"
           name="name"
           required
         >
           <UInput
             v-model="name"
-            placeholder="My team"
+            :placeholder="t('workspace.example')"
             maxlength="255"
             pattern=".*\S.*"
             required
@@ -48,14 +48,14 @@ async function submit() {
         </UFormField>
         <div class="flex justify-end gap-2">
           <UButton
-            label="Cancel"
+            :label="t('common.cancel')"
             color="neutral"
             variant="outline"
             @click="open = false"
           />
           <UButton
             type="submit"
-            label="Create"
+            :label="t('common.create')"
             loading-auto
           />
         </div>

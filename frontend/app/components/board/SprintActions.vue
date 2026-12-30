@@ -13,12 +13,12 @@ const isActive = computed(() => props.sprint.status === 'active')
 const otherActive = computed(() => !isActive.value && !!board.value?.sprints.some(sprint => sprint.status === 'active'))
 
 const items = computed(() => [
-  { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => {
+  { label: t('common.edit'), icon: 'i-lucide-pencil', onSelect: () => {
     editing.value = true
   } },
   ...(isActive.value
     ? []
-    : [{ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => {
+    : [{ label: t('common.delete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => {
         deleting.value = true
       } }])
 ])
@@ -28,7 +28,7 @@ const items = computed(() => [
   <div class="flex items-center gap-1">
     <UButton
       v-if="isActive"
-      label="Complete sprint"
+      :label="t('sprint.complete')"
       color="neutral"
       variant="outline"
       size="sm"
@@ -36,11 +36,11 @@ const items = computed(() => [
     />
     <UButton
       v-else
-      label="Start sprint"
+      :label="t('sprint.start')"
       size="sm"
       variant="soft"
       :disabled="otherActive"
-      :title="otherActive ? 'Complete the active sprint first' : undefined"
+      :title="otherActive ? t('sprint.completeFirst') : undefined"
       @click="starting = true"
     />
     <UDropdownMenu :items="items">
@@ -48,8 +48,9 @@ const items = computed(() => [
         icon="i-lucide-ellipsis"
         color="neutral"
         variant="ghost"
+        class="text-inherit"
         size="sm"
-        :aria-label="`Actions for ${sprint.name}`"
+        :aria-label="t('common.actionsFor', { name: sprint.name })"
       />
     </UDropdownMenu>
     <BoardSprintForm
@@ -67,9 +68,9 @@ const items = computed(() => [
     />
     <DeleteModal
       v-model:open="deleting"
-      kind="sprint"
+      :title="t('sprint.delete')"
       :name="sprint.name"
-      note="Its cards go to the backlog."
+      :note="t('sprint.deleteNote')"
       :action="() => removeSprint(sprint)"
     />
   </div>

@@ -2,35 +2,37 @@
 import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 
 definePageMeta({ layout: 'auth', middleware: 'guest' })
-useSeoMeta({ title: 'Forgot password' })
+useSeoMeta({ title: t('auth.forgotTitle') })
 
 const api = useApi()
 const toast = useToast()
 const attempt = useErrorToast()
 
 const fields: AuthFormField[] = [
-  { name: 'email', type: 'email', label: 'Email', placeholder: 'john@lennon.com', autocomplete: 'email', required: true }
+  { name: 'email', type: 'email', label: t('auth.email'), placeholder: 'john@lennon.com', autocomplete: 'email', required: true }
 ]
 
 async function onSubmit(event: FormSubmitEvent<{ email: string }>) {
   if (!await attempt(() => api('/auth/password-reset/request', { method: 'POST', body: event.data }))) return
-  toast.add({ title: 'If that email is registered, a reset link is on its way.', color: 'success' })
+  toast.add({ title: t('auth.linkSent'), color: 'success' })
   await navigateTo('/auth/forgot-password/verify')
 }
 </script>
 
 <template>
   <UAuthForm
-    title="Forgot Password"
-    description="We'll email you a link to reset your password."
+    :description="t('auth.forgotText')"
     :fields="fields"
-    :submit="{ label: 'Send reset link' }"
+    :submit="{ label: t('auth.sendLink') }"
     loading-auto
     @submit="onSubmit"
   >
+    <template #title>
+      <h1>{{ t('auth.forgotTitle') }}</h1>
+    </template>
     <template #footer>
       <UButton
-        label="Back to log in"
+        :label="t('auth.backToLogIn')"
         to="/auth/login"
         variant="link"
         block

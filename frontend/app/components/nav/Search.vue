@@ -35,19 +35,19 @@ watch(term, (text, _, onCleanup) => {
 const groups = computed(() => [
   {
     id: 'cards',
-    label: 'Cards',
+    label: t('search.cards'),
     ignoreFilter: true, // the server has done it
     items: cards.value.map((card): CommandPaletteItem => ({
       label: card.title,
       prefix: `${card.board_key}-${card.number}`,
-      suffix: `${card.board_title} · ${card.is_archived ? 'Archived' : card.list_title}`,
+      suffix: `${card.board_title} · ${card.is_archived ? t('search.archived') : card.list_title}`,
       icon: cardTypes[card.type].icon,
       to: cardLink(card)
     }))
   },
   {
     id: 'boards',
-    label: 'Boards',
+    label: t('nav.boards'),
     items: boards.value?.map((board): CommandPaletteItem => ({ label: board.title, icon: 'i-lucide-square-kanban', to: `/boards/${board.id}` })) ?? []
   }
 ])
@@ -61,8 +61,8 @@ function close() {
 <template>
   <UModal
     v-model:open="open"
-    title="Search"
-    description="Find cards and boards"
+    :title="t('search.title')"
+    :description="t('search.description')"
   >
     <UButton
       icon="i-lucide-search"
@@ -70,14 +70,14 @@ function close() {
       variant="ghost"
       size="xl"
       class="text-inverted hover:text-default"
-      aria-label="Search"
+      :aria-label="t('search.title')"
     />
     <template #content>
       <UCommandPalette
         v-model:search-term="term"
         :groups="groups"
         :loading="loading"
-        placeholder="Search by words or a key such as ROAD-42"
+        :placeholder="t('search.placeholder')"
         close
         class="h-96"
         @update:open="close"

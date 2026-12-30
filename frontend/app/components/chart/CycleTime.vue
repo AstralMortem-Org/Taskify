@@ -20,10 +20,10 @@ function x(time: number) {
   return left + 8 + (1 - (now - time) / (props.days * DAY_MS)) * (right - left - 16)
 }
 function show(days: number) {
-  return days < 1 ? `${Math.max(1, Math.round(days * 24))} h` : `${Math.round(days * 10) / 10} d`
+  return days < 1 ? t('chart.hours', { value: Math.max(1, Math.round(days * 24)) }) : t('chart.days', { value: Math.round(days * 10) / 10 })
 }
 function dayOf(time: number) {
-  return new Date(time).toLocaleDateString([], { day: 'numeric', month: 'short' })
+  return new Date(time).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' })
 }
 const xTicks = computed(() => {
   const count = Math.max(2, Math.floor((plot.value.right - plot.value.left) / 110))
@@ -36,7 +36,7 @@ const tip = computed(() => {
   const card = hovered.value === null ? undefined : cards.value[hovered.value]
   return card && {
     x: x(card.done),
-    title: `${props.boardKey}-${card.number}, done ${dayOf(card.done)}`,
+    title: t('chart.doneOn', { card: `${props.boardKey}-${card.number}`, date: dayOf(card.done) }),
     rows: [{ value: show(card.days), label: card.title.length > 40 ? `${card.title.slice(0, 40)}…` : card.title }]
   }
 })
@@ -47,7 +47,7 @@ const tip = computed(() => {
     <dl class="flex gap-8">
       <div>
         <dt class="text-sm text-muted">
-          Half of the cards within
+          {{ t('chart.half') }}
         </dt>
         <dd class="text-2xl font-semibold">
           {{ show(typical) }}
@@ -55,7 +55,7 @@ const tip = computed(() => {
       </div>
       <div>
         <dt class="text-sm text-muted">
-          85% of the cards within
+          {{ t('chart.most') }}
         </dt>
         <dd class="text-2xl font-semibold">
           {{ show(most) }}
@@ -63,7 +63,7 @@ const tip = computed(() => {
       </div>
     </dl>
     <ChartPlot
-      label="Days from the first progress to done, one dot per card"
+      :label="t('chart.cycleLabel')"
       :max="Math.max(...cards.map(card => card.days))"
       :x-ticks="xTicks"
       :tip="tip"
@@ -86,7 +86,7 @@ const tip = computed(() => {
           text-anchor="end"
           class="fill-(--ui-text-muted) text-xs"
         >
-          85%: {{ show(most) }}
+          {{ t('chart.mostLine', { time: show(most) }) }}
         </text>
         <NuxtLink
           v-for="(card, index) in cards"
@@ -116,7 +116,7 @@ const tip = computed(() => {
       </template>
     </ChartPlot>
     <ChartTable
-      :columns="['Card', 'Done', 'Time']"
+      :columns="[t('chart.card'), t('chart.done'), t('chart.time')]"
       :rows="cards.map(card => [`${boardKey}-${card.number} ${card.title}`, dayOf(card.done), show(card.days)])"
     />
   </div>

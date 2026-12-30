@@ -20,48 +20,54 @@ async function disconnect() {
 
 <template>
   <div class="flex flex-col gap-4 pt-2">
-    <p>
-      Pull requests and commits that name a card, as in <strong>{{ board?.key }}-42</strong>, show on that card.
-      A pull request can name it in its title, description or branch.
-    </p>
+    <i18n-t
+      keypath="github.about"
+      tag="p"
+      scope="global"
+    >
+      <template #example>
+        <strong>{{ board?.key }}-42</strong>
+      </template>
+    </i18n-t>
     <template v-if="connection">
       <CopyField
-        label="Payload URL"
+        :label="t('github.payloadUrl')"
         :value="apiAddress(`/github/${connection.id}`)"
       />
       <CopyField
         v-if="connection.secret"
-        label="Secret"
+        :label="t('common.secret')"
         :value="connection.secret"
-        help="Copy it now: it is not shown again."
+        :help="t('common.copyNow')"
       />
       <p class="text-sm text-muted">
-        On GitHub open Settings, Webhooks, Add webhook in the repository. Paste these, choose the content type
-        application/json, and select the events Pushes and Pull requests.
+        {{ t('github.setup') }}
       </p>
       <div class="flex justify-end gap-2">
         <DeleteModal
-          kind="secret"
-          verb="Replace"
-          name="the secret of this board"
-          note="The address changes too. Repositories that use the old ones have to be set up again."
+          :title="t('github.replaceTitle')"
+          question="confirm.replaceSecret"
+          :confirm="t('github.replace')"
+          :name="board!.title"
+          :note="t('github.replaceNote')"
           :action="connect"
         >
           <UButton
-            label="New secret"
+            :label="t('github.newSecret')"
             color="neutral"
             variant="outline"
           />
         </DeleteModal>
         <DeleteModal
-          kind="GitHub"
-          verb="Disconnect"
+          :title="t('github.disconnectTitle')"
+          question="confirm.disconnect"
+          :confirm="t('github.disconnect')"
           name="GitHub"
-          note="Links that cards already have stay."
+          :note="t('github.disconnectNote')"
           :action="disconnect"
         >
           <UButton
-            label="Disconnect"
+            :label="t('github.disconnect')"
             color="error"
             variant="ghost"
           />
@@ -70,7 +76,7 @@ async function disconnect() {
     </template>
     <UButton
       v-else
-      label="Connect GitHub"
+      :label="t('github.connect')"
       icon="i-simple-icons-github"
       class="self-start"
       loading-auto

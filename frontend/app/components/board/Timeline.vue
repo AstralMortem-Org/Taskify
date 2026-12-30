@@ -27,7 +27,7 @@ onUnmounted(() => {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const scale = ref(16) // pixels a day
-const scales = [{ value: 32, label: 'Weeks' }, { value: 16, label: 'Months' }, { value: 5, label: 'Quarters' }]
+const scales = [{ value: 32, label: t('timeline.weeks') }, { value: 16, label: t('timeline.months') }, { value: 5, label: t('timeline.quarters') }]
 const dayNumber = (day: string) => Math.floor(Date.parse(day.slice(0, 10)) / DAY_MS)
 const today = dayNumber(toDay(new Date()))
 
@@ -74,7 +74,7 @@ const months = computed(() => {
   const date = new Date(first.value * DAY_MS)
   while (date.getTime() / DAY_MS <= last.value) {
     const from = date.getTime() / DAY_MS
-    const label: string = date.toLocaleDateString([], { month: 'short', year: date.getUTCMonth() && result.length ? undefined : 'numeric', timeZone: 'UTC' })
+    const label: string = date.toLocaleDateString(dateLocale(), { month: 'short', year: date.getUTCMonth() && result.length ? undefined : 'numeric', timeZone: 'UTC' })
     date.setUTCMonth(date.getUTCMonth() + 1, 1)
     result.push({ from, label, width: x(date.getTime() / DAY_MS) - x(from) })
   }
@@ -106,8 +106,8 @@ function colorOf({ card, to }: Row) {
     v-else-if="!rows.length"
     variant="naked"
     icon="i-lucide-chart-gantt"
-    title="Nothing has dates yet"
-    description="Cards with a start or due date appear here, and so do those of a sprint with dates."
+    :title="t('timeline.empty')"
+    :description="t('timeline.emptyText')"
   />
   <div
     v-else
@@ -115,7 +115,7 @@ function colorOf({ card, to }: Row) {
   >
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
       <span
-        v-for="item in [['bg-inverted', 'Epic'], ['bg-primary', 'Open'], ['bg-error', 'Overdue'], ['bg-success', 'Done']]"
+        v-for="item in [['bg-inverted', t('timeline.epic')], ['bg-primary', t('timeline.open')], ['bg-error', t('timeline.overdue')], ['bg-success', t('timeline.done')]]"
         :key="item[1]"
         class="flex items-center gap-1.5"
       ><span
@@ -125,7 +125,7 @@ function colorOf({ card, to }: Row) {
       <USelect
         v-model="scale"
         :items="scales"
-        aria-label="Scale"
+        :aria-label="t('timeline.scale')"
         class="ml-auto w-32"
       />
     </div>
@@ -133,8 +133,8 @@ function colorOf({ card, to }: Row) {
       ref="scroller"
       tabindex="0"
       role="region"
-      aria-label="Timeline"
-      class="overflow-x-auto rounded-lg bg-default text-default outline-primary focus-visible:outline-2"
+      :aria-label="t('board.timeline')"
+      class="overflow-x-auto rounded-xl bg-default text-default outline-primary focus-visible:outline-2"
     >
       <div
         class="relative"
@@ -204,7 +204,7 @@ function colorOf({ card, to }: Row) {
       v-if="undated > 0"
       class="text-sm"
     >
-      {{ countOf(undated, 'card') }} without dates not shown.
+      {{ t('timeline.undated', {}, undated) }}
     </p>
   </div>
 </template>

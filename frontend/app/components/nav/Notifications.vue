@@ -18,7 +18,7 @@ async function follow(notification: Notification) {
 <template>
   <USlideover
     v-model:open="open"
-    title="Notifications"
+    :title="t('notifications.title')"
   >
     <UChip
       :text="unread > 99 ? '99+' : unread"
@@ -34,13 +34,13 @@ async function follow(notification: Notification) {
         variant="ghost"
         size="xl"
         class="text-inverted hover:text-default"
-        :aria-label="unread ? `Notifications, ${unread} unread` : 'Notifications'"
+        :aria-label="unread ? t('notifications.unreadCount', { count: unread }) : t('notifications.title')"
       />
     </UChip>
     <template #body>
       <UButton
         v-if="unread"
-        label="Mark all as read"
+        :label="t('notifications.markAll')"
         icon="i-lucide-check-check"
         variant="soft"
         size="sm"
@@ -55,10 +55,11 @@ async function follow(notification: Notification) {
           v-for="item in notifications.items"
           :key="item.id"
         >
-          <button
-            type="button"
-            class="flex w-full cursor-pointer gap-3 rounded-lg p-2 text-left text-sm outline-primary hover:bg-elevated focus-visible:outline-2"
-            :class="{ 'bg-primary/5': !item.is_read }"
+          <UButton
+            color="neutral"
+            :variant="item.is_read ? 'ghost' : 'soft'"
+            block
+            class="items-start gap-3 text-left font-normal"
             @click="follow(item)"
           >
             <UserAvatar
@@ -73,7 +74,21 @@ async function follow(notification: Notification) {
             />
             <span class="min-w-0 flex-1">
               <span class="line-clamp-4 wrap-anywhere">
-                <strong v-if="item.actor">{{ personName(item.actor) }}</strong> {{ item.text }}
+                <i18n-t
+                  v-if="item.actor"
+                  keypath="notifications.from"
+                  scope="global"
+                >
+                  <template #name>
+                    <strong>{{ personName(item.actor) }}</strong>
+                  </template>
+                  <template #what>
+                    {{ notificationText(item) }}
+                  </template>
+                </i18n-t>
+                <template v-else>
+                  {{ notificationText(item) }}
+                </template>
               </span>
               <span class="text-xs text-muted">{{ formatMoment(item.created_at) }}</span>
             </span>
@@ -81,17 +96,17 @@ async function follow(notification: Notification) {
               v-if="!item.is_read"
               class="mt-1.5 size-2 shrink-0 rounded-full bg-primary"
               role="img"
-              aria-label="Unread"
+              :aria-label="t('notifications.unread')"
             />
-          </button>
+          </UButton>
         </li>
       </ul>
       <UEmpty
         v-else
         variant="naked"
         icon="i-lucide-bell"
-        title="Nothing yet"
-        description="Mentions, assignments and changes to cards you watch appear here."
+        :title="t('notifications.empty')"
+        :description="t('notifications.emptyText')"
       />
     </template>
   </USlideover>

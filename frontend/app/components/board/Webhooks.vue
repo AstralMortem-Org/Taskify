@@ -20,18 +20,23 @@ async function remove(webhook: Webhook) {
 }
 
 function describeState(webhook: Webhook) {
-  if (!webhook.last_sent_at) return 'Nothing sent yet'
+  if (!webhook.last_sent_at) return t('webhooks.nothingSent')
   const when = formatMoment(webhook.last_sent_at)
-  return webhook.last_error ? `Failed ${when}: ${webhook.last_error}` : `Delivered ${when}`
+  return webhook.last_error ? t('webhooks.failed', { date: when, error: webhook.last_error }) : t('webhooks.delivered', { date: when })
 }
 </script>
 
 <template>
   <div class="flex flex-col gap-4 pt-2">
-    <p>
-      Every change to a card is sent as JSON to these addresses. The header <code>X-Taskify-Signature-256</code> is the
-      HMAC of the body with the secret of the webhook.
-    </p>
+    <i18n-t
+      keypath="webhooks.about"
+      tag="p"
+      scope="global"
+    >
+      <template #header>
+        <code>X-Taskify-Signature-256</code>
+      </template>
+    </i18n-t>
     <ul class="flex flex-col gap-4">
       <li
         v-for="webhook in webhooks"
@@ -50,7 +55,7 @@ function describeState(webhook: Webhook) {
             >{{ describeState(webhook) }}</span>
           </span>
           <DeleteModal
-            kind="webhook"
+            :title="t('webhooks.delete')"
             :name="webhook.url"
             :action="() => remove(webhook)"
           >
@@ -58,15 +63,15 @@ function describeState(webhook: Webhook) {
               icon="i-lucide-trash-2"
               color="error"
               variant="ghost"
-              :aria-label="`Delete ${webhook.url}`"
+              :aria-label="t('common.deleteOf', { name: webhook.url })"
             />
           </DeleteModal>
         </div>
         <CopyField
           v-if="webhook.secret"
-          label="Secret"
+          :label="t('common.secret')"
           :value="webhook.secret"
-          help="Copy it now: it is not shown again."
+          :help="t('common.copyNow')"
         />
       </li>
     </ul>
@@ -78,14 +83,14 @@ function describeState(webhook: Webhook) {
         v-model="url"
         type="url"
         placeholder="https://example.com/hook"
-        aria-label="Address of the new webhook"
+        :aria-label="t('webhooks.address')"
         maxlength="2000"
         required
         class="flex-1"
       />
       <UButton
         type="submit"
-        label="Add webhook"
+        :label="t('webhooks.add')"
         :disabled="!url.trim()"
       />
     </form>

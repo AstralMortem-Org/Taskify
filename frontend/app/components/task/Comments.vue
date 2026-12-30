@@ -68,8 +68,8 @@ async function saveEdited() {
       <UTextarea
         ref="box"
         v-model="draft"
-        placeholder="Write a comment"
-        aria-label="New comment"
+        :placeholder="t('comments.write')"
+        :aria-label="t('comments.new')"
         maxlength="10000"
         autoresize
         :rows="2"
@@ -87,12 +87,12 @@ async function saveEdited() {
             icon="i-lucide-at-sign"
             color="neutral"
             variant="ghost"
-            aria-label="Mention somebody"
+            :aria-label="t('comments.mention')"
           />
         </UDropdownMenu>
         <UButton
           type="submit"
-          label="Comment"
+          :label="t('comments.add')"
           :disabled="!draft.trim()"
         />
       </div>
@@ -102,7 +102,7 @@ async function saveEdited() {
       v-if="!canEdit && !detail.comments.length"
       class="text-sm text-muted"
     >
-      No comments yet.
+      {{ t('comments.empty') }}
     </p>
     <article
       v-for="comment in detail.comments.toReversed()"
@@ -116,9 +116,9 @@ async function saveEdited() {
       />
       <div class="min-w-0 flex-1">
         <p class="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <strong>{{ author(comment) ? personName(author(comment)!) : 'Somebody' }}</strong>
+          <strong>{{ author(comment) ? personName(author(comment)!) : t('comments.somebody') }}</strong>
           <span class="text-xs text-muted">
-            {{ formatMoment(comment.created_at) }}{{ comment.edited_at ? ' (edited)' : '' }}
+            {{ formatMoment(comment.created_at) }}{{ comment.edited_at ? ` ${t('comments.edited')}` : '' }}
           </span>
         </p>
         <form
@@ -128,7 +128,7 @@ async function saveEdited() {
         >
           <UTextarea
             v-model="edited"
-            aria-label="Edit comment"
+            :aria-label="t('comments.edit')"
             maxlength="10000"
             autoresize
             autofocus
@@ -137,7 +137,7 @@ async function saveEdited() {
           />
           <div class="flex justify-end gap-2">
             <UButton
-              label="Cancel"
+              :label="t('common.cancel')"
               color="neutral"
               variant="ghost"
               size="sm"
@@ -145,7 +145,7 @@ async function saveEdited() {
             />
             <UButton
               type="submit"
-              label="Update"
+              :label="t('comments.update')"
               size="sm"
               :disabled="!edited.trim()"
             />
@@ -168,7 +168,7 @@ async function saveEdited() {
           <div class="flex gap-3">
             <UButton
               v-if="canEdit && comment.author_id === user?.id"
-              label="Edit"
+              :label="t('common.edit')"
               color="neutral"
               variant="link"
               size="xs"
@@ -177,12 +177,12 @@ async function saveEdited() {
             />
             <DeleteModal
               v-if="canManage || (canEdit && comment.author_id === user?.id)"
-              kind="comment"
+              :title="t('comments.delete')"
               :name="comment.body.slice(0, 80)"
               :action="() => removeComment(card, comment)"
             >
               <UButton
-                label="Delete"
+                :label="t('common.delete')"
                 color="neutral"
                 variant="link"
                 size="xs"

@@ -7,16 +7,16 @@ const toast = useToast()
 const attempt = useErrorToast()
 
 const roles: { label: string, value: BoardRole }[] = [
-  { label: 'Editor', value: 'editor' },
-  { label: 'Viewer', value: 'viewer' }
+  { label: t('members.editor'), value: 'editor' },
+  { label: t('members.viewer'), value: 'viewer' }
 ]
 const workspaceName = computed(() => workspaces.value?.find(workspace => workspace.id === board.value?.workspace_id)?.name)
 const added = computed(() => board.value?.people.filter(person => person.role || person.id === board.value?.owner_id).map(person => person.id) ?? [])
 
 function standing(person: BoardPerson) {
-  if (person.id === board.value?.owner_id) return 'Owner'
-  if (person.role) return person.role === 'editor' ? 'Editor' : 'Viewer'
-  return person.right === 'manage' ? 'Workspace admin' : person.right === 'edit' ? 'Workspace member' : 'Workspace viewer'
+  if (person.id === board.value?.owner_id) return t('members.owner')
+  if (person.role) return person.role === 'editor' ? t('members.editor') : t('members.viewer')
+  return person.right === 'manage' ? t('members.workspaceAdmin') : person.right === 'edit' ? t('members.workspaceMember') : t('members.workspaceViewer')
 }
 
 const publicLink = computed(() => `${location.origin}/public/${board.value?.public_hash}`)
@@ -24,7 +24,7 @@ const publicLink = computed(() => `${location.origin}/public/${board.value?.publ
 function copyLink() {
   return attempt(async () => {
     await navigator.clipboard.writeText(publicLink.value)
-    toast.add({ title: 'Public link copied', color: 'success' })
+    toast.add({ title: t('common.copied'), color: 'success' })
   })
 }
 </script>
@@ -32,12 +32,12 @@ function copyLink() {
 <template>
   <UModal
     v-if="board"
-    title="Board members"
+    :title="t('members.title')"
   >
-    <button
-      type="button"
-      aria-label="Members and sharing"
-      class="cursor-pointer rounded-full outline-primary focus-visible:outline-2"
+    <UButton
+      variant="link"
+      class="p-0"
+      :aria-label="t('members.button')"
     >
       <UAvatarGroup
         :max="3"
@@ -49,13 +49,13 @@ function copyLink() {
           :person="person"
         />
       </UAvatarGroup>
-    </button>
+    </UButton>
 
     <template #body>
       <div class="flex flex-col gap-6">
         <PersonPicker
           v-if="canManage"
-          placeholder="Add a member"
+          :placeholder="t('members.add')"
           :exclude="added"
           :add="person => setMember(person, 'editor')"
         />
@@ -70,8 +70,8 @@ function copyLink() {
               <USelect
                 :model-value="person.role"
                 :items="roles"
-                :aria-label="`Role of ${personName(person)}`"
-                class="w-28"
+                :aria-label="t('people.roleOf', { name: personName(person) })"
+                class="w-36"
                 @update:model-value="role => attempt(() => setMember(person, role))"
               />
               <UButton
@@ -79,7 +79,7 @@ function copyLink() {
                 color="error"
                 variant="ghost"
                 loading-auto
-                :aria-label="`Remove ${personName(person)}`"
+                :aria-label="t('common.removeOf', { name: personName(person) })"
                 @click="() => attempt(() => removeMember(person))"
               />
             </template>
@@ -99,14 +99,14 @@ function copyLink() {
           <template v-if="canManage">
             <USwitch
               :model-value="board.is_shared"
-              :label="`Open to ${workspaceName ?? 'the workspace'}`"
-              description="Its members can edit this board and its viewers can read it. Admins always can."
+              :label="workspaceName ? t('members.openTo', { name: workspaceName }) : t('members.openToWorkspace')"
+              :description="t('members.openToText')"
               @update:model-value="value => attempt(() => setVisibility({ is_shared: value }))"
             />
             <USwitch
               :model-value="board.is_public"
-              label="Public link"
-              description="Anybody with the link can view this board."
+              :label="t('members.publicLink')"
+              :description="t('members.publicText')"
               @update:model-value="value => attempt(() => setVisibility({ is_public: value }))"
             />
           </template>
@@ -117,13 +117,13 @@ function copyLink() {
             <UInput
               :model-value="publicLink"
               readonly
-              aria-label="Public link"
+              :aria-label="t('members.publicLink')"
               class="flex-1"
             />
             <UButton
               icon="i-lucide-copy"
               variant="soft"
-              aria-label="Copy public link"
+              :aria-label="t('common.copyOf', { name: t('members.publicLink') })"
               @click="copyLink"
             />
           </div>

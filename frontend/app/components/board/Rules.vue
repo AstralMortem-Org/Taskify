@@ -7,18 +7,18 @@ const api = useApi()
 const attempt = useErrorToast()
 
 const triggers: { value: AutomationFields['trigger'], label: string }[] = [
-  { value: 'card_created', label: 'a card is added' },
-  { value: 'card_moved', label: 'a card is moved to' },
-  { value: 'card_completed', label: 'a card is completed' },
-  { value: 'pull_request_opened', label: 'its pull request is opened' },
-  { value: 'pull_request_merged', label: 'its pull request is merged' }
+  { value: 'card_created', label: t('rules.card_created') },
+  { value: 'card_moved', label: t('rules.card_moved') },
+  { value: 'card_completed', label: t('rules.card_completed') },
+  { value: 'pull_request_opened', label: t('rules.pull_request_opened') },
+  { value: 'pull_request_merged', label: t('rules.pull_request_merged') }
 ]
 const actions: { value: AutomationFields['action'], label: string }[] = [
-  { value: 'move', label: 'move it to' },
-  { value: 'assign', label: 'assign it to' },
-  { value: 'add_label', label: 'add the label' },
-  { value: 'set_priority', label: 'set the priority to' },
-  { value: 'complete', label: 'complete it' }
+  { value: 'move', label: t('rules.move') },
+  { value: 'assign', label: t('rules.assign') },
+  { value: 'add_label', label: t('rules.add_label') },
+  { value: 'set_priority', label: t('rules.set_priority') },
+  { value: 'complete', label: t('rules.complete') }
 ]
 
 const columns = computed(() => board.value?.lists.map(list => ({ value: list.id, label: list.title })) ?? [])
@@ -42,13 +42,13 @@ watch(() => state.action, () => {
 const isReady = computed(() => (state.trigger !== 'card_moved' || state.trigger_list_id) && (state.action === 'complete' || state.value))
 
 function labelOf(items: { value: string, label: string }[], value: string | null) {
-  return items.find(item => item.value === value)?.label ?? 'something no longer here'
+  return items.find(item => item.value === value)?.label ?? t('rules.gone')
 }
 
 function describe(rule: Automation) {
   const when = labelOf(triggers, rule.trigger) + (rule.trigger === 'card_moved' ? ` ${labelOf(columns.value, rule.trigger_list_id)}` : '')
   const then = labelOf(actions, rule.action) + (rule.action === 'complete' ? '' : ` ${labelOf(values.value[rule.action], rule.value)}`)
-  return `When ${when}, ${then}`
+  return t('rules.sentence', { when, then })
 }
 
 function add() {
@@ -86,7 +86,7 @@ function remove(rule: Automation) {
           color="error"
           variant="ghost"
           loading-auto
-          :aria-label="`Delete the rule: ${describe(rule)}`"
+          :aria-label="t('rules.delete', { rule: describe(rule) })"
           @click="() => remove(rule)"
         />
       </li>
@@ -95,49 +95,49 @@ function remove(rule: Automation) {
       v-else
       class="text-sm text-muted"
     >
-      No rules yet. Rules run from top to bottom, and what a rule does starts no other rule.
+      {{ t('rules.empty') }}
     </p>
     <form
       class="flex flex-col gap-3 border-t border-default pt-4"
       @submit.prevent="add"
     >
       <div class="flex flex-wrap items-center gap-2">
-        <span class="w-12">When</span>
+        <span class="w-12">{{ t('rules.when') }}</span>
         <USelect
           v-model="state.trigger"
           :items="triggers"
-          aria-label="When"
+          :aria-label="t('rules.when')"
           class="min-w-56 flex-1"
         />
         <USelect
           v-if="state.trigger === 'card_moved'"
           v-model="state.trigger_list_id"
           :items="columns"
-          placeholder="Choose a column"
-          aria-label="Column it is moved to"
+          :placeholder="t('rules.chooseColumn')"
+          :aria-label="t('rules.columnLabel')"
           class="min-w-40 flex-1"
         />
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <span class="w-12">then</span>
+        <span class="w-12">{{ t('rules.then') }}</span>
         <USelect
           v-model="state.action"
           :items="actions"
-          aria-label="Then"
+          :aria-label="t('rules.thenLabel')"
           class="min-w-56 flex-1"
         />
         <USelect
           v-if="state.action !== 'complete'"
           v-model="state.value"
           :items="values[state.action]"
-          placeholder="Choose"
-          aria-label="To what"
+          :placeholder="t('common.choose')"
+          :aria-label="t('rules.valueLabel')"
           class="min-w-40 flex-1"
         />
       </div>
       <UButton
         type="submit"
-        label="Add rule"
+        :label="t('rules.add')"
         class="self-end"
         :disabled="!isReady"
       />

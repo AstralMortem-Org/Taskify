@@ -37,8 +37,8 @@ watch([plan, () => board.value?.sprints], () => {
   const loose = inPlace(null, false)
   sections.value = [
     ...sprints.map(sprint => ({ key: sprint.id, title: sprint.name, sprint, sprint_id: sprint.id, in_backlog: false, cards: inPlace(sprint.id, false) })),
-    ...(loose.length ? [{ key: 'board', title: 'On the board without a sprint', sprint_id: null, in_backlog: false, cards: loose }] : []),
-    { key: 'backlog', title: 'Backlog', sprint_id: null, in_backlog: true, cards: inPlace(null, true) }
+    ...(loose.length ? [{ key: 'board', title: t('plan.loose'), sprint_id: null, in_backlog: false, cards: loose }] : []),
+    { key: 'backlog', title: t('board.backlog'), sprint_id: null, in_backlog: true, cards: inPlace(null, true) }
   ]
 }, { immediate: true })
 
@@ -54,11 +54,11 @@ function onChange(section: Section, event: ChangeEvent) {
 function actions(section: Section, card: Card, index: number) {
   return [
     [
-      { label: 'Move up', icon: 'i-lucide-arrow-up', disabled: index === 0, onSelect: () => { send(card, section, index - 1) } },
-      { label: 'Move down', icon: 'i-lucide-arrow-down', disabled: index === section.cards.length - 1, onSelect: () => { send(card, section, index + 1) } }
+      { label: t('plan.moveUp'), icon: 'i-lucide-arrow-up', disabled: index === 0, onSelect: () => { send(card, section, index - 1) } },
+      { label: t('plan.moveDown'), icon: 'i-lucide-arrow-down', disabled: index === section.cards.length - 1, onSelect: () => { send(card, section, index + 1) } }
     ],
     sections.value.filter(other => other.key !== section.key).map(other => ({
-      label: `To ${other.title}`, icon: 'i-lucide-corner-up-right', onSelect: () => { send(card, other) }
+      label: t('plan.to', { name: other.title }), icon: 'i-lucide-corner-up-right', onSelect: () => { send(card, other) }
     }))
   ]
 }
@@ -78,7 +78,7 @@ function assigneeOf(card: Card) {
 function summary({ sprint, cards }: Section) {
   const points = sumEstimates(cards)
   const parts = [countOf(cards.length, 'card')]
-  if (sprint?.status === 'active' && points) parts.push(`${sumEstimates(cards.filter(card => card.is_completed))} of ${countOf(points, 'point')} done`)
+  if (sprint?.status === 'active' && points) parts.push(t('plan.pointsDone', { done: sumEstimates(cards.filter(card => card.is_completed)), total: points }))
   else if (points) parts.push(countOf(points, 'point'))
   if (sprint?.start_date && sprint.end_date) parts.unshift(`${formatDay(sprint.start_date)} – ${formatDay(sprint.end_date)}`)
   return parts.join(' · ')
@@ -97,7 +97,7 @@ function summary({ sprint, cards }: Section) {
     <section
       v-for="section in sections"
       :key="section.key"
-      class="rounded-2xl bg-column p-4 text-default"
+      class="rounded-xl bg-column p-4 text-default"
       :aria-label="section.title"
     >
       <header class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -106,7 +106,7 @@ function summary({ sprint, cards }: Section) {
         </h2>
         <UBadge
           v-if="section.sprint?.status === 'active'"
-          label="Active"
+          :label="t('sprint.active')"
           size="sm"
           variant="subtle"
         />
@@ -118,13 +118,13 @@ function summary({ sprint, cards }: Section) {
         />
         <UButton
           v-else-if="section.in_backlog && canEdit"
-          label="Create sprint"
+          :label="t('sprint.create')"
           color="neutral"
           variant="outline"
           size="sm"
           class="ml-auto"
           loading-auto
-          @click="() => attempt(() => addSprint(`Sprint ${(board?.sprints.length ?? 0) + 1}`))"
+          @click="() => attempt(() => addSprint(t('sprint.defaultName', { number: (board?.sprints.length ?? 0) + 1 })))"
         />
         <p
           v-if="section.sprint?.goal"
@@ -184,7 +184,7 @@ function summary({ sprint, cards }: Section) {
               color="neutral"
               variant="soft"
               size="sm"
-              :aria-label="`Estimate: ${element.estimate}`"
+              :aria-label="t('card.estimateOf', { value: element.estimate })"
             />
             <UserAvatar
               v-if="assigneeOf(element)"
@@ -200,7 +200,7 @@ function summary({ sprint, cards }: Section) {
                 color="neutral"
                 variant="ghost"
                 size="xs"
-                :aria-label="`Move ${element.title}`"
+                :aria-label="t('plan.move', { name: element.title })"
               />
             </UDropdownMenu>
           </div>
@@ -210,20 +210,20 @@ function summary({ sprint, cards }: Section) {
         v-if="!section.cards.length"
         class="py-1 text-sm"
       >
-        {{ section.sprint ? 'Drag cards here to plan the sprint.' : 'The backlog holds cards that are not on the board yet.' }}
+        {{ section.sprint ? t('plan.dragHere') : t('plan.empty') }}
       </p>
 
       <template v-if="canEdit && section.key !== 'board' && board?.lists.length">
         <InlineTitle
           v-if="adding === section.key"
-          label="Card title"
+          :label="t('board.cardTitle')"
           class="mt-2"
           :save="title => addPlanned(title, { sprint_id: section.sprint_id, in_backlog: section.in_backlog })"
           @close="adding = ''"
         />
         <UButton
           v-else
-          label="Add card"
+          :label="t('board.addCard')"
           icon="i-lucide-plus"
           color="neutral"
           variant="link"
@@ -236,7 +236,7 @@ function summary({ sprint, cards }: Section) {
         v-else-if="canEdit && !board?.lists.length"
         class="text-sm"
       >
-        Add a column to the board before you add cards.
+        {{ t('plan.needColumn') }}
       </p>
     </section>
   </div>

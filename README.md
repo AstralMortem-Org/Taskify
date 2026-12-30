@@ -48,6 +48,7 @@ A client-rendered SPA (`ssr: false`), built with `pnpm generate` and served by n
 | `app/composables/useLive.ts` | Listens to the server and reloads the open board or the notifications when they change |
 | `app/composables/useNotifications.ts` | The bell in the top bar |
 | `app/composables/useErrorToast.ts` | Runs an action and shows a toast if it fails |
+| `app/utils/i18n.ts`, `i18n/locales/` | `t()` and the texts, in English and Ukrainian. Another language: its file, a line in `nuxt.config.ts` and one in `uiLocales`. Emails are in English |
 | `app/components/` | `board/` (view, column, task, members, labels), `task/` (parts of the card dialog), `nav/`, `profile/`, `workspace/` and shared pieces |
 | `app/types/api.ts` | Response types, kept by hand next to the backend schemas they mirror |
 | `app/pages/` | `/`, `/my-work`, `/boards/:id`, `/workspaces/:id`, `/invite`, `/public/:hash`, `/welcome`, `/auth/{login,signup,profile,forgot-password,forgot-password/verify,verify-email,github}` |
@@ -58,6 +59,8 @@ the Celery worker then delivers them. Their links start with `APP__FRONTEND_URL`
 GitHub sign-in needs `OAUTH__GITHUB_CLIENT_ID` and `OAUTH__GITHUB_CLIENT_SECRET`; the callback URL
 of the GitHub OAuth app and `OAUTH__GITHUB_REDIRECT_URL` are both `<origin>/auth/github`.
 Avatars need object storage (`STORAGE__*`).
+
+Card descriptions are Markdown. What the cards of a board show is set for everybody under Card look in the board header.
 
 Scripts use the API with a key from the profile page (`Authorization: Bearer tsk_…`). AI assistants connect over MCP to
 `<origin>/api/v1/mcp` with such a key, once its owner has turned "AI assistants (MCP)" on in the profile; the tools are

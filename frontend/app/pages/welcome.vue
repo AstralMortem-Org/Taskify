@@ -2,7 +2,7 @@
 import type { BoardList } from '~/types/api'
 
 definePageMeta({ layout: 'auth', middleware: 'auth' })
-useSeoMeta({ title: 'Welcome' })
+useSeoMeta({ title: t('welcome.title') })
 
 const { create } = useBoards()
 const api = useApi()
@@ -13,9 +13,9 @@ const state = reactive({ board: '', lists: ['', '', ''], cards: ['', '', ''] })
 const saving = ref(false)
 
 const steps = [
-  { title: 'Board' },
-  { title: 'Columns' },
-  { title: 'Cards' }
+  { title: t('welcome.board') },
+  { title: t('welcome.columns') },
+  { title: t('search.cards') }
 ]
 const filled = (titles: string[]) => titles.map(title => title.trim()).filter(Boolean)
 const isLast = computed(() => step.value === 2 || (step.value === 1 && !filled(state.lists).length))
@@ -55,7 +55,7 @@ function next() {
     @submit="next"
   >
     <h1 class="text-center text-xl font-semibold">
-      Create your first board
+      {{ t('welcome.heading') }}
     </h1>
     <UStepper
       :model-value="step"
@@ -66,12 +66,12 @@ function next() {
     <UFormField
       v-if="step === 0"
       key="board"
-      label="Board name"
+      :label="t('welcome.boardName')"
       required
     >
       <UInput
         v-model="state.board"
-        placeholder="My board"
+        :placeholder="t('welcome.myBoard')"
         maxlength="255"
         required
         autofocus
@@ -84,14 +84,14 @@ function next() {
       class="flex flex-col gap-3"
     >
       <legend class="mb-1 text-sm font-medium">
-        Name the columns
+        {{ t('welcome.nameColumns') }}
       </legend>
       <UInput
-        v-for="(example, i) in ['To do', 'In progress', 'Done']"
+        v-for="(example, i) in [t('welcome.toDo'), t('welcome.inProgress'), t('welcome.done')]"
         :key="example"
         v-model="state.lists[i]"
         :placeholder="example"
-        :aria-label="`Column ${i + 1}`"
+        :aria-label="t('welcome.column', { number: i + 1 })"
         maxlength="255"
       />
     </fieldset>
@@ -101,27 +101,27 @@ function next() {
       class="flex flex-col gap-3"
     >
       <legend class="mb-1 text-sm font-medium">
-        Add cards to “{{ filled(state.lists)[0] }}”
+        {{ t('welcome.addTo', { name: filled(state.lists)[0] ?? '' }) }}
       </legend>
       <UInput
         v-for="(_, i) in state.cards"
         :key="i"
         v-model="state.cards[i]"
-        :placeholder="`Task ${i + 1}`"
-        :aria-label="`Card ${i + 1}`"
+        :placeholder="t('welcome.task', { number: i + 1 })"
+        :aria-label="t('welcome.card', { number: i + 1 })"
         maxlength="255"
       />
     </fieldset>
     <div class="flex flex-col gap-2">
       <UButton
         type="submit"
-        :label="isLast ? 'Create board' : 'Continue'"
+        :label="isLast ? t('welcome.createBoard') : t('auth.continue')"
         :loading="saving"
         block
       />
       <UButton
         v-if="step"
-        label="Back"
+        :label="t('common.back')"
         variant="ghost"
         block
         :disabled="saving"
@@ -129,7 +129,7 @@ function next() {
       />
       <UButton
         v-else
-        label="Skip"
+        :label="t('welcome.skip')"
         variant="ghost"
         block
         to="/"

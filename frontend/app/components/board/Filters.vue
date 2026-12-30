@@ -16,9 +16,9 @@ const personItems = computed(() => people.value.map(person => ({
 const labelItems = computed(() => board.value?.labels.map(label => ({ value: label.id, label: label.name })) ?? [])
 const epicItems = computed(() => board.value?.epics.map(epic => ({ value: epic.id, label: epic.title })) ?? [])
 const dueItems = [
-  { value: 'overdue' as const, label: 'Overdue' },
-  { value: 'week' as const, label: 'Within a week' },
-  { value: 'none' as const, label: 'No due date' }
+  { value: 'overdue' as const, label: t('filters.overdue') },
+  { value: 'week' as const, label: t('filters.week') },
+  { value: 'none' as const, label: t('filters.undated') }
 ]
 
 const viewItems = computed<DropdownMenuItem[][]>(() => [
@@ -31,11 +31,11 @@ const viewItems = computed<DropdownMenuItem[][]>(() => [
   })),
   canEdit.value
     ? [
-        { label: 'Save this filter…', icon: 'i-lucide-bookmark-plus', disabled: !isActive.value, onSelect: () => {
+        { label: t('filters.save'), icon: 'i-lucide-bookmark-plus', disabled: !isActive.value, onSelect: () => {
           naming.value = true
         } },
         ...(board.value!.views.length
-          ? [{ label: 'Delete a view', icon: 'i-lucide-trash-2', children: board.value!.views.map(view => ({
+          ? [{ label: t('filters.deleteView'), icon: 'i-lucide-trash-2', children: board.value!.views.map(view => ({
               label: view.name,
               color: 'error' as const,
               onSelect: () => {
@@ -57,76 +57,76 @@ const viewItems = computed<DropdownMenuItem[][]>(() => [
     <UInput
       v-model="filter.text"
       icon="i-lucide-search"
-      placeholder="Filter cards"
-      aria-label="Filter cards by text"
+      :placeholder="t('filters.placeholder')"
+      :aria-label="t('filters.byText')"
       maxlength="255"
       class="w-full sm:w-48"
     />
     <UPopover>
       <UButton
-        :label="count ? `Filters (${count})` : 'Filters'"
+        :label="count ? t('filters.titleCount', { count }) : t('filters.title')"
         icon="i-lucide-list-filter"
         color="neutral"
         variant="outline"
       />
       <template #content>
         <div class="flex w-72 flex-col gap-3 p-4">
-          <UFormField label="Assignee">
+          <UFormField :label="t('filters.assignee')">
             <USelectMenu
               v-model="filter.assignee_ids"
               :items="personItems"
               value-key="value"
               multiple
-              placeholder="Anybody"
+              :placeholder="t('filters.anybody')"
               class="w-full"
             />
           </UFormField>
-          <UFormField label="Label">
+          <UFormField :label="t('filters.label')">
             <USelectMenu
               v-model="filter.label_ids"
               :items="labelItems"
               value-key="value"
               multiple
-              placeholder="Any"
+              :placeholder="t('common.any')"
               class="w-full"
             />
           </UFormField>
           <UFormField
             v-if="epicItems.length"
-            label="Epic"
+            :label="t('card.epic')"
           >
             <USelectMenu
               v-model="filter.parent_ids"
               :items="epicItems"
               value-key="value"
               multiple
-              placeholder="Any"
+              :placeholder="t('common.any')"
               class="w-full"
             />
           </UFormField>
-          <UFormField label="Type">
+          <UFormField :label="t('card.type')">
             <USelect
               v-model="filter.types"
               :items="toItems(cardTypes)"
               multiple
-              placeholder="Any"
+              :placeholder="t('common.any')"
               class="w-full"
             />
           </UFormField>
-          <UFormField label="Priority">
+          <UFormField :label="t('card.priority')">
             <USelect
               v-model="filter.priorities"
               :items="toItems(cardPriorities)"
               multiple
-              placeholder="Any"
+              :placeholder="t('common.any')"
               class="w-full"
             />
           </UFormField>
-          <UFormField label="Due">
+          <UFormField :label="t('filters.due')">
             <USelect
               :model-value="filter.due ?? undefined"
               :items="dueItems"
-              placeholder="Any time"
+              :placeholder="t('filters.anyTime')"
               class="w-full"
               @update:model-value="value => filter.due = value"
             />
@@ -139,7 +139,7 @@ const viewItems = computed<DropdownMenuItem[][]>(() => [
       :items="viewItems"
     >
       <UButton
-        label="Views"
+        :label="t('filters.views')"
         icon="i-lucide-bookmark"
         color="neutral"
         variant="outline"
@@ -147,7 +147,7 @@ const viewItems = computed<DropdownMenuItem[][]>(() => [
     </UDropdownMenu>
     <template v-if="isActive">
       <UButton
-        label="Clear"
+        :label="t('common.clear')"
         icon="i-lucide-x"
         color="neutral"
         variant="link"
@@ -157,11 +157,11 @@ const viewItems = computed<DropdownMenuItem[][]>(() => [
       <span
         class="text-sm"
         role="status"
-      >{{ cards.filter(props.matches).length }} of {{ cards.length }} cards</span>
+      >{{ t('filters.shown', { shown: cards.filter(props.matches).length, total: cards.length }) }}</span>
     </template>
     <InlineTitle
       v-if="naming"
-      label="Name of the view"
+      :label="t('filters.viewName')"
       class="sm:w-48"
       :save="saveView"
       @close="naming = false"
@@ -169,7 +169,7 @@ const viewItems = computed<DropdownMenuItem[][]>(() => [
     <DeleteModal
       v-if="deleting"
       :open="true"
-      kind="view"
+      :title="t('filters.deleteViewTitle')"
       :name="deleting.name"
       :action="() => removeView(deleting!)"
       @update:open="deleting = null"

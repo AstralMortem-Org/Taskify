@@ -73,6 +73,7 @@ export interface Board {
   is_shared: boolean
   is_public: boolean
   public_hash: string | null
+  hidden_card_fields: CardField[]
 }
 
 export type BoardRole = 'editor' | 'viewer'
@@ -92,6 +93,8 @@ export interface BoardPerson extends Person {
 export type CardType = 'epic' | 'task' | 'story' | 'bug' | 'subtask'
 export type ListCategory = 'todo' | 'in_progress' | 'done'
 export type LinkKind = 'blocks' | 'duplicates' | 'relates'
+// What a card on the board shows besides its title.
+export type CardField = 'labels' | 'epic' | 'due_date' | 'progress' | 'comments' | 'attachments' | 'type' | 'key' | 'priority' | 'estimate' | 'assignee'
 export type CardPriority = 'low' | 'medium' | 'high' | 'urgent'
 
 export interface Label {
@@ -358,6 +361,7 @@ export interface PublicBoard {
   key: string
   description: string | null
   background: string | null
+  hidden_card_fields: CardField[]
   lists: BoardList[]
   labels: Label[]
 }

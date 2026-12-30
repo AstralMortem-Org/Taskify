@@ -33,7 +33,7 @@ const candidates = computed(() => found.value
     person,
     label: personName(person),
     // Anybody can register an address that is not theirs.
-    description: person.email_verified ? person.email : `${person.email} (not confirmed)`,
+    description: person.email_verified ? person.email : t('people.notConfirmed', { email: person.email }),
     avatar: { src: avatarSrc(person), alt: personName(person) }
   })))
 
@@ -55,11 +55,11 @@ watch(picked, async (item) => {
     ignore-filter
     icon="i-lucide-user-plus"
     :placeholder="placeholder"
-    :search-input="{ placeholder: 'Search by email or username' }"
+    :search-input="{ placeholder: t('people.placeholder') }"
     class="w-full"
   >
     <template #empty>
-      {{ term.trim().length < 2 ? 'Type at least 2 characters' : searching ? 'Searching…' : 'Nobody found' }}
+      {{ term.trim().length < 2 ? t('people.typeMore') : searching ? t('people.searching') : t('people.nobodyFound') }}
     </template>
   </USelectMenu>
 </template>

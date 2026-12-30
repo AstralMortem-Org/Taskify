@@ -18,21 +18,21 @@ async function add() {
   <section
     v-if="detail"
     class="flex flex-col gap-2"
-    aria-label="Checklist"
+    :aria-label="t('checklist.title')"
   >
     <h3 class="flex items-center justify-between font-semibold">
-      Checklist
+      {{ t('checklist.title') }}
       <span
         v-if="detail.checklist.length"
         class="text-sm font-normal text-muted"
-      >{{ done }} of {{ detail.checklist.length }} done</span>
+      >{{ t('common.doneOf', { done, total: detail.checklist.length }) }}</span>
     </h3>
     <UProgress
       v-if="detail.checklist.length"
       :model-value="done"
       :max="detail.checklist.length"
       size="sm"
-      aria-label="Checklist progress"
+      :aria-label="t('checklist.progress')"
     />
     <ul class="flex flex-col">
       <li
@@ -54,7 +54,7 @@ async function add() {
           color="neutral"
           variant="ghost"
           size="sm"
-          :aria-label="`Remove ${item.title}`"
+          :aria-label="t('common.removeOf', { name: item.title })"
           @click="attempt(() => removeItem(card, item))"
         />
       </li>
@@ -66,14 +66,14 @@ async function add() {
     >
       <UInput
         v-model="title"
-        placeholder="Add an item"
-        aria-label="New checklist item"
+        :placeholder="t('checklist.placeholder')"
+        :aria-label="t('checklist.new')"
         maxlength="255"
         class="flex-1"
       />
       <UButton
         type="submit"
-        label="Add"
+        :label="t('common.add')"
         color="neutral"
         variant="outline"
         :disabled="!title.trim()"

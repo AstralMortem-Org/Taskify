@@ -19,12 +19,12 @@ const view = computed(() => isMember.value ? String(route.query.view ?? '') : ''
 // These show cards that are not on the board as well.
 const isPlanning = computed(() => ['backlog', 'timeline'].includes(view.value))
 const sprint = computed(() => 'sprints' in props.board ? props.board.sprints.find(sprint => sprint.status === 'active') : undefined)
-const views = [
-  { label: 'Board', icon: 'i-lucide-square-kanban', view: undefined },
-  { label: 'Backlog', icon: 'i-lucide-list-ordered', view: 'backlog' },
-  { label: 'Timeline', icon: 'i-lucide-chart-gantt', view: 'timeline' },
-  { label: 'Reports', icon: 'i-lucide-chart-line', view: 'reports' }
-]
+const views = computed(() => [
+  { label: t('board.one'), icon: 'i-lucide-square-kanban', view: undefined },
+  { label: t('board.backlog'), icon: 'i-lucide-list-ordered', view: 'backlog' },
+  { label: t('board.timeline'), icon: 'i-lucide-chart-gantt', view: 'timeline' },
+  { label: t('board.reports'), icon: 'i-lucide-chart-line', view: 'reports' }
+].map(({ view, ...item }) => ({ ...item, to: { query: { view } }, active: route.query.view === view })))
 
 // The address names the open card (?card=42), so that it can be shared.
 const opened = computed(() => {
@@ -62,7 +62,7 @@ watch([() => route.query.card, opened], async ([number, found]) => {
   if (!number || found) return
   if (isMember.value) await loadAside(Number(number)).catch(() => {})
   if (opened.value || route.query.card !== number) return
-  toast.add({ title: 'This card does not exist any more', color: 'error' })
+  toast.add({ title: t('board.cardGone'), color: 'error' })
   await closeCard()
 }, { immediate: true })
 
@@ -74,69 +74,56 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
 
 <template>
   <UCard
-    class="rounded-4xl"
     :style="tint(board.background, 0.6)"
   >
-    <div class="mb-6 flex items-center justify-between gap-4 border-b border-default py-4">
-      <div class="flex min-w-0 items-center gap-1">
-        <h1 class="truncate text-2xl font-bold">
-          {{ board.title }}
-        </h1>
+    <UPageHeader>
+      <template #title>
+        {{ board.title }}
         <UPopover v-if="board.description">
-          <UButton
+          <ToolButton
+            :label="t('board.about')"
             icon="i-lucide-info"
-            color="neutral"
-            variant="link"
-            size="sm"
-            class="text-inherit"
-            aria-label="Board description"
           />
           <template #content>
-            <p class="max-w-sm p-3 text-sm wrap-anywhere whitespace-pre-wrap">
+            <p class="max-w-sm p-3 text-sm font-normal wrap-anywhere whitespace-pre-wrap">
               {{ board.description }}
             </p>
           </template>
         </UPopover>
-      </div>
-      <div
+      </template>
+      <template
         v-if="'people' in board"
-        class="flex shrink-0 items-center gap-2"
+        #links
       >
         <UBadge
           v-if="readonly"
-          label="View only"
+          :label="t('board.viewOnly')"
           color="neutral"
           variant="subtle"
         />
-        <BoardLabels v-else />
+        <template v-else>
+          <BoardCardLook />
+          <BoardLabels />
+        </template>
         <BoardIntegrations v-if="'right' in board && board.right === 'manage'" />
         <BoardArchive />
         <BoardMembers />
-      </div>
-    </div>
+      </template>
+    </UPageHeader>
     <div
       v-if="isMember"
       class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3"
     >
-      <nav
-        class="-mx-1 flex max-w-full gap-1 overflow-x-auto p-1"
-        aria-label="Views of the board"
-      >
-        <UButton
-          v-for="item in views"
-          :key="item.label"
-          :label="item.label"
-          :icon="item.icon"
-          color="neutral"
-          :variant="route.query.view === item.view ? 'soft' : 'ghost'"
-          :aria-current="route.query.view === item.view ? 'page' : undefined"
-          :to="{ query: { view: item.view } }"
-          :active="false"
-        />
-      </nav>
+      <UNavigationMenu
+        :items="views"
+        :aria-label="t('board.views')"
+        highlight-color="primary"
+        class="-mx-2 max-w-full overflow-x-auto"
+        :ui="{ linkLeadingIcon: 'hidden sm:block' }"
+      />
       <div
         v-if="sprint && !view"
-        class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm"
+        class="flex min-w-0 grow basis-full flex-wrap items-center sm:basis-0 sm:justify-end gap-x-3 gap-y-1 text-sm"
       >
         <span class="font-semibold">{{ sprint.name }}</span>
         <span
@@ -158,21 +145,29 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
       class="mb-4"
     />
 
-    <BoardBacklog
+    <LazyBoardBacklog
       v-if="view === 'backlog'"
       :matches="matches!"
     />
-    <BoardTimeline
+    <LazyBoardTimeline
       v-else-if="view === 'timeline'"
       :matches="matches!"
     />
-    <BoardReports v-else-if="view === 'reports'" />
+    <LazyBoardReports v-else-if="view === 'reports'" />
     <p
       v-else-if="readonly && !board.lists.length"
       class="py-10 text-center"
     >
-      This board is empty.
+      {{ t('board.empty') }}
     </p>
+    <UEmpty
+      v-if="!view && !readonly && !board.lists.length"
+      variant="naked"
+      icon="i-lucide-square-kanban"
+      :title="t('board.emptyTitle')"
+      :description="t('board.emptyText')"
+      class="text-inherit"
+    />
     <!-- eslint-disable-next-line vue/no-mutating-props -- the list is shared state that draggable reorders in place -->
     <draggable
       v-if="!view"
@@ -196,6 +191,7 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
           :background="board.background"
           :labels="board.labels"
           :board-key="board.key"
+          :hidden="board.hidden_card_fields"
           :readonly="readonly"
           :matches="matches"
           :style="columnStyle"
@@ -205,30 +201,33 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
         v-if="!readonly"
         #footer
       >
-        <div class="w-full shrink-0 md:w-56">
+        <div class="w-full shrink-0 md:w-64">
           <div
             v-if="adding"
-            class="rounded-2xl bg-column p-4"
+            class="rounded-xl bg-column p-3"
             :style="columnStyle"
           >
             <InlineTitle
-              label="Column title"
+              :label="t('board.columnTitle')"
               :save="addList"
               @close="adding = false"
             />
           </div>
-          <button
+          <UButton
             v-else
-            type="button"
-            class="w-full cursor-pointer rounded-2xl border-2 border-dashed border-current p-4 text-left font-bold opacity-70 outline-primary hover:opacity-100 focus-visible:outline-2"
+            :label="t('board.addColumn')"
+            icon="i-lucide-plus"
+            color="neutral"
+            variant="outline"
+            size="lg"
+            block
+            class="justify-start bg-transparent text-inherit"
             @click="adding = true"
-          >
-            + Add column
-          </button>
+          />
         </div>
       </template>
     </draggable>
-    <BoardTaskModal
+    <LazyBoardTaskModal
       v-if="shown"
       :key="shown.card.id"
       v-model:open="open"

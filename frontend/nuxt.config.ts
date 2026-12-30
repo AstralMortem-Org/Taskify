@@ -2,7 +2,8 @@
 export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
-    '@nuxt/ui'
+    '@nuxt/ui',
+    '@nuxtjs/i18n'
   ],
 
   // SPA: `nuxt generate` output is served by nginx (see .build/Dockerfile)
@@ -48,5 +49,21 @@ export default defineNuxtConfig({
         braceStyle: '1tbs'
       }
     }
+  },
+
+  // Another language: its file in i18n/locales, a line here and one in app/utils/i18n.ts.
+  i18n: {
+    strategy: 'no_prefix',
+    defaultLocale: 'en',
+    locales: [
+      { code: 'en', language: 'en', name: 'English', file: 'en.json' },
+      { code: 'uk', language: 'uk', name: 'Українська', file: 'uk.json' }
+    ],
+    detectBrowserLanguage: { cookieKey: 'locale' }
+  },
+
+  icon: {
+    // Or a static build fetches every icon from api.iconify.design.
+    clientBundle: { scan: { globInclude: ['app/**/*.{vue,ts}'] } }
   }
 })

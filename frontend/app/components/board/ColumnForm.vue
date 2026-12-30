@@ -22,7 +22,7 @@ async function submit() {
 <template>
   <UModal
     v-model:open="open"
-    title="Column settings"
+    :title="t('column.settings')"
     :ui="{ footer: 'justify-end' }"
   >
     <template #body>
@@ -33,7 +33,7 @@ async function submit() {
         @submit="submit"
       >
         <UFormField
-          label="Title"
+          :label="t('common.title')"
           name="title"
           required
         >
@@ -45,9 +45,9 @@ async function submit() {
           />
         </UFormField>
         <UFormField
-          label="Stage"
+          :label="t('column.stage')"
           name="category"
-          help="Cards moved to a “Done” column are completed, and reopened when they leave it."
+          :help="t('column.stageHelp')"
         >
           <USelect
             v-model="state.category"
@@ -57,15 +57,15 @@ async function submit() {
           />
         </UFormField>
         <UFormField
-          label="Card limit"
+          :label="t('column.limit')"
           name="card_limit"
-          help="The column shows when it holds more cards. Leave it empty for no limit."
+          :help="t('column.limitHelp')"
         >
           <UInputNumber
             v-model="state.card_limit"
             :min="1"
             :max="999"
-            placeholder="No limit"
+            :placeholder="t('column.noLimit')"
             class="w-full"
           />
         </UFormField>
@@ -73,7 +73,7 @@ async function submit() {
     </template>
     <template #footer>
       <UButton
-        label="Cancel"
+        :label="t('common.cancel')"
         color="neutral"
         variant="outline"
         @click="open = false"
@@ -81,7 +81,7 @@ async function submit() {
       <UButton
         type="submit"
         :form="formId"
-        label="Save"
+        :label="t('common.save')"
       />
     </template>
   </UModal>

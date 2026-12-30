@@ -4,10 +4,10 @@ import type { DevLink } from '~/types/api'
 const { detail } = useCard()
 
 function look(link: DevLink) {
-  if (link.kind === 'commit') return { icon: 'i-lucide-git-commit-horizontal', label: 'Commit' }
-  if (link.state === 'merged') return { icon: 'i-lucide-git-merge', label: 'Merged' }
-  if (link.state === 'closed') return { icon: 'i-lucide-git-pull-request-closed', label: 'Closed' }
-  return { icon: 'i-lucide-git-pull-request', label: 'Open' }
+  if (link.kind === 'commit') return { icon: 'i-lucide-git-commit-horizontal', label: t('development.commit') }
+  if (link.state === 'merged') return { icon: 'i-lucide-git-merge', label: t('development.merged') }
+  if (link.state === 'closed') return { icon: 'i-lucide-git-pull-request-closed', label: t('development.closed') }
+  return { icon: 'i-lucide-git-pull-request', label: t('development.open') }
 }
 </script>
 
@@ -15,10 +15,10 @@ function look(link: DevLink) {
   <section
     v-if="detail?.development.length"
     class="flex flex-col gap-2"
-    aria-label="Development"
+    :aria-label="t('development.title')"
   >
     <h3 class="font-semibold">
-      Development
+      {{ t('development.title') }}
     </h3>
     <ul class="flex flex-col gap-1">
       <li

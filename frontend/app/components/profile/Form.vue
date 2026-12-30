@@ -16,7 +16,7 @@ async function onSubmit() {
   const saved = await attempt(async () => {
     user.value = await api<User>('/auth/me', { method: 'PATCH', body: state })
   })
-  if (saved) toast.add({ title: 'Profile updated', color: 'success' })
+  if (saved) toast.add({ title: t('profile.saved'), color: 'success' })
 }
 </script>
 
@@ -27,7 +27,7 @@ async function onSubmit() {
     @submit="onSubmit"
   >
     <UFormField
-      label="Full name"
+      :label="t('auth.fullName')"
       name="full_name"
     >
       <UInput
@@ -39,7 +39,7 @@ async function onSubmit() {
     </UFormField>
     <div class="grid gap-4 sm:grid-cols-2">
       <UFormField
-        label="Email"
+        :label="t('auth.email')"
         name="email"
         required
       >
@@ -52,7 +52,7 @@ async function onSubmit() {
         />
       </UFormField>
       <UFormField
-        label="Username"
+        :label="t('auth.username')"
         name="username"
         required
       >
@@ -67,7 +67,7 @@ async function onSubmit() {
     </div>
     <UButton
       type="submit"
-      label="Save"
+      :label="t('common.save')"
       loading-auto
     />
   </UForm>

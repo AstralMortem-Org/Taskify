@@ -2,7 +2,7 @@
 import type { FoundCard } from '~/types/api'
 
 definePageMeta({ middleware: 'auth' })
-useSeoMeta({ title: 'My work' })
+useSeoMeta({ title: t('myWork.title') })
 
 const api = useApi()
 const cards = ref<FoundCard[] | null>(null)
@@ -18,19 +18,17 @@ const sections = computed(() => {
   const due = (card: FoundCard) => card.due_date ? new Date(card.due_date).getTime() : Infinity
   const between = (from: number, to: number) => (cards.value ?? []).filter(card => due(card) >= from && due(card) < to)
   return [
-    { label: 'Overdue', cards: between(-Infinity, now) },
-    { label: 'Due within a week', cards: between(now, week) },
-    { label: 'Later', cards: between(week, Infinity) },
-    { label: 'No due date', cards: (cards.value ?? []).filter(card => !card.due_date) }
+    { key: 'overdue', cards: between(-Infinity, now) },
+    { key: 'week', cards: between(now, week) },
+    { key: 'later', cards: between(week, Infinity) },
+    { key: 'undated', cards: (cards.value ?? []).filter(card => !card.due_date) }
   ].filter(section => section.cards.length)
 })
 </script>
 
 <template>
-  <UCard class="rounded-4xl">
-    <h1 class="mb-6 border-b border-default pb-4 text-2xl font-bold">
-      My work
-    </h1>
+  <UCard class="max-w-5xl">
+    <UPageHeader :title="t('myWork.title')" />
     <USkeleton
       v-if="!cards"
       class="h-40"
@@ -39,8 +37,8 @@ const sections = computed(() => {
       v-else-if="!cards.length"
       variant="naked"
       icon="i-lucide-circle-check"
-      title="Nothing is assigned to you"
-      description="Open cards assigned to you on any board appear here."
+      :title="t('myWork.empty')"
+      :description="t('myWork.emptyText')"
     />
     <div
       v-else
@@ -48,13 +46,13 @@ const sections = computed(() => {
     >
       <section
         v-for="section in sections"
-        :key="section.label"
+        :key="section.key"
       >
         <h2
           class="mb-2 text-lg font-bold"
-          :class="{ 'text-error': section.label === 'Overdue' }"
+          :class="{ 'text-error': section.key === 'overdue' }"
         >
-          {{ section.label }}
+          {{ t(`myWork.${section.key}`) }}
         </h2>
         <ul class="flex flex-col divide-y divide-default">
           <li
@@ -63,24 +61,27 @@ const sections = computed(() => {
           >
             <NuxtLink
               :to="cardLink(card)"
-              class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md p-2 outline-primary hover:bg-elevated focus-visible:outline-2"
+              class="flex items-start gap-3 rounded-md p-2 outline-primary hover:bg-elevated focus-visible:outline-2"
             >
               <UIcon
                 :name="cardTypes[card.type].icon"
+                class="mt-1 shrink-0"
                 :class="cardTypes[card.type].color"
                 :aria-label="cardTypes[card.type].label"
               />
-              <span class="text-sm text-muted">{{ card.board_key }}-{{ card.number }}</span>
-              <span class="min-w-40 flex-1 font-medium wrap-anywhere">{{ card.title }}</span>
-              <span class="text-sm text-muted">{{ card.board_title }} · {{ card.list_title }}</span>
-              <span
-                v-if="card.due_date"
-                class="text-sm text-muted"
-              >{{ formatMoment(card.due_date) }}</span>
+              <span class="flex min-w-0 flex-1 flex-col gap-x-3 sm:flex-row sm:items-baseline">
+                <span class="flex-1 font-medium wrap-anywhere">{{ card.title }}</span>
+                <span class="text-sm text-muted">{{ card.board_key }}-{{ card.number }} · {{ card.board_title }} · {{ card.list_title }}</span>
+                <span
+                  v-if="card.due_date"
+                  class="text-sm text-muted"
+                >{{ formatMoment(card.due_date) }}</span>
+              </span>
               <UIcon
                 :name="cardPriorities[card.priority].icon"
+                class="mt-1 shrink-0"
                 :class="cardPriorities[card.priority].color"
-                :aria-label="`Priority: ${cardPriorities[card.priority].label}`"
+                :aria-label="t('card.priorityOf', { name: cardPriorities[card.priority].label })"
               />
             </NuxtLink>
           </li>
