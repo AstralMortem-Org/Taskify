@@ -22,7 +22,7 @@ export default defineAppConfig({
     },
     header: {
       slots: {
-        root: 'border-0 bg-transparent bg-linear-to-r from-primary-200 via-primary-500 to-primary-800 backdrop-blur-none',
+        root: 'border-0 bg-transparent bg-linear-to-r from-primary-200 via-primary-500 to-primary-800 backdrop-blur-none dark:from-primary-950 dark:via-primary-800 dark:to-primary-950',
         container: 'max-w-none px-3 sm:px-4 lg:px-4',
         left: 'flex-1',
         center: 'flex',

@@ -58,7 +58,7 @@ the Celery worker then delivers them. Their links start with `APP__FRONTEND_URL`
 
 GitHub sign-in needs `OAUTH__GITHUB_CLIENT_ID` and `OAUTH__GITHUB_CLIENT_SECRET`; the callback URL
 of the GitHub OAuth app and `OAUTH__GITHUB_REDIRECT_URL` are both `<origin>/auth/github`.
-Avatars need object storage (`STORAGE__*`).
+Avatars and board background images need object storage (`STORAGE__*`).
 
 Card descriptions are Markdown. What the cards of a board show is set for everybody under Card look in the board header.
 

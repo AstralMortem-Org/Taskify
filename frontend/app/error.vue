@@ -8,7 +8,7 @@ const kind = computed(() => error.statusCode === 404 ? '404' : 'other')
 
 <template>
   <UApp :locale="uiLocales[locale]">
-    <div class="flex min-h-screen flex-col bg-elevated">
+    <div class="flex min-h-screen flex-col bg-page">
       <NavTopBar />
       <UError
         :error="{ statusCode: error.statusCode, statusMessage: t(`error.${kind}`), message: t(`error.${kind}Text`) }"

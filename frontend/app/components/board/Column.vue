@@ -3,7 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import draggable from 'vuedraggable'
 import type { BoardList, Card, CardField, Label } from '~/types/api'
 
-const props = defineProps<{ list: BoardList, lists: BoardList[], background: string | null, labels: Label[], boardKey: string, hidden?: CardField[], readonly?: boolean, matches?: (card: Card) => boolean }>()
+const props = defineProps<{ list: BoardList, lists: BoardList[], labels: Label[], boardKey: string, hidden?: CardField[], readonly?: boolean, matches?: (card: Card) => boolean }>()
 const { canManage, editList, removeList, moveList, addCard, saveCardPosition, startMove, endMove } = useBoard()
 const attempt = useErrorToast()
 const renaming = ref(false)
@@ -136,7 +136,6 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
         :label="t('board.addCard')"
         icon="i-lucide-plus"
         variant="soft"
-        :color="background ? 'neutral' : 'primary'"
         block
         @click="adding = true"
       />

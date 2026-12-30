@@ -4,19 +4,50 @@
 @theme static {
   --font-sans: 'Public Sans', sans-serif;
 
-  /* Columns of a board without its own background */
+  /* Behind the cards of the app */
+  --color-page: var(--ui-bg-elevated);
+  /* A column of a board */
   --color-column: #DBEAFE;
 
-  /* Two series of a chart, told apart by colour-blind readers too */
+  /* Two series of a chart, told apart by colour-blind readers too, in light and dark */
   --color-series-1: #155DFC;
   --color-series-2: #EB6834;
 }
 
 /* Unlayered, to win over the values Nuxt UI injects at runtime. */
-:root {
+:root:not(.dark) {
   /* 500 is too light under white button text */
   --ui-primary: var(--ui-color-primary-600);
   --ui-warning: var(--ui-color-warning-700);
   --ui-text-dimmed: var(--ui-color-neutral-500);
   --ui-text-muted: var(--ui-color-neutral-600);
+}
+
+.dark {
+  color-scheme: dark;
+  --color-page: var(--ui-color-neutral-950);
+  --color-column: #1E293B;
+}
+
+/* The background of a board, see paint(). Any colour is toned to the theme, */
+.paint {
+  background: linear-gradient(135deg, color-mix(in oklab, var(--paint) 45%, var(--paint-tone)), color-mix(in oklab, var(--paint) 80%, var(--paint-tone)));
+  --paint-tone: white;
+}
+
+.dark .paint {
+  --paint-tone: var(--ui-color-neutral-950);
+}
+
+.paint-image {
+  background: var(--paint) center / cover;
+}
+
+.dark .paint-image {
+  background: linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.35)), var(--paint) center / cover;
+}
+
+/* and what lies on it keeps the colours of the theme, so it is readable on any of them. */
+@utility on-paint {
+  --color-column: color-mix(in oklab, var(--ui-bg-elevated) 92%, transparent);
 }

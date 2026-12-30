@@ -69,7 +69,7 @@ function close() {
       color="neutral"
       variant="ghost"
       size="xl"
-      class="text-inverted hover:text-default"
+      class="text-white hover:text-default"
       :aria-label="t('search.title')"
     />
     <template #content>

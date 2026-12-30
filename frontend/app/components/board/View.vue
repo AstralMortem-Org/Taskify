@@ -68,14 +68,10 @@ watch([() => route.query.card, opened], async ([number, found]) => {
 
 const matches = computed(() => isMember.value ? cardMatcher(filter.value, props.board.key, people.value, props.board.labels, 'epics' in props.board ? props.board.epics : []) : undefined)
 const cards = computed(() => isPlanning.value ? plan.value : props.board.lists.flatMap(list => list.cards))
-
-const columnStyle = computed(() => tint(props.board.background, 0.8))
 </script>
 
 <template>
-  <UCard
-    :style="tint(board.background, 0.6)"
-  >
+  <UCard>
     <UPageHeader>
       <template #title>
         {{ board.title }}
@@ -145,88 +141,90 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
       class="mb-4"
     />
 
-    <LazyBoardBacklog
-      v-if="view === 'backlog'"
-      :matches="matches!"
-    />
     <LazyBoardTimeline
-      v-else-if="view === 'timeline'"
+      v-if="view === 'timeline'"
       :matches="matches!"
     />
     <LazyBoardReports v-else-if="view === 'reports'" />
-    <p
-      v-else-if="readonly && !board.lists.length"
-      class="py-10 text-center"
+    <BoardCanvas
+      v-else
+      :board="board"
     >
-      {{ t('board.empty') }}
-    </p>
-    <UEmpty
-      v-if="!view && !readonly && !board.lists.length"
-      variant="naked"
-      icon="i-lucide-square-kanban"
-      :title="t('board.emptyTitle')"
-      :description="t('board.emptyText')"
-      class="text-inherit"
-    />
-    <!-- eslint-disable-next-line vue/no-mutating-props -- the list is shared state that draggable reorders in place -->
-    <draggable
-      v-if="!view"
-      :list="board.lists"
-      group="lists"
-      item-key="id"
-      handle="[data-handle]"
-      ghost-class="opacity-40"
-      :disabled="readonly"
-      :delay="150"
-      :delay-on-touch-only="true"
-      class="flex flex-col gap-4 overflow-x-auto pb-4 md:flex-row md:items-start"
-      @start="startMove"
-      @end="endMove"
-      @change="onChange"
-    >
-      <template #item="{ element }">
-        <BoardColumn
-          :list="element"
-          :lists="board.lists"
-          :background="board.background"
-          :labels="board.labels"
-          :board-key="board.key"
-          :hidden="board.hidden_card_fields"
-          :readonly="readonly"
-          :matches="matches"
-          :style="columnStyle"
-        />
-      </template>
-      <template
-        v-if="!readonly"
-        #footer
+      <LazyBoardBacklog
+        v-if="view === 'backlog'"
+        :matches="matches!"
+      />
+      <p
+        v-else-if="readonly && !board.lists.length"
+        class="rounded-xl bg-column py-10 text-center"
       >
-        <div class="w-full shrink-0 md:w-64">
-          <div
-            v-if="adding"
-            class="rounded-xl bg-column p-3"
-            :style="columnStyle"
-          >
-            <InlineTitle
-              :label="t('board.columnTitle')"
-              :save="addList"
-              @close="adding = false"
+        {{ t('board.empty') }}
+      </p>
+      <UEmpty
+        v-if="!view && !readonly && !board.lists.length"
+        variant="naked"
+        icon="i-lucide-square-kanban"
+        :title="t('board.emptyTitle')"
+        :description="t('board.emptyText')"
+        class="mb-4 bg-column"
+      />
+      <!-- eslint-disable-next-line vue/no-mutating-props -- the list is shared state that draggable reorders in place -->
+      <draggable
+        v-if="!view"
+        :list="board.lists"
+        group="lists"
+        item-key="id"
+        handle="[data-handle]"
+        ghost-class="opacity-40"
+        :disabled="readonly"
+        :delay="150"
+        :delay-on-touch-only="true"
+        class="flex flex-col gap-4 overflow-x-auto pb-4 md:flex-row md:items-start"
+        @start="startMove"
+        @end="endMove"
+        @change="onChange"
+      >
+        <template #item="{ element }">
+          <BoardColumn
+            :list="element"
+            :lists="board.lists"
+            :labels="board.labels"
+            :board-key="board.key"
+            :hidden="board.hidden_card_fields"
+            :readonly="readonly"
+            :matches="matches"
+          />
+        </template>
+        <template
+          v-if="!readonly"
+          #footer
+        >
+          <div class="w-full shrink-0 md:w-64">
+            <div
+              v-if="adding"
+              class="rounded-xl bg-column p-3"
+            >
+              <InlineTitle
+                :label="t('board.columnTitle')"
+                :save="addList"
+                @close="adding = false"
+              />
+            </div>
+            <UButton
+              v-else
+              :label="t('board.addColumn')"
+              icon="i-lucide-plus"
+              color="neutral"
+              variant="soft"
+              size="lg"
+              block
+              class="justify-start bg-column"
+              @click="adding = true"
             />
           </div>
-          <UButton
-            v-else
-            :label="t('board.addColumn')"
-            icon="i-lucide-plus"
-            color="neutral"
-            variant="outline"
-            size="lg"
-            block
-            class="justify-start bg-transparent text-inherit"
-            @click="adding = true"
-          />
-        </div>
-      </template>
-    </draggable>
+        </template>
+      </draggable>
+    </BoardCanvas>
     <LazyBoardTaskModal
       v-if="shown"
       :key="shown.card.id"

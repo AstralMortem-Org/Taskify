@@ -35,21 +35,21 @@ const groups = useBoardGroups()
           {{ group.name }}
         </h2>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          <!-- The card gives a style to its link alone, so the colour is around it. -->
-          <div
+          <UPageCard
             v-for="board in group.boards"
             :key="board.id"
-            class="grid rounded-lg bg-primary/5"
-            :style="tint(board.background, 0.6)"
+            :to="`/boards/${board.id}`"
+            :title="board.title"
+            :description="board.description ?? undefined"
+            :ui="{ root: 'overflow-hidden outline-primary', container: 'p-4 sm:p-4', header: '-mx-4 -mt-4 mb-3 self-stretch', title: 'truncate', description: 'line-clamp-2', body: 'max-w-full' }"
           >
-            <UPageCard
-              :to="`/boards/${board.id}`"
-              :title="board.title"
-              :description="board.description ?? undefined"
-              variant="ghost"
-              :ui="{ root: 'outline-primary', container: 'p-4 sm:p-4', title: 'truncate text-inherit', description: 'line-clamp-2 text-inherit opacity-80' }"
-            />
-          </div>
+            <template #header>
+              <div
+                v-bind="paint(board)"
+                class="h-16"
+              />
+            </template>
+          </UPageCard>
         </div>
         <UEmpty
           v-if="!group.boards.length"

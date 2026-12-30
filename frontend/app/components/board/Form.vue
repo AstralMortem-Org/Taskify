@@ -4,16 +4,17 @@ import type { ListedBoard } from '~/types/api'
 // Creates a board, or edits the given one.
 const props = defineProps<{ board?: ListedBoard, workspaceId?: string }>()
 const open = defineModel<boolean>('open', { default: false })
-const { create, edit, moveToWorkspace } = useBoards()
+const { create, edit, setBackgroundImage, moveToWorkspace } = useBoards()
 const { workspaces } = useWorkspaces()
 const attempt = useErrorToast()
 
-const state = reactive({ title: '', key: '', description: '', background: '', workspace_id: undefined as string | undefined, is_shared: true })
+const state = reactive({ title: '', key: '', description: '', background: '', image: null as string | File | null, workspace_id: undefined as string | undefined, is_shared: true })
 watch(open, () => Object.assign(state, {
   title: props.board?.title ?? '',
   key: props.board?.key ?? '',
   description: props.board?.description ?? '',
   background: props.board?.background ?? '',
+  image: props.board?.background_url ?? null,
   workspace_id: props.board?.workspace_id ?? props.workspaceId,
   is_shared: true
 }), { immediate: true })
@@ -30,9 +31,12 @@ async function submit() {
   const done = await attempt(async () => {
     if (!board) {
       const created = await create({ ...fields, workspace_id: state.workspace_id ?? null, is_shared: state.is_shared })
+      // The board is there already, so it opens even when its image is refused.
+      if (state.image instanceof File) await attempt(() => setBackgroundImage(created.id, state.image as File))
       return navigateTo(`/boards/${created.id}`)
     }
     await edit(board.id, fields)
+    if (state.image !== board.background_url) await setBackgroundImage(board.id, state.image as File | null)
     if (state.workspace_id && state.workspace_id !== board.workspace_id) await moveToWorkspace(board.id, state.workspace_id)
   })
   if (done) open.value = false
@@ -93,20 +97,12 @@ async function submit() {
         <UFormField
           :label="t('board.background')"
           name="background"
+          :help="t('board.imageHelp')"
         >
-          <div class="flex gap-2">
-            <ColorButton
-              v-model="state.background"
-              :label="state.background || t('board.chooseColor')"
-            />
-            <UButton
-              v-if="state.background"
-              :label="t('common.clear')"
-              color="neutral"
-              variant="ghost"
-              @click="state.background = ''"
-            />
-          </div>
+          <BoardBackgroundPicker
+            v-model:color="state.background"
+            v-model:image="state.image"
+          />
         </UFormField>
         <UFormField
           v-if="canMove"

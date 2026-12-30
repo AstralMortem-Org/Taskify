@@ -28,6 +28,12 @@ export function useBoards() {
     update(await api<Board>(`/boards/${id}`, { method: 'PUT', body }))
   }
 
+  async function setBackgroundImage(id: string, file: File | null) {
+    const body = new FormData()
+    if (file) body.append('file', file)
+    update(await api<Board>(`/boards/${id}/background-image`, file ? { method: 'PUT', body } : { method: 'DELETE' }))
+  }
+
   async function moveToWorkspace(id: string, workspaceId: string) {
     update(await api<Board>(`/boards/${id}/workspace`, { method: 'PUT', body: { workspace_id: workspaceId } }))
     const { board: open, load: reload } = useBoard()
@@ -39,5 +45,5 @@ export function useBoards() {
     boards.value = boards.value?.filter(board => board.id !== id) ?? null
   }
 
-  return { boards, load, create, edit, moveToWorkspace, remove }
+  return { boards, load, create, edit, setBackgroundImage, moveToWorkspace, remove }
 }

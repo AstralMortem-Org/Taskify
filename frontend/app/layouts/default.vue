@@ -8,7 +8,7 @@ watch(() => route.path, () => {
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col bg-elevated">
+  <div class="flex min-h-screen flex-col bg-page">
     <NavTopBar>
       <template #left>
         <USlideover

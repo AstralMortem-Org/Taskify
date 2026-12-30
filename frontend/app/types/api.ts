@@ -67,6 +67,8 @@ export interface Board {
   key: string
   description: string | null
   background: string | null
+  // A path on the API's origin. Shown instead of the colour.
+  background_url: string | null
   owner_id: string
   workspace_id: string
   // Open to the whole workspace.
@@ -361,6 +363,7 @@ export interface PublicBoard {
   key: string
   description: string | null
   background: string | null
+  background_url: string | null
   hidden_card_fields: CardField[]
   lists: BoardList[]
   labels: Label[]

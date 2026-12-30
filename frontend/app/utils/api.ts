@@ -25,7 +25,10 @@ export function apiAddress(path: string) {
 }
 
 export function avatarSrc(person: Person) {
-  // avatar_url is a path on the API's origin, which is ours unless apiBase says otherwise.
-  if (!person.avatar_url) return undefined
-  return new URL(person.avatar_url, new URL(useRuntimeConfig().public.apiBase, location.origin)).href
+  return person.avatar_url ? apiSrc(person.avatar_url) : undefined
+}
+
+// The backend gives paths on its own origin, which is ours unless apiBase says otherwise.
+export function apiSrc(path: string) {
+  return new URL(path, new URL(useRuntimeConfig().public.apiBase, location.origin)).href
 }

@@ -6,11 +6,13 @@ const { load } = useBoards()
 const groups = useBoardGroups()
 const attempt = useErrorToast()
 const languages = useLanguages()
+const themes = useThemes()
 
 const items = computed<DropdownMenuItem[][]>(() => [
   [
     { label: t('nav.profile'), icon: 'i-lucide-user', to: '/auth/profile' },
-    { label: t('common.language'), icon: 'i-lucide-languages', children: languages.value }
+    { label: t('common.language'), icon: 'i-lucide-languages', children: languages.value },
+    { label: t('common.theme'), icon: 'i-lucide-sun-moon', children: themes.value }
   ],
   [{ label: t('nav.logOut'), icon: 'i-lucide-log-out', color: 'error', onSelect: () => logout() }]
 ])
@@ -92,8 +94,8 @@ onMounted(() => attempt(load))
             >
               <template #leading>
                 <span
-                  class="size-3 shrink-0 rounded-sm bg-column ring ring-accented"
-                  :style="tint(board.background, 1)"
+                  v-bind="paint(board)"
+                  class="size-3 shrink-0 rounded-sm ring ring-accented"
                 />
               </template>
             </UButton>

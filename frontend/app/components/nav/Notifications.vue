@@ -33,7 +33,7 @@ async function follow(notification: Notification) {
         color="neutral"
         variant="ghost"
         size="xl"
-        class="text-inverted hover:text-default"
+        class="text-white hover:text-default"
         :aria-label="unread ? t('notifications.unreadCount', { count: unread }) : t('notifications.title')"
       />
     </UChip>

@@ -56,9 +56,8 @@ async function save() {
           <h3 class="font-semibold">
             {{ t('look.preview') }}
           </h3>
-          <div
-            class="rounded-xl bg-column p-4"
-            :style="tint(board.background, 0.8)"
+          <BoardCanvas
+            :board="board"
             inert
           >
             <BoardTask
@@ -66,8 +65,9 @@ async function save() {
               :labels="[label]"
               :board-key="board.key"
               :hidden="hidden"
+              class="ring-8 ring-column"
             />
-          </div>
+          </BoardCanvas>
         </div>
       </div>
     </template>
