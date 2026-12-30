@@ -19,7 +19,10 @@ class DeleteListCommandHandler(CommandHandler[DeleteListCommand, None]):
             )
             await access.require_manager(self._uow, board, cmd.user_id)
             files = await self._uow.attachments.list_by_list(board_list.id)
-            for card in await self._uow.cards.list_by_list(board_list.id):
+            for card in [
+                *await self._uow.cards.list_by_list(board_list.id),
+                *await self._uow.cards.list_archived(list_id=board_list.id),
+            ]:
                 await history.record(
                     self._uow, card, board, cmd.user_id, ActivityKind.DELETED
                 )

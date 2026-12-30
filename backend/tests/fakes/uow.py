@@ -14,7 +14,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from types import TracebackType
-from typing import Self
+from typing import Any, Self
 
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.domain.entities import (
@@ -26,6 +26,7 @@ from boards.domain.entities import (
     ChecklistItem,
     Comment,
     Label,
+    SavedView,
 )
 from boards.domain.ids import (
     ActivityID,
@@ -36,9 +37,11 @@ from boards.domain.ids import (
     CommentID,
     LabelID,
     ListID,
+    ViewID,
 )
 from boards.domain.repository import (
     CardCounts,
+    FoundCard,
     IActivityRepository,
     IAttachmentRepository,
     IBoardRepository,
@@ -47,6 +50,7 @@ from boards.domain.repository import (
     ICommentRepository,
     ILabelRepository,
     IListRepository,
+    IViewRepository,
     IWatcherRepository,
 )
 from notifications.application.ports.notifier import INotifier
@@ -190,6 +194,7 @@ class FakeCardRepository(_FakeRepository[Card, CardID], ICardRepository):
             if card.due_date
             and after < card.due_date <= until
             and not card.is_completed
+            and not card.archived_at
             and self._reminded.get(card.id) != card.due_date
         ][:limit]
         self._reminded |= {card.id: card.due_date for card in rows}
@@ -199,12 +204,35 @@ class FakeCardRepository(_FakeRepository[Card, CardID], ICardRepository):
         return self.counts
 
     async def list_by_board(self, board_id: BoardID) -> list[Card]:
-        rows = [card for card in self._rows.values() if card.board_id == board_id]
+        rows = [
+            card
+            for card in self._rows.values()
+            if card.board_id == board_id and not card.archived_at
+        ]
         return sorted(rows, key=lambda card: card.position)
 
     async def list_by_list(self, list_id: ListID) -> list[Card]:
-        rows = [card for card in self._rows.values() if card.list_id == list_id]
+        rows = [
+            card
+            for card in self._rows.values()
+            if card.list_id == list_id and not card.archived_at
+        ]
         return sorted(rows, key=lambda card: card.position)
+
+    async def list_archived(
+        self, *, board_id: BoardID | None = None, list_id: ListID | None = None
+    ) -> list[Card]:
+        return [
+            card
+            for card in self._rows.values()
+            if card.archived_at
+            and board_id in (None, card.board_id)
+            and list_id in (None, card.list_id)
+        ]
+
+    async def search(self, *_: Any, **__: Any) -> list[FoundCard]:
+        # The rules are SQL; scripts and the browser tests cover them.
+        raise NotImplementedError
 
     async def save_positions(self, cards: Sequence[Card]) -> None:
         self.seed(*cards)
@@ -238,6 +266,11 @@ class _FakeTransaction(IUnitOfWork):
 
     async def rollback(self) -> None:
         self.rollbacks += 1
+
+
+class FakeViewRepository(_FakeRepository[SavedView, ViewID], IViewRepository):
+    async def list_by_board(self, board_id: BoardID) -> list[SavedView]:
+        return [row for row in self._rows.values() if row.board_id == board_id]
 
 
 class FakeWatcherRepository(IWatcherRepository):
@@ -443,6 +476,7 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
         self._lists = FakeListRepository()
         self._cards = FakeCardRepository()
         self._labels = FakeLabelRepository()
+        self._views = FakeViewRepository()
         self._watchers = FakeWatcherRepository()
         self._notifier = FakeNotificationRepository()
         self.announced: set[str] = set()
@@ -462,6 +496,10 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
     @property
     def cards(self) -> FakeCardRepository:
         return self._cards
+
+    @property
+    def views(self) -> FakeViewRepository:
+        return self._views
 
     @property
     def watchers(self) -> FakeWatcherRepository:

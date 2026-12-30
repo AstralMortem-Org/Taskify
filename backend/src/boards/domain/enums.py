@@ -35,6 +35,14 @@ class ActivityKind(StrEnum):
     EDITED = "edited"
     MOVED = "moved"
     DELETED = "deleted"
+    ARCHIVED = "archived"
+    RESTORED = "restored"
     COMMENTED = "commented"
     ATTACHED = "attached"
     DETACHED = "detached"
+
+
+class DueFilter(StrEnum):
+    OVERDUE = "overdue"
+    WEEK = "week"  # within seven days
+    NONE = "none"

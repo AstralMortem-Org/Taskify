@@ -17,6 +17,8 @@ class BoardErrorCode(StrEnum):
     CANNOT_CREATE_BOARDS_HERE = auto()
     ASSIGNEE_NOT_ON_BOARD = auto()
     CARD_CHANGED = auto()
+    CARD_ARCHIVED = auto()
+    VIEW_NOT_FOUND = auto()
     LABEL_NOT_FOUND = auto()
     LABEL_NOT_ON_BOARD = auto()
     CHECKLIST_ITEM_NOT_FOUND = auto()
@@ -86,3 +88,13 @@ class AttachmentNotFound(NotFound):
 
 class AttachmentTooLarge(ApplicationError):
     code: StrEnum = BoardErrorCode.ATTACHMENT_TOO_LARGE
+
+
+class CardArchived(Conflict):
+    """It has to be restored before it can be edited or moved."""
+
+    code: StrEnum = BoardErrorCode.CARD_ARCHIVED
+
+
+class ViewNotFound(NotFound):
+    code: StrEnum = BoardErrorCode.VIEW_NOT_FOUND

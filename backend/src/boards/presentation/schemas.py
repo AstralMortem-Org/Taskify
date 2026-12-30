@@ -21,6 +21,7 @@ from boards.application.commands import (
     MoveCardCommand,
     MoveListCommand,
     RenameListCommand,
+    SaveViewCommand,
     SetBoardVisibilityCommand,
 )
 from boards.application.queries import (
@@ -33,18 +34,21 @@ from boards.application.queries import (
     CardResultDTO,
     ChecklistItemResultDTO,
     CommentResultDTO,
+    FoundCardResultDTO,
     LabelResultDTO,
     ListedBoardResultDTO,
     ListResultDTO,
     PublicBoardResultDTO,
+    ViewResultDTO,
 )
-from boards.domain.entities import CardFields
+from boards.domain.entities import CardFields, CardFilter
 from boards.domain.enums import (
     ActivityKind,
     BoardRight,
     BoardRole,
     CardPriority,
     CardType,
+    DueFilter,
 )
 from boards.domain.ids import (
     BoardID,
@@ -390,6 +394,7 @@ class CardResponse(PublicCardResponse):
     list_id: uuid.UUID
     assigned_to_id: uuid.UUID | None
     version: int
+    is_archived: bool
     counts: CardCountsResponse | None  # null: not loaded
 
     @classmethod
@@ -399,6 +404,7 @@ class CardResponse(PublicCardResponse):
             list_id=dto.list_id.value,
             assigned_to_id=dto.assigned_to_id.value if dto.assigned_to_id else None,
             version=dto.version,
+            is_archived=dto.is_archived,
             counts=(
                 CardCountsResponse(
                     comments=dto.counts.comments,
@@ -440,11 +446,81 @@ class PublicListResponse(Schema):
         )
 
 
+class CardFilterBody(Schema):
+    text: str = Field(default="", max_length=255)
+    assignee_ids: list[uuid.UUID] = Field(default=[], max_length=100)
+    label_ids: list[uuid.UUID] = Field(default=[], max_length=100)
+    types: list[CardType] = Field(default=[], max_length=10)
+    priorities: list[CardPriority] = Field(default=[], max_length=10)
+    due: DueFilter | None = None
+
+
+class SaveViewRequest(Schema):
+    name: Title
+    filter: CardFilterBody
+
+    def to_dto(self, user_id: UserID, board_id: uuid.UUID) -> SaveViewCommand:
+        wanted = self.filter
+        return SaveViewCommand(
+            user_id=user_id,
+            board_id=BoardID(board_id),
+            name=self.name,
+            filter=CardFilter(
+                text=wanted.text,
+                assignee_ids=tuple(UserID(id) for id in wanted.assignee_ids),
+                label_ids=tuple(LabelID(id) for id in wanted.label_ids),
+                types=tuple(wanted.types),
+                priorities=tuple(wanted.priorities),
+                due=wanted.due,
+            ),
+        )
+
+
+class ViewResponse(Schema):
+    id: uuid.UUID
+    name: str
+    filter: CardFilterBody
+
+    @classmethod
+    def from_dto(cls, dto: ViewResultDTO) -> ViewResponse:
+        wanted = dto.filter
+        return cls(
+            id=dto.id.value,
+            name=dto.name,
+            filter=CardFilterBody(
+                text=wanted.text,
+                assignee_ids=[id.value for id in wanted.assignee_ids],
+                label_ids=[id.value for id in wanted.label_ids],
+                types=list(wanted.types),
+                priorities=list(wanted.priorities),
+                due=wanted.due,
+            ),
+        )
+
+
+class FoundCardResponse(CardResponse):
+    board_id: uuid.UUID
+    board_title: str
+    board_key: str
+    list_title: str
+
+    @classmethod
+    def from_found(cls, dto: FoundCardResultDTO) -> FoundCardResponse:
+        return cls(
+            **CardResponse.from_dto(dto.card).model_dump(),
+            board_id=dto.board_id.value,
+            board_title=dto.board_title,
+            board_key=dto.board_key,
+            list_title=dto.list_title,
+        )
+
+
 class BoardDetailResponse(BoardResponse):
     lists: list[ListResponse]
     labels: list[LabelResponse]
     right: Right
     people: list[BoardPersonResponse]
+    views: list[ViewResponse]
 
     @classmethod
     def from_detail(cls, dto: BoardDetailResultDTO) -> BoardDetailResponse:
@@ -454,6 +530,7 @@ class BoardDetailResponse(BoardResponse):
             labels=[LabelResponse.from_dto(label) for label in dto.labels],
             right=_right(dto.right),
             people=[BoardPersonResponse.from_person(person) for person in dto.people],
+            views=[ViewResponse.from_dto(view) for view in dto.views],
         )
 
 

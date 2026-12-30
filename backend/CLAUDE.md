@@ -26,8 +26,7 @@ Human docs: [README.md](README.md) (setup, commands, config),
 - **pytest** with `pytest-asyncio` (`asyncio_mode = "auto"`, `pythonpath = ["src"]`).
 - **PostgreSQL** via **SQLAlchemy (async)** + **asyncpg**; migrations via **Alembic**.
 - **gunicorn** + **uvicorn workers** (uvloop/httptools) in prod — `gunicorn.conf.py`.
-- **Redis** — cache / sessions. **Celery** — background tasks (scaffolding only;
-  task modules are `<module>/presentation/tasks.py`).
+- **Redis** — cache / sessions. **Celery** — background tasks (task modules are `<module>/presentation/tasks.py`).
 - **S3** (`aioboto3`) object storage; **PyJWT** + **pwdlib** (argon2) for auth; **httpx-oauth** for GitHub.
 - **Pydantic v2** + **pydantic-settings** for schemas/DTOs/config.
 - **structlog** + **OpenTelemetry** (OTLP → Alloy/Tempo) + **Prometheus** + **Sentry**

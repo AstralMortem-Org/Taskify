@@ -2,7 +2,7 @@ import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 
-from sqlalchemy import Select, and_, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,11 +12,19 @@ from boards.domain.entities import (
     Board,
     BoardList,
     Card,
+    CardFilter,
     ChecklistItem,
     Comment,
     Label,
+    SavedView,
 )
-from boards.domain.enums import ActivityKind, BoardRole, CardPriority, CardType
+from boards.domain.enums import (
+    ActivityKind,
+    BoardRole,
+    CardPriority,
+    CardType,
+    DueFilter,
+)
 from boards.domain.ids import (
     ActivityID,
     AttachmentID,
@@ -26,9 +34,11 @@ from boards.domain.ids import (
     CommentID,
     LabelID,
     ListID,
+    ViewID,
 )
 from boards.domain.repository import (
     CardCounts,
+    FoundCard,
     IActivityRepository,
     IAttachmentRepository,
     IBoardRepository,
@@ -37,6 +47,7 @@ from boards.domain.repository import (
     ICommentRepository,
     ILabelRepository,
     IListRepository,
+    IViewRepository,
     IWatcherRepository,
 )
 from boards.infrastructure.orm import (
@@ -51,11 +62,27 @@ from boards.infrastructure.orm import (
     CommentORM,
     LabelORM,
     ListORM,
+    SavedViewORM,
 )
 from shared.infrastructure.db.repository import BaseSARepository
 from users.domain.ids import UserID
 from workspaces.domain.enums import WorkspaceRole
 from workspaces.domain.ids import WorkspaceID
+
+
+def _accessible(
+    user_id: UserID, roles: Mapping[WorkspaceID, WorkspaceRole]
+) -> ColumnElement[bool]:
+    # The same rules as Board.right_of(), or a board would be hidden or refused.
+    managed = [id.value for id, role in roles.items() if role is WorkspaceRole.ADMIN]
+    return or_(
+        BoardORM.workspace_id.in_(managed),
+        and_(
+            BoardORM.workspace_id.in_([id.value for id in roles]),
+            or_(BoardORM.is_shared, BoardORM.owner_id == user_id.value),
+        ),
+        BoardORM.members.any(BoardMemberORM.user_id == user_id.value),
+    )
 
 
 class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardRepository):
@@ -131,22 +158,9 @@ class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardReposi
     async def list_accessible(
         self, user_id: UserID, roles: Mapping[WorkspaceID, WorkspaceRole]
     ) -> list[Board]:
-        # The same rules as Board.right_of(), or a board would be hidden or refused.
-        managed = [
-            id.value for id, role in roles.items() if role is WorkspaceRole.ADMIN
-        ]
         rows = await self._session.scalars(
             select(BoardORM)
-            .where(
-                or_(
-                    BoardORM.workspace_id.in_(managed),
-                    and_(
-                        BoardORM.workspace_id.in_([id.value for id in roles]),
-                        or_(BoardORM.is_shared, BoardORM.owner_id == user_id.value),
-                    ),
-                    BoardORM.members.any(BoardMemberORM.user_id == user_id.value),
-                )
-            )
+            .where(_accessible(user_id, roles))
             .order_by(BoardORM.updated_at.desc(), BoardORM.id)
         )
         return [self.map_to_entity(row) for row in rows]
@@ -207,6 +221,7 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
             ),
             due_date=model.due_date,
             is_completed=model.is_completed,
+            archived_at=model.archived_at,
             label_ids=frozenset(LabelID(row.label_id) for row in model.labels),
             version=model.version,
         )
@@ -234,6 +249,7 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
         )
         model.due_date = entity.due_date
         model.is_completed = entity.is_completed
+        model.archived_at = entity.archived_at
 
         wanted = {label_id.value for label_id in entity.label_ids}
         kept = [row for row in model.labels if row.label_id in wanted]
@@ -278,6 +294,7 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
                 CardORM.due_date > after,
                 CardORM.due_date <= until,
                 CardORM.is_completed.is_(False),
+                CardORM.archived_at.is_(None),
                 CardORM.reminded_for.is_distinct_from(CardORM.due_date),
             )
             .limit(limit)
@@ -292,18 +309,79 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
         return [self.map_to_entity(row) for row in rows]
 
     async def list_by_board(self, board_id: BoardID) -> list[Card]:
-        return await self._list(
-            select(CardORM).where(CardORM.board_id == board_id.value)
-        )
+        return await self._list(CardORM.board_id == board_id.value)
 
     async def list_by_list(self, list_id: ListID) -> list[Card]:
-        return await self._list(select(CardORM).where(CardORM.list_id == list_id.value))
+        return await self._list(CardORM.list_id == list_id.value)
 
-    async def _list(self, stmt: Select[CardORM]) -> list[Card]:
+    async def _list(self, condition: ColumnElement[bool]) -> list[Card]:
         rows = await self._session.scalars(
-            stmt.order_by(CardORM.position, CardORM.created_at)
+            select(CardORM)
+            .where(condition, CardORM.archived_at.is_(None))
+            .order_by(CardORM.position, CardORM.created_at)
         )
         return [self.map_to_entity(row) for row in rows]
+
+    async def list_archived(
+        self, *, board_id: BoardID | None = None, list_id: ListID | None = None
+    ) -> list[Card]:
+        stmt = select(CardORM).where(CardORM.archived_at.is_not(None))
+        if board_id is not None:
+            stmt = stmt.where(CardORM.board_id == board_id.value)
+        if list_id is not None:
+            stmt = stmt.where(CardORM.list_id == list_id.value)
+        rows = await self._session.scalars(stmt.order_by(CardORM.archived_at.desc()))
+        return [self.map_to_entity(row) for row in rows]
+
+    async def search(
+        self,
+        user_id: UserID,
+        roles: Mapping[WorkspaceID, WorkspaceRole],
+        *,
+        text: str,
+        open_and_assigned_to: UserID | None,
+        limit: int,
+    ) -> list[FoundCard]:
+        stmt = (
+            select(CardORM, BoardORM.title, BoardORM.key, ListORM.title)
+            .join(BoardORM, BoardORM.id == CardORM.board_id)
+            .join(ListORM, ListORM.id == CardORM.list_id)
+            .where(_accessible(user_id, roles))
+            .limit(limit)
+        )
+        if open_and_assigned_to is not None:
+            stmt = stmt.where(
+                CardORM.assigned_to_id == open_and_assigned_to.value,
+                CardORM.is_completed.is_(False),
+                CardORM.archived_at.is_(None),
+            ).order_by(CardORM.due_date.nulls_last(), CardORM.created_at)
+        if text:
+            # shortcut: reads every accessible card; add a pg_trgm index once this is
+            # slow, at some 100 000 cards in one workspace
+            is_key = func.concat(BoardORM.key, "-", CardORM.number) == text.upper()
+            in_title = and_(
+                *(
+                    CardORM.title.icontains(word, autoescape=True)
+                    for word in text.split()
+                )
+            )
+            anywhere = and_(
+                *(
+                    or_(
+                        CardORM.title.icontains(word, autoescape=True),
+                        CardORM.description.icontains(word, autoescape=True),
+                    )
+                    for word in text.split()
+                )
+            )
+            stmt = stmt.where(or_(is_key, anywhere)).order_by(
+                is_key.desc(), in_title.desc(), CardORM.updated_at.desc()
+            )
+        rows = await self._session.execute(stmt)
+        return [
+            FoundCard(self.map_to_entity(card), board_title, board_key, list_title)
+            for card, board_title, board_key, list_title in rows
+        ]
 
     async def save_positions(self, cards: Sequence[Card]) -> None:
         await self._session.execute(
@@ -317,6 +395,54 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
                 for card in cards
             ],
         )
+
+
+class SAViewRepository(
+    BaseSARepository[SavedView, SavedViewORM, ViewID], IViewRepository
+):
+    orm_model = SavedViewORM
+
+    def map_to_entity(self, model: SavedViewORM) -> SavedView:
+        data = model.filter
+        return SavedView(
+            id=ViewID(model.id),
+            board_id=BoardID(model.board_id),
+            name=model.name,
+            filter=CardFilter(
+                text=data["text"],
+                assignee_ids=tuple(
+                    UserID(uuid.UUID(id)) for id in data["assignee_ids"]
+                ),
+                label_ids=tuple(LabelID(uuid.UUID(id)) for id in data["label_ids"]),
+                types=tuple(CardType(value) for value in data["types"]),
+                priorities=tuple(CardPriority(value) for value in data["priorities"]),
+                due=DueFilter(data["due"]) if data["due"] else None,
+            ),
+        )
+
+    def map_to_model(self, entity: SavedView) -> SavedViewORM:
+        wanted = entity.filter
+        return SavedViewORM(
+            id=entity.id.value,
+            board_id=entity.board_id.value,
+            name=entity.name,
+            filter={
+                "text": wanted.text,
+                "assignee_ids": [str(id) for id in wanted.assignee_ids],
+                "label_ids": [str(id) for id in wanted.label_ids],
+                "types": list(wanted.types),
+                "priorities": list(wanted.priorities),
+                "due": wanted.due,
+            },
+        )
+
+    async def list_by_board(self, board_id: BoardID) -> list[SavedView]:
+        rows = await self._session.scalars(
+            select(SavedViewORM)
+            .where(SavedViewORM.board_id == board_id.value)
+            .order_by(SavedViewORM.created_at)
+        )
+        return [self.map_to_entity(row) for row in rows]
 
 
 class SAWatcherRepository(IWatcherRepository):

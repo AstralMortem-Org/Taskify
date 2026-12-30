@@ -9,6 +9,7 @@ from boards.domain.repository import (
     ICommentRepository,
     ILabelRepository,
     IListRepository,
+    IViewRepository,
     IWatcherRepository,
 )
 from notifications.application.ports.notifier import INotifier
@@ -33,6 +34,8 @@ class IBoardUnitOfWork(IUnitOfWork, Protocol):
     def attachments(self) -> IAttachmentRepository: ...
     @property
     def activities(self) -> IActivityRepository: ...
+    @property
+    def views(self) -> IViewRepository: ...
     @property
     def watchers(self) -> IWatcherRepository: ...
     @property

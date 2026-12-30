@@ -17,6 +17,8 @@ _WATCHED = {
     ActivityKind.COMMENTED: NotificationKind.COMMENTED,
     ActivityKind.ATTACHED: NotificationKind.ATTACHED,
     ActivityKind.DELETED: NotificationKind.DELETED,
+    ActivityKind.ARCHIVED: NotificationKind.ARCHIVED,
+    ActivityKind.RESTORED: NotificationKind.RESTORED,
 }
 _EXCERPT = 200
 _FIELD_NAMES = {
@@ -108,8 +110,12 @@ def _text(
             return f"moved {name} from {data['from']} to {data['to']}"
         case NotificationKind.ATTACHED:
             return f"attached {data['filename']} to {name}"
-        case NotificationKind.DELETED:
-            return f"deleted {name}"
+        case (
+            NotificationKind.DELETED
+            | NotificationKind.ARCHIVED
+            | NotificationKind.RESTORED
+        ):
+            return f"{kind} {name}"
     fields = [change["field"] for change in data["changes"]]
     if fields == ["is_completed"]:
         return f"{'completed' if card.is_completed else 'reopened'} {name}"

@@ -105,6 +105,10 @@ session of the boards UoW, so a check and the change it allows see the same data
 hash of the token in the email, works once, for one address, for 7 days. The module knows
 nothing about boards; a foreign key stops the deletion of a workspace that still has some.
 
+Archived cards keep their column but are left out of every list of cards unless a method
+says otherwise; they are searchable, and must be restored before they change. Filters run in
+the browser, which has all cards of the board; a saved view is only a stored filter.
+
 ### Telling people
 
 `boards/application/history.py` is the only place that writes an `Activity`. In the same

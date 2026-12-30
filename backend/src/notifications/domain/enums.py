@@ -9,4 +9,6 @@ class NotificationKind(StrEnum):
     MOVED = "moved"
     ATTACHED = "attached"
     DELETED = "deleted"
+    ARCHIVED = "archived"
+    RESTORED = "restored"
     DUE = "due"

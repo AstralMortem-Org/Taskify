@@ -162,6 +162,10 @@ Details in [ARCHITECTURE.md](ARCHITECTURE.md).
 | PUT / DELETE | `/api/v1/checklist-items/{id}` | edit |
 | PUT / DELETE | `/api/v1/comments/{id}` | author / author or manage |
 | GET / DELETE | `/api/v1/attachments/{id}/url` · `/api/v1/attachments/{id}` | view / uploader or manage |
+| GET | `/api/v1/cards?search=&my_open=` | Bearer; cards of every board one may view |
+| POST | `/api/v1/cards/{id}/archive` · `/restore` | edit |
+| GET | `/api/v1/boards/{id}/archive` | view |
+| POST / DELETE | `/api/v1/boards/{id}/views` · `/api/v1/views/{id}` | edit |
 | PUT / DELETE | `/api/v1/cards/{id}/watch` | view |
 | GET | `/api/v1/events?board_id=` (server-sent events) | Bearer; view |
 | GET | `/api/v1/notifications` | Bearer |

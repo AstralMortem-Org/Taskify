@@ -9,6 +9,7 @@ from boards.domain.enums import (
     BoardRole,
     CardPriority,
     CardType,
+    DueFilter,
 )
 from boards.domain.ids import (
     ActivityID,
@@ -19,6 +20,7 @@ from boards.domain.ids import (
     CommentID,
     LabelID,
     ListID,
+    ViewID,
 )
 from boards.domain.keys import key_from_title
 from shared.domain import clock
@@ -184,6 +186,8 @@ class Card(IDEntity[CardID]):
     due_date: datetime | None = None
     is_completed: bool = False
     label_ids: frozenset[LabelID] = frozenset()
+    # Off the board, but still there to be found and restored.
+    archived_at: datetime | None = None
     # Grows with every edit, so a save based on an outdated copy can be refused.
     version: int = 1
 
@@ -230,6 +234,38 @@ class Card(IDEntity[CardID]):
 
     def move_to(self, list_id: ListID) -> None:
         self.list_id = list_id
+
+    def archive(self) -> None:
+        self.archived_at = clock.now()
+
+    def restore(self, position: int) -> None:
+        self.archived_at = None
+        self.position = position
+
+
+@dataclass(slots=True, frozen=True)
+class CardFilter:
+    """Cards that match one of the values in every field that has any."""
+
+    text: str = ""
+    assignee_ids: tuple[UserID, ...] = ()
+    label_ids: tuple[LabelID, ...] = ()
+    types: tuple[CardType, ...] = ()
+    priorities: tuple[CardPriority, ...] = ()
+    due: DueFilter | None = None
+
+
+@dataclass(slots=True, eq=False)
+class SavedView(IDEntity[ViewID]):
+    """A named filter everybody on the board can pick."""
+
+    board_id: BoardID
+    name: str
+    filter: CardFilter
+
+    @classmethod
+    def create(cls, *, board_id: BoardID, name: str, filter: CardFilter) -> SavedView:
+        return cls(id=ViewID(), board_id=board_id, name=name, filter=filter)
 
 
 @dataclass(slots=True, eq=False)

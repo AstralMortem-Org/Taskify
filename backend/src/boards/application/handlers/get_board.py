@@ -7,6 +7,7 @@ from boards.application.queries import (
     GetBoardQuery,
     LabelResultDTO,
     ListResultDTO,
+    ViewResultDTO,
 )
 from boards.domain.enums import BoardRight
 from shared.application.handlers import QueryHandler
@@ -29,12 +30,14 @@ class GetBoardQueryHandler(QueryHandler[GetBoardQuery, BoardDetailResultDTO]):
             cards = await self._uow.cards.list_by_board(board.id)
             counts = await self._uow.cards.count_details(board.id)
             labels = await self._uow.labels.list_by_board(board.id)
+            views = await self._uow.views.list_by_board(board.id)
         async with self._users_uow:
             users = await self._users_uow.users.list_by_ids(rights)
         return BoardDetailResultDTO(
             board=BoardResultDTO.from_entity(board),
             lists=[ListResultDTO.from_entity(item, cards, counts) for item in lists],
             labels=[LabelResultDTO.from_entity(label) for label in labels],
+            views=[ViewResultDTO.from_entity(view) for view in views],
             right=rights[query.user_id],
             people=[
                 BoardPersonResultDTO(

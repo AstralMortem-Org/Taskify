@@ -28,6 +28,7 @@ class EditCardCommandHandler(CommandHandler[EditCardCommand, CardResultDTO]):
             card, board = await access.get_card(
                 self._uow, cmd.card_id, cmd.user_id, lock=True
             )
+            access.require_on_board(card)
             if card.version != cmd.version:
                 raise CardChanged({"card_id": str(card.id), "version": card.version})
             labels = await self._uow.labels.list_by_board(board.id)

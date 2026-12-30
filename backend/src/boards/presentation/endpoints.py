@@ -1,10 +1,12 @@
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, UploadFile, status
+from fastapi import APIRouter, Query, UploadFile, status
 from fastapi.responses import StreamingResponse
 
 from boards.application.commands import (
     AddAttachmentCommand,
+    ArchiveCardCommand,
     DeleteAttachmentCommand,
     DeleteBoardCommand,
     DeleteCardCommand,
@@ -12,6 +14,7 @@ from boards.application.commands import (
     DeleteCommentCommand,
     DeleteLabelCommand,
     DeleteListCommand,
+    DeleteViewCommand,
     RemoveMemberCommand,
     WatchCardCommand,
 )
@@ -22,7 +25,9 @@ from boards.application.queries import (
     GetCardQuery,
     GetEventTopicsQuery,
     GetPublicBoardQuery,
+    ListArchivedCardsQuery,
     ListBoardsQuery,
+    SearchCardsQuery,
 )
 from boards.domain.ids import (
     AttachmentID,
@@ -32,6 +37,7 @@ from boards.domain.ids import (
     CommentID,
     LabelID,
     ListID,
+    ViewID,
 )
 from boards.presentation import providers, schemas
 from shared.presentation.http.wiring import ContainerDep
@@ -45,6 +51,7 @@ labels_router = APIRouter(prefix="/labels", tags=["Labels"])
 checklist_router = APIRouter(prefix="/checklist-items", tags=["Cards"])
 comments_router = APIRouter(prefix="/comments", tags=["Comments"])
 attachments_router = APIRouter(prefix="/attachments", tags=["Attachments"])
+views_router = APIRouter(prefix="/views", tags=["Boards"])
 events_router = APIRouter(prefix="/events", tags=["Events"])
 
 board_routers = (
@@ -55,6 +62,7 @@ board_routers = (
     checklist_router,
     comments_router,
     attachments_router,
+    views_router,
     events_router,
 )
 
@@ -460,3 +468,69 @@ async def listen(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
+
+
+@cards_router.get("", response_model=list[schemas.FoundCardResponse])
+async def search_cards(
+    uid: UIDDep,
+    handler: providers.SearchCardsQueryHandlerDep,
+    search: Annotated[str, Query(max_length=255)] = "",
+    my_open: bool = False,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+):
+    result = await handler.handle(
+        SearchCardsQuery(user_id=uid, text=search, my_open=my_open, limit=limit)
+    )
+    return [schemas.FoundCardResponse.from_found(item) for item in result]
+
+
+@boards_router.get("/{board_id}/archive", response_model=list[schemas.CardResponse])
+async def list_archived_cards(
+    board_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.ListArchivedCardsQueryHandlerDep,
+):
+    result = await handler.handle(
+        ListArchivedCardsQuery(user_id=uid, board_id=BoardID(board_id))
+    )
+    return [schemas.CardResponse.from_dto(card) for card in result]
+
+
+@cards_router.post("/{card_id}/archive", status_code=status.HTTP_204_NO_CONTENT)
+async def archive_card(
+    card_id: uuid.UUID, uid: UIDDep, handler: providers.ArchiveCardCommandHandlerDep
+):
+    await handler.handle(
+        ArchiveCardCommand(user_id=uid, card_id=CardID(card_id), archive=True)
+    )
+
+
+@cards_router.post("/{card_id}/restore", status_code=status.HTTP_204_NO_CONTENT)
+async def restore_card(
+    card_id: uuid.UUID, uid: UIDDep, handler: providers.ArchiveCardCommandHandlerDep
+):
+    await handler.handle(
+        ArchiveCardCommand(user_id=uid, card_id=CardID(card_id), archive=False)
+    )
+
+
+@boards_router.post(
+    "/{board_id}/views",
+    response_model=schemas.ViewResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def save_view(
+    board_id: uuid.UUID,
+    body: schemas.SaveViewRequest,
+    uid: UIDDep,
+    handler: providers.SaveViewCommandHandlerDep,
+):
+    result = await handler.handle(body.to_dto(uid, board_id))
+    return schemas.ViewResponse.from_dto(result)
+
+
+@views_router.delete("/{view_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_view(
+    view_id: uuid.UUID, uid: UIDDep, handler: providers.DeleteViewCommandHandlerDep
+):
+    await handler.handle(DeleteViewCommand(user_id=uid, view_id=ViewID(view_id)))

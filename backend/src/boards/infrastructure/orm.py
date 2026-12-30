@@ -103,8 +103,11 @@ class CardORM(BaseORM):
     position: Mapped[int] = mapped_column(Integer)
     type: Mapped[str] = mapped_column(String(16))
     priority: Mapped[str] = mapped_column(String(16))
-    assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id"), index=True
+    )
     due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
+    archived_at: Mapped[datetime | None]
     # The due date people have been reminded of.
     reminded_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     is_completed: Mapped[bool]
@@ -113,6 +116,17 @@ class CardORM(BaseORM):
     labels: Mapped[list[CardLabelORM]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", passive_deletes=True
     )
+
+
+class SavedViewORM(BaseORM):
+    __tablename__ = "saved_views"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    board_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("boards.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str]
+    filter: Mapped[dict]
 
 
 class CardWatcherORM(BaseORM):

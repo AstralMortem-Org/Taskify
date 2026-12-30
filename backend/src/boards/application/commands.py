@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from boards.domain.entities import CardFields
+from boards.domain.entities import CardFields, CardFilter
 from boards.domain.enums import BoardRole
 from boards.domain.ids import (
     AttachmentID,
@@ -10,6 +10,7 @@ from boards.domain.ids import (
     CommentID,
     LabelID,
     ListID,
+    ViewID,
 )
 from shared.application.commands import Command
 from users.domain.ids import UserID
@@ -220,3 +221,24 @@ class WatchCardCommand(Command):
 @dataclass(slots=True, frozen=True)
 class RemindDueCardsCommand(Command):
     pass
+
+
+@dataclass(slots=True, frozen=True)
+class ArchiveCardCommand(Command):
+    user_id: UserID
+    card_id: CardID
+    archive: bool  # False restores it
+
+
+@dataclass(slots=True, frozen=True)
+class SaveViewCommand(Command):
+    user_id: UserID
+    board_id: BoardID
+    name: str
+    filter: CardFilter
+
+
+@dataclass(slots=True, frozen=True)
+class DeleteViewCommand(Command):
+    user_id: UserID
+    view_id: ViewID

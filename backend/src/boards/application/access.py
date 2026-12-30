@@ -10,6 +10,7 @@ from boards.application.exceptions import (
     BoardIsReadOnly,
     BoardNotFound,
     BoardOwnerRequired,
+    CardArchived,
     CardNotFound,
     ChecklistItemNotFound,
     CommentNotFound,
@@ -184,3 +185,8 @@ async def get_attachment(
     if attachment is None or found is None:
         raise AttachmentNotFound({"attachment_id": str(attachment_id)})
     return attachment, *found
+
+
+def require_on_board(card: Card) -> None:
+    if card.archived_at is not None:
+        raise CardArchived({"card_id": str(card.id)})

@@ -9,9 +9,11 @@ from boards.domain.entities import (
     Board,
     BoardList,
     Card,
+    CardFilter,
     ChecklistItem,
     Comment,
     Label,
+    SavedView,
 )
 from boards.domain.enums import (
     ActivityKind,
@@ -29,8 +31,9 @@ from boards.domain.ids import (
     CommentID,
     LabelID,
     ListID,
+    ViewID,
 )
-from boards.domain.repository import CardCounts
+from boards.domain.repository import CardCounts, FoundCard
 from shared.application.queries import Query, QueryResultDTO
 from users.application.queries import UserSummaryResultDTO
 from users.domain.ids import UserID
@@ -127,6 +130,7 @@ class CardResultDTO(QueryResultDTO):
     assigned_to_id: UserID | None
     due_date: datetime | None
     is_completed: bool
+    is_archived: bool
 
     @classmethod
     def from_entity(cls, card: Card, counts: CardCounts | None = None) -> CardResultDTO:
@@ -145,6 +149,7 @@ class CardResultDTO(QueryResultDTO):
             assigned_to_id=card.assigned_to_id,
             due_date=card.due_date,
             is_completed=card.is_completed,
+            is_archived=card.archived_at is not None,
         )
 
 
@@ -198,6 +203,7 @@ class BoardDetailResultDTO(QueryResultDTO):
     labels: list[LabelResultDTO]
     right: BoardRight  # of the user who asked
     people: list[BoardPersonResultDTO]
+    views: list[ViewResultDTO]
 
 
 @dataclass(slots=True, frozen=True)
@@ -293,3 +299,47 @@ class CardDetailResultDTO(QueryResultDTO):
     is_watching: bool  # the user who asked
     # Everybody named above, including people who have left the board.
     people: list[UserSummaryResultDTO]
+
+
+@dataclass(slots=True, frozen=True)
+class ViewResultDTO(QueryResultDTO):
+    id: ViewID
+    name: str
+    filter: CardFilter
+
+    @classmethod
+    def from_entity(cls, view: SavedView) -> ViewResultDTO:
+        return cls(id=view.id, name=view.name, filter=view.filter)
+
+
+@dataclass(slots=True, frozen=True)
+class ListArchivedCardsQuery(Query):
+    user_id: UserID
+    board_id: BoardID
+
+
+@dataclass(slots=True, frozen=True)
+class SearchCardsQuery(Query):
+    user_id: UserID
+    text: str
+    my_open: bool  # only open ones assigned to the user
+    limit: int
+
+
+@dataclass(slots=True, frozen=True)
+class FoundCardResultDTO(QueryResultDTO):
+    card: CardResultDTO
+    board_id: BoardID
+    board_title: str
+    board_key: str
+    list_title: str
+
+    @classmethod
+    def from_found(cls, found: FoundCard) -> FoundCardResultDTO:
+        return cls(
+            card=CardResultDTO.from_entity(found.card),
+            board_id=found.card.board_id,
+            board_title=found.board_title,
+            board_key=found.board_key,
+            list_title=found.list_title,
+        )

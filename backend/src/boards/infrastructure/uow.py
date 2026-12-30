@@ -13,6 +13,7 @@ from boards.infrastructure.repository import (
     SACommentRepository,
     SALabelRepository,
     SAListRepository,
+    SAViewRepository,
     SAWatcherRepository,
 )
 from notifications.application.ports.notifier import INotifier
@@ -45,6 +46,7 @@ class SABoardUnitOfWork(SAUnitOfWork, IBoardUnitOfWork):
         self._comments = SACommentRepository(self.session)
         self._attachments = SAAttachmentRepository(self.session)
         self._activities = SAActivityRepository(self.session)
+        self._views = SAViewRepository(self.session)
         self._watchers = SAWatcherRepository(self.session)
         self._workspace_roles = self._roles_factory(self.session)
         self._notifier = self._notifier_factory(self.session)
@@ -58,6 +60,10 @@ class SABoardUnitOfWork(SAUnitOfWork, IBoardUnitOfWork):
         await super().commit()
         topics, self._topics = self._topics, set()
         await self._events.publish(topics)
+
+    @property
+    def views(self) -> SAViewRepository:
+        return self._views
 
     @property
     def watchers(self) -> SAWatcherRepository:

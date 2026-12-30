@@ -19,6 +19,11 @@ class CardID(UuidVO):
 
 
 @dataclass(slots=True, frozen=True)
+class ViewID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
 class LabelID(UuidVO):
     pass
 

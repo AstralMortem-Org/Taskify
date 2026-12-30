@@ -12,6 +12,7 @@ from boards.domain.entities import (
     ChecklistItem,
     Comment,
     Label,
+    SavedView,
 )
 from boards.domain.ids import (
     ActivityID,
@@ -22,6 +23,7 @@ from boards.domain.ids import (
     CommentID,
     LabelID,
     ListID,
+    ViewID,
 )
 from shared.domain.repository import IRepository
 from users.domain.ids import UserID
@@ -42,6 +44,14 @@ class IBoardRepository(IRepository[Board, BoardID], Protocol):
         ...
 
 
+@dataclass(slots=True, frozen=True)
+class FoundCard:
+    card: Card
+    board_title: str
+    board_key: str
+    list_title: str
+
+
 class IListRepository(IRepository[BoardList, ListID], Protocol):
     """Lists come back ordered by position."""
 
@@ -58,7 +68,7 @@ class CardCounts:
 
 
 class ICardRepository(IRepository[Card, CardID], Protocol):
-    """Cards come back ordered by position."""
+    """Cards come back ordered by position, without archived ones unless named so."""
 
     async def get_locked(self, id: CardID) -> Card | None:
         """Like get(), but makes other get_locked() callers wait for the commit."""
@@ -76,9 +86,32 @@ class ICardRepository(IRepository[Card, CardID], Protocol):
 
     async def list_by_board(self, board_id: BoardID) -> list[Card]: ...
     async def list_by_list(self, list_id: ListID) -> list[Card]: ...
+    async def list_archived(
+        self, *, board_id: BoardID | None = None, list_id: ListID | None = None
+    ) -> list[Card]:
+        """The latest first."""
+        ...
+
+    async def search(
+        self,
+        user_id: UserID,
+        roles: Mapping[WorkspaceID, WorkspaceRole],
+        *,
+        text: str,
+        open_and_assigned_to: UserID | None,
+        limit: int,
+    ) -> list[FoundCard]:
+        """On every board the user has any right to. All words of ``text`` must occur,
+        or it is a card key. Archived cards are found by text only."""
+        ...
+
     async def save_positions(self, cards: Sequence[Card]) -> None:
         """Persists both the position and the list of every card."""
         ...
+
+
+class IViewRepository(IRepository[SavedView, ViewID], Protocol):
+    async def list_by_board(self, board_id: BoardID) -> list[SavedView]: ...
 
 
 class IWatcherRepository(Protocol):

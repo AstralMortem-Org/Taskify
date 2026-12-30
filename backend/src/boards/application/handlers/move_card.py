@@ -16,6 +16,7 @@ class MoveCardCommandHandler(CommandHandler[MoveCardCommand, None]):
     async def handle(self, cmd: MoveCardCommand) -> None:
         async with self._uow:
             card, board = await access.get_card(self._uow, cmd.card_id, cmd.user_id)
+            access.require_on_board(card)
             target = await self._uow.lists.get(cmd.list_id)
             if target is None or target.board_id != board.id:
                 raise ListNotFound({"list_id": str(cmd.list_id)})

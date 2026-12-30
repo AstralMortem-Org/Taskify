@@ -8,6 +8,7 @@ from boards.application.handlers.add_checklist_item import (
 )
 from boards.application.handlers.add_comment import AddCommentCommandHandler
 from boards.application.handlers.add_member import AddMemberCommandHandler
+from boards.application.handlers.archive_card import ArchiveCardCommandHandler
 from boards.application.handlers.create_board import CreateBoardCommandHandler
 from boards.application.handlers.create_card import CreateCardCommandHandler
 from boards.application.handlers.create_label import CreateLabelCommandHandler
@@ -21,6 +22,7 @@ from boards.application.handlers.delete_checklist_item import (
 from boards.application.handlers.delete_comment import DeleteCommentCommandHandler
 from boards.application.handlers.delete_label import DeleteLabelCommandHandler
 from boards.application.handlers.delete_list import DeleteListCommandHandler
+from boards.application.handlers.delete_view import DeleteViewCommandHandler
 from boards.application.handlers.edit_board import EditBoardCommandHandler
 from boards.application.handlers.edit_card import EditCardCommandHandler
 from boards.application.handlers.edit_checklist_item import (
@@ -33,6 +35,9 @@ from boards.application.handlers.get_board import GetBoardQueryHandler
 from boards.application.handlers.get_card import GetCardQueryHandler
 from boards.application.handlers.get_event_topics import GetEventTopicsQueryHandler
 from boards.application.handlers.get_public_board import GetPublicBoardQueryHandler
+from boards.application.handlers.list_archived_cards import (
+    ListArchivedCardsQueryHandler,
+)
 from boards.application.handlers.list_boards import ListBoardsQueryHandler
 from boards.application.handlers.move_board import MoveBoardCommandHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
@@ -40,6 +45,8 @@ from boards.application.handlers.move_list import MoveListCommandHandler
 from boards.application.handlers.remind_due_cards import RemindDueCardsCommandHandler
 from boards.application.handlers.remove_member import RemoveMemberCommandHandler
 from boards.application.handlers.rename_list import RenameListCommandHandler
+from boards.application.handlers.save_view import SaveViewCommandHandler
+from boards.application.handlers.search_cards import SearchCardsQueryHandler
 from boards.application.handlers.set_board_visibility import (
     SetBoardVisibilityCommandHandler,
 )
@@ -370,4 +377,49 @@ async def get_event_topics_query_handler(uow: UOWDep):
 
 GetEventTopicsQueryHandlerDep = Annotated[
     GetEventTopicsQueryHandler, Depends(get_event_topics_query_handler)
+]
+
+
+async def archive_card_command_handler(uow: UOWDep):
+    return ArchiveCardCommandHandler(uow)
+
+
+ArchiveCardCommandHandlerDep = Annotated[
+    ArchiveCardCommandHandler, Depends(archive_card_command_handler)
+]
+
+
+async def list_archived_cards_query_handler(uow: UOWDep):
+    return ListArchivedCardsQueryHandler(uow)
+
+
+ListArchivedCardsQueryHandlerDep = Annotated[
+    ListArchivedCardsQueryHandler, Depends(list_archived_cards_query_handler)
+]
+
+
+async def search_cards_query_handler(uow: UOWDep):
+    return SearchCardsQueryHandler(uow)
+
+
+SearchCardsQueryHandlerDep = Annotated[
+    SearchCardsQueryHandler, Depends(search_cards_query_handler)
+]
+
+
+async def save_view_command_handler(uow: UOWDep):
+    return SaveViewCommandHandler(uow)
+
+
+SaveViewCommandHandlerDep = Annotated[
+    SaveViewCommandHandler, Depends(save_view_command_handler)
+]
+
+
+async def delete_view_command_handler(uow: UOWDep):
+    return DeleteViewCommandHandler(uow)
+
+
+DeleteViewCommandHandlerDep = Annotated[
+    DeleteViewCommandHandler, Depends(delete_view_command_handler)
 ]
