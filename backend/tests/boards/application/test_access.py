@@ -1,5 +1,7 @@
 """Who may do what: strangers get 404, members may edit, only owners delete."""
 
+from datetime import date
+
 import pytest
 
 from boards.application import commands as c
@@ -188,7 +190,9 @@ async def test_strangers_see_nothing_inside_a_card(boards_uow, uow, storage, see
     boards_uow.labels.seed(label)
     boards_uow.checklist.seed(item)
     boards_uow.comments.seed(comment)
-    worklog = Worklog.create(card_id=card.id, author_id=f.USER_ID, minutes=5, note="")
+    worklog = Worklog.create(
+        card_id=card.id, author_id=f.USER_ID, day=date(2027, 1, 4), minutes=5, note=""
+    )
     boards_uow.attachments.seed(attachment)
     boards_uow.worklogs.seed(worklog)
 
@@ -230,7 +234,7 @@ async def test_strangers_see_nothing_inside_a_card(boards_uow, uow, storage, see
         ),
         (
             LogWorkCommandHandler(boards_uow),
-            c.LogWorkCommand(stranger, card.id, 5, "", False),
+            c.LogWorkCommand(stranger, card.id, date(2027, 1, 4), 5, "", False),
             CardNotFound,
         ),
         (

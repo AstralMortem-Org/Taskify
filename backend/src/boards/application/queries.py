@@ -53,7 +53,7 @@ from boards.domain.ids import (
     WorklogID,
 )
 from boards.domain.reports import Totals
-from boards.domain.repository import CardCounts, FoundCard
+from boards.domain.repository import CardCounts, CardTime, DayTime, FoundCard
 from shared.application.queries import Query, QueryResultDTO
 from users.application.queries import UserSummaryResultDTO
 from users.domain.ids import UserID
@@ -348,6 +348,7 @@ class CommentResultDTO(QueryResultDTO):
 class WorklogResultDTO(QueryResultDTO):
     id: WorklogID
     author_id: UserID
+    day: date
     minutes: int
     note: str
     created_at: datetime
@@ -357,6 +358,7 @@ class WorklogResultDTO(QueryResultDTO):
         return cls(
             id=entity.id,
             author_id=entity.author_id,
+            day=entity.day,
             minutes=entity.minutes,
             note=entity.note,
             created_at=entity.created_at,
@@ -377,6 +379,24 @@ class TimerResultDTO(QueryResultDTO):
     board_key: str
     seconds: int  # until now
     is_running: bool
+    is_completed: bool  # the card
+
+
+@dataclass(slots=True, frozen=True)
+class GetTimeReportQuery(Query):
+    user_id: UserID
+    workspace_id: WorkspaceID
+    start: date
+    days: int
+    member_id: UserID | None  # whose cards to list; None for the user
+
+
+@dataclass(slots=True, frozen=True)
+class TimeReportResultDTO(QueryResultDTO):
+    shows_others: bool
+    people: list[UserSummaryResultDTO]
+    days: list[DayTime]
+    cards: list[CardTime]
 
 
 @dataclass(slots=True, frozen=True)

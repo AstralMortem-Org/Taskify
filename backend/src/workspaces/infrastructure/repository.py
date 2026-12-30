@@ -27,6 +27,8 @@ class SAWorkspaceRepository(
         return Workspace(
             id=WorkspaceID(model.id),
             name=model.name,
+            workday_minutes=model.workday_minutes,
+            members_see_time=model.members_see_time,
             roles={
                 UserID(member.user_id): WorkspaceRole(member.role)
                 for member in model.members
@@ -40,6 +42,8 @@ class SAWorkspaceRepository(
 
     def update_model(self, model: WorkspaceORM, entity: Workspace) -> None:
         model.name = entity.name
+        model.workday_minutes = entity.workday_minutes
+        model.members_see_time = entity.members_see_time
         existing = {member.user_id: member for member in model.members}
         members = []
         for user_id, role in entity.roles.items():

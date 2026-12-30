@@ -62,6 +62,19 @@ async def rename_workspace(
     return schemas.WorkspaceResponse.from_dto(result)
 
 
+@workspaces_router.put(
+    "/{workspace_id}/time-rules", response_model=schemas.WorkspaceResponse
+)
+async def set_time_rules(
+    workspace_id: uuid.UUID,
+    body: schemas.TimeRulesRequest,
+    uid: UIDDep,
+    handler: providers.SetTimeRulesCommandHandlerDep,
+):
+    result = await handler.handle(body.to_dto(uid, workspace_id))
+    return schemas.WorkspaceResponse.from_dto(result)
+
+
 @workspaces_router.delete("/{workspace_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_workspace(
     workspace_id: uuid.UUID,

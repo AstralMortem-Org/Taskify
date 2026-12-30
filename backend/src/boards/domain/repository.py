@@ -1,7 +1,7 @@
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Protocol
 
 from boards.domain.entities import (
@@ -206,16 +206,56 @@ class ICommentRepository(IRepository[Comment, CommentID], Protocol):
     async def list_by_card(self, card_id: CardID) -> list[Comment]: ...
 
 
+@dataclass(slots=True, frozen=True)
+class DayTime:
+    author_id: UserID
+    day: date
+    minutes: int
+
+
+@dataclass(slots=True, frozen=True)
+class CardTime:
+    board_id: BoardID
+    board_key: str
+    card_number: int
+    card_title: str
+    minutes: int
+
+
 class IWorklogRepository(IRepository[Worklog, WorklogID], Protocol):
     """Oldest first."""
 
     async def list_by_card(self, card_id: CardID) -> list[Worklog]: ...
+    async def sum_by_day(
+        self,
+        workspace_id: WorkspaceID,
+        start: date,
+        end: date,
+        author_id: UserID | None = None,
+    ) -> list[DayTime]:
+        """From ``start`` until before ``end``; of everybody without an author."""
+        ...
+
+    async def sum_by_card(
+        self,
+        workspace_id: WorkspaceID,
+        start: date,
+        end: date,
+        author_id: UserID,
+        *,
+        seen_by: UserID,
+        roles: Mapping[WorkspaceID, WorkspaceRole],
+        limit: int,
+    ) -> list[CardTime]:
+        """The most time first, without cards on boards ``seen_by`` cannot open."""
+        ...
 
 
 class ITimerRepository(Protocol):
     async def get(self, card_id: CardID, user_id: UserID) -> Timer | None: ...
     async def save(self, timer: Timer) -> None: ...
     async def delete(self, card_id: CardID, user_id: UserID) -> None: ...
+    async def list_running(self, card_id: CardID) -> list[Timer]: ...
     async def list_by_user(self, user_id: UserID) -> list[Timer]:
         """Oldest first."""
         ...

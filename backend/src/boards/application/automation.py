@@ -7,7 +7,7 @@ import uuid
 from dataclasses import replace
 from typing import Any
 
-from boards.application import access, history
+from boards.application import access, history, timers
 from boards.application.changes import describe_changes
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.domain.entities import Automation, Board, Card
@@ -63,6 +63,8 @@ async def _move(
     }
     if card.is_completed != was_completed:
         data["completed"] = card.is_completed
+        if card.is_completed:
+            await timers.stop_all(uow, card)
     await history.record(uow, card, board, actor_id, ActivityKind.MOVED, **data)
 
 
@@ -92,6 +94,8 @@ async def _edit(
     if not changed:
         return
     await uow.cards.update(card)
+    if "is_completed" in changed:
+        await timers.stop_all(uow, card)
     await history.record(
         uow,
         card,

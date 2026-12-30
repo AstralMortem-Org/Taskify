@@ -243,6 +243,7 @@ class DeleteCommentCommand(Command):
 class LogWorkCommand(Command):
     user_id: UserID
     card_id: CardID
+    day: date
     minutes: int
     note: str
     clear_timer: bool

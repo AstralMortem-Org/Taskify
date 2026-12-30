@@ -295,6 +295,7 @@ class WorklogORM(BaseORM):
         ForeignKey("cards.id", ondelete="CASCADE"), index=True
     )
     author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    day: Mapped[date] = mapped_column(index=True)
     minutes: Mapped[int] = mapped_column(Integer)
     note: Mapped[str] = mapped_column(Text)
 

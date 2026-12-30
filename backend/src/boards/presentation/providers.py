@@ -54,6 +54,7 @@ from boards.application.handlers.get_cycle_time import GetCycleTimeQueryHandler
 from boards.application.handlers.get_event_topics import GetEventTopicsQueryHandler
 from boards.application.handlers.get_integrations import GetIntegrationsQueryHandler
 from boards.application.handlers.get_public_board import GetPublicBoardQueryHandler
+from boards.application.handlers.get_time_report import GetTimeReportQueryHandler
 from boards.application.handlers.get_velocity import GetVelocityQueryHandler
 from boards.application.handlers.import_board import ImportBoardCommandHandler
 from boards.application.handlers.link_cards import LinkCardsCommandHandler
@@ -758,4 +759,15 @@ async def list_timers_query_handler(uow: UOWDep):
 
 ListTimersQueryHandlerDep = Annotated[
     ListTimersQueryHandler, Depends(list_timers_query_handler)
+]
+
+
+async def get_time_report_query_handler(
+    uow: UOWDep, users_uow: UsersUOWDep, workspaces_uow: WorkspacesUOWDep
+):
+    return GetTimeReportQueryHandler(uow, users_uow, workspaces_uow)
+
+
+GetTimeReportQueryHandlerDep = Annotated[
+    GetTimeReportQueryHandler, Depends(get_time_report_query_handler)
 ]

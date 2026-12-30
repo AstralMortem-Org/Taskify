@@ -380,18 +380,20 @@ class Worklog(IDEntity[WorklogID]):
 
     card_id: CardID
     author_id: UserID
+    day: date  # when it was done, by the calendar of the author
     minutes: int
     note: str
     created_at: datetime
 
     @classmethod
     def create(
-        cls, *, card_id: CardID, author_id: UserID, minutes: int, note: str
+        cls, *, card_id: CardID, author_id: UserID, day: date, minutes: int, note: str
     ) -> Worklog:
         return cls(
             id=WorklogID(),
             card_id=card_id,
             author_id=author_id,
+            day=day,
             minutes=minutes,
             note=note,
             created_at=clock.now(),

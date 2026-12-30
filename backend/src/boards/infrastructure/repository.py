@@ -1,6 +1,6 @@
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select, update
@@ -63,6 +63,8 @@ from boards.domain.ids import (
 )
 from boards.domain.repository import (
     CardCounts,
+    CardTime,
+    DayTime,
     Delivery,
     FoundCard,
     IActivityRepository,
@@ -835,6 +837,7 @@ class SAWorklogRepository(
             id=WorklogID(model.id),
             card_id=CardID(model.card_id),
             author_id=UserID(model.author_id),
+            day=model.day,
             minutes=model.minutes,
             note=model.note,
             created_at=model.created_at,
@@ -845,6 +848,7 @@ class SAWorklogRepository(
             id=entity.id.value,
             card_id=entity.card_id.value,
             author_id=entity.author_id.value,
+            day=entity.day,
             minutes=entity.minutes,
             note=entity.note,
             created_at=entity.created_at,
@@ -854,9 +858,68 @@ class SAWorklogRepository(
         rows = await self._session.scalars(
             select(WorklogORM)
             .where(WorklogORM.card_id == card_id.value)
-            .order_by(WorklogORM.created_at, WorklogORM.id)
+            .order_by(WorklogORM.day, WorklogORM.created_at, WorklogORM.id)
         )
         return [self.map_to_entity(row) for row in rows]
+
+    async def sum_by_day(
+        self,
+        workspace_id: WorkspaceID,
+        start: date,
+        end: date,
+        author_id: UserID | None = None,
+    ) -> list[DayTime]:
+        stmt = (
+            select(WorklogORM.author_id, WorklogORM.day, func.sum(WorklogORM.minutes))
+            .where(*self._within(workspace_id, start, end))
+            .join(CardORM, CardORM.id == WorklogORM.card_id)
+            .join(BoardORM, BoardORM.id == CardORM.board_id)
+            .group_by(WorklogORM.author_id, WorklogORM.day)
+            .order_by(WorklogORM.day, WorklogORM.author_id)
+        )
+        if author_id is not None:
+            stmt = stmt.where(WorklogORM.author_id == author_id.value)
+        rows = await self._session.execute(stmt)
+        return [DayTime(UserID(id), day, minutes) for id, day, minutes in rows]
+
+    async def sum_by_card(
+        self,
+        workspace_id: WorkspaceID,
+        start: date,
+        end: date,
+        author_id: UserID,
+        *,
+        seen_by: UserID,
+        roles: Mapping[WorkspaceID, WorkspaceRole],
+        limit: int,
+    ) -> list[CardTime]:
+        minutes = func.sum(WorklogORM.minutes)
+        rows = await self._session.execute(
+            select(BoardORM.id, BoardORM.key, CardORM.number, CardORM.title, minutes)
+            .join(CardORM, CardORM.board_id == BoardORM.id)
+            .join(WorklogORM, WorklogORM.card_id == CardORM.id)
+            .where(
+                *self._within(workspace_id, start, end),
+                WorklogORM.author_id == author_id.value,
+                _accessible(seen_by, roles),
+            )
+            .group_by(BoardORM.id, CardORM.id)
+            .order_by(minutes.desc(), CardORM.id)
+            .limit(limit)
+        )
+        return [
+            CardTime(BoardID(id), key, number, title, total)
+            for id, key, number, title, total in rows
+        ]
+
+    def _within(
+        self, workspace_id: WorkspaceID, start: date, end: date
+    ) -> list[ColumnElement[bool]]:
+        return [
+            BoardORM.workspace_id == workspace_id.value,
+            WorklogORM.day >= start,
+            WorklogORM.day < end,
+        ]
 
 
 class SATimerRepository(ITimerRepository):
@@ -891,6 +954,15 @@ class SATimerRepository(ITimerRepository):
                 CardTimerORM.user_id == user_id.value,
             )
         )
+
+    async def list_running(self, card_id: CardID) -> list[Timer]:
+        rows = await self._session.scalars(
+            select(CardTimerORM).where(
+                CardTimerORM.card_id == card_id.value,
+                CardTimerORM.started_at.is_not(None),
+            )
+        )
+        return [self._map(row) for row in rows]
 
     async def list_by_user(self, user_id: UserID) -> list[Timer]:
         rows = await self._session.scalars(

@@ -17,6 +17,9 @@ INVITATION_LIFETIME = timedelta(days=7)
 @dataclass(slots=True, eq=False)  # keep IDEntity's id-based __eq__/__hash__
 class Workspace(IDEntity[WorkspaceID]):
     name: str
+    workday_minutes: int = 8 * 60
+    # Admins always see it.
+    members_see_time: bool = False
     roles: dict[UserID, WorkspaceRole] = field(default_factory=dict)
 
     @classmethod
@@ -25,6 +28,13 @@ class Workspace(IDEntity[WorkspaceID]):
 
     def rename(self, name: str) -> None:
         self.name = name
+
+    def set_time_rules(self, *, workday_minutes: int, members_see_time: bool) -> None:
+        self.workday_minutes = workday_minutes
+        self.members_see_time = members_see_time
+
+    def shows_time_of_others(self, user_id: UserID) -> bool:
+        return self.members_see_time or self.roles[user_id] is WorkspaceRole.ADMIN
 
     def set_role(self, user_id: UserID, role: WorkspaceRole) -> None:
         if role is not WorkspaceRole.ADMIN:

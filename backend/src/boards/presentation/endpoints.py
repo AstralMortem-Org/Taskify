@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -50,6 +51,7 @@ from boards.application.queries import (
     GetEventTopicsQuery,
     GetIntegrationsQuery,
     GetPublicBoardQuery,
+    GetTimeReportQuery,
     GetVelocityQuery,
     ListArchivedCardsQuery,
     ListBoardsQuery,
@@ -509,6 +511,28 @@ async def delete_worklog(
     await handler.handle(
         DeleteWorklogCommand(user_id=uid, worklog_id=WorklogID(worklog_id))
     )
+
+
+@worklogs_router.get("/report", response_model=schemas.TimeReportResponse)
+async def get_time_report(
+    workspace_id: uuid.UUID,
+    start: Annotated[date, Query(ge=date(2000, 1, 1), le=date(2100, 1, 1))],
+    days: Annotated[int, Query(ge=1, le=366)],
+    uid: UIDDep,
+    handler: providers.GetTimeReportQueryHandlerDep,
+    member_id: uuid.UUID | None = None,
+):
+    """Time logged in a workspace per person and day, and per card for one person."""
+    result = await handler.handle(
+        GetTimeReportQuery(
+            user_id=uid,
+            workspace_id=WorkspaceID(workspace_id),
+            start=start,
+            days=days,
+            member_id=UserID(member_id) if member_id else None,
+        )
+    )
+    return schemas.TimeReportResponse.from_dto(result)
 
 
 @timers_router.get("", response_model=list[schemas.TimerResponse])

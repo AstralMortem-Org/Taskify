@@ -27,6 +27,7 @@ from workspaces.application.handlers.rename_workspace import (
 from workspaces.application.handlers.revoke_invitation import (
     RevokeInvitationCommandHandler,
 )
+from workspaces.application.handlers.set_time_rules import SetTimeRulesCommandHandler
 from workspaces.application.handlers.set_workspace_member import (
     SetWorkspaceMemberCommandHandler,
 )
@@ -140,4 +141,13 @@ async def get_workspace_query_handler(uow: UOWDep, users_uow: UsersUOWDep):
 
 GetWorkspaceQueryHandlerDep = Annotated[
     GetWorkspaceQueryHandler, Depends(get_workspace_query_handler)
+]
+
+
+async def set_time_rules_command_handler(uow: UOWDep):
+    return SetTimeRulesCommandHandler(uow)
+
+
+SetTimeRulesCommandHandlerDep = Annotated[
+    SetTimeRulesCommandHandler, Depends(set_time_rules_command_handler)
 ]

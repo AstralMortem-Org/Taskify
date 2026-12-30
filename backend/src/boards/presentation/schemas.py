@@ -56,6 +56,7 @@ from boards.application.queries import (
     PublicBoardResultDTO,
     SprintResultDTO,
     SprintVelocityResultDTO,
+    TimeReportResultDTO,
     TimerResultDTO,
     ViewResultDTO,
     WebhookResultDTO,
@@ -88,6 +89,7 @@ from boards.domain.ids import (
     SprintID,
 )
 from boards.domain.reports import Totals
+from shared.domain import clock
 from shared.domain.storage import MediaKey
 from shared.presentation.http.schemas import Schema
 from users.domain.ids import UserID
@@ -361,6 +363,7 @@ class CommentRequest(Schema):
 
 
 class WorklogRequest(Schema):
+    day: date | None = None  # None: today, by UTC
     minutes: int = Field(ge=1, le=60_000)
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
     clear_timer: bool = False  # the time comes from it
@@ -369,6 +372,7 @@ class WorklogRequest(Schema):
         return LogWorkCommand(
             user_id=user_id,
             card_id=CardID(card_id),
+            day=self.day or clock.now().date(),
             minutes=self.minutes,
             note=self.note,
             clear_timer=self.clear_timer,
@@ -838,6 +842,7 @@ class CommentResponse(Schema):
 class WorklogResponse(Schema):
     id: uuid.UUID
     author_id: uuid.UUID
+    day: date
     minutes: int
     note: str
     created_at: datetime
@@ -847,6 +852,7 @@ class WorklogResponse(Schema):
         return cls(
             id=dto.id.value,
             author_id=dto.author_id.value,
+            day=dto.day,
             minutes=dto.minutes,
             note=dto.note,
             created_at=dto.created_at,
@@ -861,6 +867,7 @@ class TimerResponse(Schema):
     board_key: str
     seconds: int
     is_running: bool
+    is_completed: bool
 
     @classmethod
     def from_dto(cls, dto: TimerResultDTO) -> TimerResponse:
@@ -872,6 +879,51 @@ class TimerResponse(Schema):
             board_key=dto.board_key,
             seconds=dto.seconds,
             is_running=dto.is_running,
+            is_completed=dto.is_completed,
+        )
+
+
+class DayTimeResponse(Schema):
+    user_id: uuid.UUID
+    day: date
+    minutes: int
+
+
+class CardTimeResponse(Schema):
+    board_id: uuid.UUID
+    board_key: str
+    card_number: int
+    card_title: str
+    minutes: int
+
+
+class TimeReportResponse(Schema):
+    shows_others: bool
+    people: list[UserSummaryResponse]
+    days: list[DayTimeResponse]
+    cards: list[CardTimeResponse]
+
+    @classmethod
+    def from_dto(cls, dto: TimeReportResultDTO) -> TimeReportResponse:
+        return cls(
+            shows_others=dto.shows_others,
+            people=[UserSummaryResponse.from_dto(user) for user in dto.people],
+            days=[
+                DayTimeResponse(
+                    user_id=item.author_id.value, day=item.day, minutes=item.minutes
+                )
+                for item in dto.days
+            ],
+            cards=[
+                CardTimeResponse(
+                    board_id=item.board_id.value,
+                    board_key=item.board_key,
+                    card_number=item.card_number,
+                    card_title=item.card_title,
+                    minutes=item.minutes,
+                )
+                for item in dto.cards
+            ],
         )
 
 

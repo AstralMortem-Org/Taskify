@@ -32,6 +32,7 @@ class ListTimersQueryHandler(QueryHandler[ListTimersQuery, list[TimerResultDTO]]
                         board_key=board.key,
                         seconds=timer.elapsed,
                         is_running=timer.started_at is not None,
+                        is_completed=card.is_completed,
                     )
                 )
         return result

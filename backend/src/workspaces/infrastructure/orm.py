@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import UUID, ForeignKey, String
+from sqlalchemy import UUID, ForeignKey, Integer, String, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from shared.infrastructure.db.orm import BaseORM
@@ -24,6 +24,8 @@ class WorkspaceORM(BaseORM):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     name: Mapped[str]
+    workday_minutes: Mapped[int] = mapped_column(Integer, server_default="480")
+    members_see_time: Mapped[bool] = mapped_column(server_default=false())
 
     members: Mapped[list[WorkspaceMemberORM]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", passive_deletes=True

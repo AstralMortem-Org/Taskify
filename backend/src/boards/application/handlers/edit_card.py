@@ -1,6 +1,6 @@
 from collections.abc import Iterable
 
-from boards.application import access, automation, history
+from boards.application import access, automation, history, timers
 from boards.application.changes import describe_changes
 from boards.application.commands import EditCardCommand
 from boards.application.exceptions import (
@@ -52,6 +52,7 @@ class EditCardCommandHandler(CommandHandler[EditCardCommand, CardResultDTO]):
                 addressed=self._newly_assigned(card, changed),
             )
             if "is_completed" in changed and card.is_completed:
+                await timers.stop_all(self._uow, card)
                 await automation.run(
                     self._uow, card, board, cmd.user_id, Trigger.CARD_COMPLETED
                 )

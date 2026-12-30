@@ -17,6 +17,7 @@ class LogWorkCommandHandler(CommandHandler[LogWorkCommand, WorklogResultDTO]):
             worklog = Worklog.create(
                 card_id=card.id,
                 author_id=cmd.user_id,
+                day=cmd.day,
                 minutes=cmd.minutes,
                 note=cmd.note,
             )

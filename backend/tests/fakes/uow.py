@@ -13,7 +13,7 @@ Seed data through the repositories' public ``seed`` helper — never touch ``._r
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from types import TracebackType
 from typing import Any, Self
 
@@ -58,6 +58,8 @@ from boards.domain.ids import (
 )
 from boards.domain.repository import (
     CardCounts,
+    CardTime,
+    DayTime,
     Delivery,
     FoundCard,
     IActivityRepository,
@@ -498,6 +500,33 @@ class FakeWorklogRepository(_FakeRepository[Worklog, WorklogID], IWorklogReposit
     async def list_by_card(self, card_id: CardID) -> list[Worklog]:
         return [row for row in self._rows.values() if row.card_id == card_id]
 
+    async def sum_by_day(
+        self,
+        workspace_id: WorkspaceID,
+        start: date,
+        end: date,
+        author_id: UserID | None = None,
+    ) -> list[DayTime]:
+        sums: dict[tuple[UserID, date], int] = {}
+        for row in self._rows.values():
+            if start <= row.day < end and author_id in (None, row.author_id):
+                key = (row.author_id, row.day)
+                sums[key] = sums.get(key, 0) + row.minutes
+        return [DayTime(*key, minutes) for key, minutes in sums.items()]
+
+    async def sum_by_card(
+        self,
+        workspace_id: WorkspaceID,
+        start: date,
+        end: date,
+        author_id: UserID,
+        *,
+        seen_by: UserID,
+        roles: Mapping[WorkspaceID, WorkspaceRole],
+        limit: int,
+    ) -> list[CardTime]:
+        return []  # who sees which card is up to the SQL
+
 
 class FakeTimerRepository(ITimerRepository):
     def __init__(self) -> None:
@@ -511,6 +540,13 @@ class FakeTimerRepository(ITimerRepository):
 
     async def delete(self, card_id: CardID, user_id: UserID) -> None:
         self._rows.pop((card_id, user_id), None)
+
+    async def list_running(self, card_id: CardID) -> list[Timer]:
+        return [
+            row
+            for row in self._rows.values()
+            if row.card_id == card_id and row.started_at
+        ]
 
     async def list_by_user(self, user_id: UserID) -> list[Timer]:
         return [row for row in self._rows.values() if row.user_id == user_id]

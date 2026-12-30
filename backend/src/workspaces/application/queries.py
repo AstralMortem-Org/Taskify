@@ -25,10 +25,18 @@ class WorkspaceResultDTO(QueryResultDTO):
     id: WorkspaceID
     name: str
     role: WorkspaceRole  # of the user who asked
+    workday_minutes: int
+    members_see_time: bool
 
     @classmethod
     def from_entity(cls, workspace: Workspace, user_id: UserID) -> WorkspaceResultDTO:
-        return cls(id=workspace.id, name=workspace.name, role=workspace.roles[user_id])
+        return cls(
+            id=workspace.id,
+            name=workspace.name,
+            role=workspace.roles[user_id],
+            workday_minutes=workspace.workday_minutes,
+            members_see_time=workspace.members_see_time,
+        )
 
 
 @dataclass(slots=True, frozen=True)

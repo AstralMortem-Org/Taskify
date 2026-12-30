@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import EmailStr, StringConstraints
+from pydantic import EmailStr, Field, StringConstraints
 
 from shared.presentation.http.schemas import Schema
 from users.domain.ids import UserID
@@ -13,6 +13,7 @@ from workspaces.application.commands import (
     CreateWorkspaceCommand,
     InviteCommand,
     RenameWorkspaceCommand,
+    SetTimeRulesCommand,
     SetWorkspaceMemberCommand,
 )
 from workspaces.application.queries import (
@@ -40,6 +41,19 @@ class WorkspaceRequest(Schema):
     ) -> RenameWorkspaceCommand:
         return RenameWorkspaceCommand(
             user_id=user_id, workspace_id=WorkspaceID(workspace_id), name=self.name
+        )
+
+
+class TimeRulesRequest(Schema):
+    workday_minutes: int = Field(ge=1, le=24 * 60)
+    members_see_time: bool
+
+    def to_dto(self, user_id: UserID, workspace_id: uuid.UUID) -> SetTimeRulesCommand:
+        return SetTimeRulesCommand(
+            user_id=user_id,
+            workspace_id=WorkspaceID(workspace_id),
+            workday_minutes=self.workday_minutes,
+            members_see_time=self.members_see_time,
         )
 
 
@@ -81,10 +95,18 @@ class WorkspaceResponse(Schema):
     id: uuid.UUID
     name: str
     role: WorkspaceRole
+    workday_minutes: int
+    members_see_time: bool
 
     @classmethod
     def from_dto(cls, dto: WorkspaceResultDTO) -> WorkspaceResponse:
-        return cls(id=dto.id.value, name=dto.name, role=dto.role)
+        return cls(
+            id=dto.id.value,
+            name=dto.name,
+            role=dto.role,
+            workday_minutes=dto.workday_minutes,
+            members_see_time=dto.members_see_time,
+        )
 
 
 class WorkspaceMemberResponse(UserSummaryResponse):

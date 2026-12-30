@@ -1,6 +1,6 @@
 from typing import Any
 
-from boards.application import access, automation, history
+from boards.application import access, automation, history, timers
 from boards.application.commands import MoveCardCommand
 from boards.application.exceptions import ListNotFound
 from boards.application.ports.uow import IBoardUnitOfWork
@@ -50,6 +50,7 @@ class MoveCardCommandHandler(CommandHandler[MoveCardCommand, CardResultDTO]):
                     target.id,
                 )
                 if moved.get("completed"):
+                    await timers.stop_all(self._uow, card)
                     await automation.run(
                         self._uow, card, board, cmd.user_id, Trigger.CARD_COMPLETED
                     )

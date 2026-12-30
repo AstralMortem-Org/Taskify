@@ -36,6 +36,7 @@ from workspaces.application.handlers.rename_workspace import (
 from workspaces.application.handlers.revoke_invitation import (
     RevokeInvitationCommandHandler,
 )
+from workspaces.application.handlers.set_time_rules import SetTimeRulesCommandHandler
 from workspaces.application.handlers.set_workspace_member import (
     SetWorkspaceMemberCommandHandler,
 )
@@ -68,6 +69,10 @@ async def test_only_admins_manage(workspaces_uow, uow, email_sender, new_user):
             lambda user: c.RenameWorkspaceCommand(user, WS, "N"),
         ),
         (
+            SetTimeRulesCommandHandler(workspaces_uow),
+            lambda user: c.SetTimeRulesCommand(user, WS, 450, True),
+        ),
+        (
             SetWorkspaceMemberCommandHandler(workspaces_uow, uow),
             lambda user: c.SetWorkspaceMemberCommand(user, WS, NEW, member),
         ),
@@ -93,7 +98,7 @@ async def test_only_admins_manage(workspaces_uow, uow, email_sender, new_user):
 
     for handler, command in actions:
         await handler.handle(command(ADMIN))
-    assert workspaces_uow.commits == 5
+    assert workspaces_uow.commits == 6
 
 
 async def test_the_last_admin_stays(workspaces_uow, uow):

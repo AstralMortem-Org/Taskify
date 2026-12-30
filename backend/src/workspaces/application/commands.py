@@ -21,6 +21,14 @@ class RenameWorkspaceCommand(Command):
 
 
 @dataclass(slots=True, frozen=True)
+class SetTimeRulesCommand(Command):
+    user_id: UserID
+    workspace_id: WorkspaceID
+    workday_minutes: int
+    members_see_time: bool
+
+
+@dataclass(slots=True, frozen=True)
 class DeleteWorkspaceCommand(Command):
     user_id: UserID
     workspace_id: WorkspaceID
