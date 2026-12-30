@@ -7,16 +7,17 @@ const open = defineModel<boolean>('open', { default: false })
 const { create, edit } = useBoards()
 const attempt = useErrorToast()
 
-const state = reactive({ title: '', description: '', background: '' })
+const state = reactive({ title: '', key: '', description: '', background: '' })
 watch(open, () => Object.assign(state, {
   title: props.board?.title ?? '',
+  key: props.board?.key ?? '',
   description: props.board?.description ?? '',
   background: props.board?.background ?? ''
 }), { immediate: true })
 
 async function submit() {
   const { board } = props
-  const fields = { title: state.title, description: state.description || null, background: state.background || null }
+  const fields = { title: state.title, key: state.key || null, description: state.description || null, background: state.background || null }
   const done = await attempt(async () => {
     if (board) await edit(board.id, fields)
     else await navigateTo(`/boards/${(await create(fields)).id}`)
@@ -49,6 +50,21 @@ async function submit() {
             required
             autofocus
             class="w-full"
+          />
+        </UFormField>
+        <UFormField
+          label="Key"
+          name="key"
+          :help="`Starts every card key, as in ${state.key.toUpperCase() || 'ROAD'}-42.`"
+        >
+          <UInput
+            v-model="state.key"
+            :placeholder="board ? undefined : 'Taken from the title'"
+            minlength="2"
+            maxlength="10"
+            :required="!!board"
+            class="w-full"
+            :ui="{ base: 'uppercase placeholder:normal-case' }"
           />
         </UFormField>
         <UFormField

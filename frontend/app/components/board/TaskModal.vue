@@ -1,53 +1,90 @@
 <script setup lang="ts">
-import type { BoardList, Card } from '~/types/api'
+import type { ApiErrorBody, BoardList, Card, Label } from '~/types/api'
 
-const props = defineProps<{ card: Card, list: BoardList, lists: BoardList[], readonly?: boolean }>()
+const props = defineProps<{ card: Card, list: BoardList, lists: BoardList[], labels: Label[], boardKey: string, readonly?: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
-const { board, isOwner, editCard, moveCard, removeCard } = useBoard()
+const { people, isOwner, editCard, moveCard, removeCard, addLabel } = useBoard()
+const { detail, load } = useCard()
 const attempt = useErrorToast()
+const formId = useId()
 
-const state = reactive({
-  title: '',
-  description: '',
-  is_completed: false,
-  due_date: '',
-  assigned_to_id: undefined as string | undefined,
-  list_id: ''
+function savedState() {
+  const { card } = props
+  return {
+    title: card.title,
+    description: card.description,
+    type: card.type,
+    priority: card.priority,
+    label_ids: [...card.label_ids],
+    is_completed: card.is_completed,
+    due_date: card.due_date?.slice(0, 16) ?? '', // what datetime-local accepts
+    assigned_to_id: card.assigned_to_id ?? undefined,
+    list_id: props.list.id
+  }
+}
+const state = reactive(savedState())
+// The version this form was filled from; somebody else may have saved a newer one since.
+let version = props.card.version
+const outdated = ref(false)
+
+function fill() {
+  Object.assign(state, savedState())
+  version = props.card.version
+  outdated.value = false
+}
+
+watch(open, async (isOpen) => {
+  if (!isOpen) return
+  fill()
+  if (props.readonly) return
+  const untouched = JSON.stringify(state)
+  // The board may have been open for hours: show what the card looks like now.
+  if (await attempt(() => load(props.card)) && JSON.stringify(state) === untouched) fill()
 })
-watch(open, () => Object.assign(state, {
-  title: props.card.title,
-  description: props.card.description,
-  is_completed: props.card.is_completed,
-  due_date: props.card.due_date?.slice(0, 16) ?? '', // what datetime-local accepts
-  assigned_to_id: props.card.assigned_to_id ?? undefined,
-  list_id: props.list.id
-}), { immediate: true })
 
 const columns = computed(() => props.lists.map(list => ({ label: list.title, value: list.id })))
-const people = computed(() => {
-  const items = board.value
-    ? [board.value.owner, ...board.value.members].map(person => ({
-        value: person.id,
-        label: personName(person),
-        avatar: { src: avatarSrc(person), alt: personName(person) }
-      }))
-    : []
+const labelItems = computed(() => props.labels.map(label => ({ label: label.name, value: label.id, color: label.color })))
+const assignees = computed(() => {
+  const items = people.value.map(person => ({
+    value: person.id,
+    label: personName(person),
+    avatar: { src: avatarSrc(person), alt: personName(person) }
+  }))
   const current = props.card.assigned_to_id
   return current && !items.some(item => item.value === current)
     ? [...items, { value: current, label: 'Former member' }]
     : items
 })
 
+async function createLabel(name: string) {
+  await attempt(async () => {
+    const label = await addLabel({ name, color: nextLabelColor(props.labels) })
+    state.label_ids.push(label.id)
+  })
+}
+
 async function submit() {
   const { list_id, ...fields } = state
-  const saved = await attempt(() => editCard(props.card, {
-    ...fields,
-    due_date: fields.due_date || null,
-    assigned_to_id: fields.assigned_to_id ?? null
-  }))
-  if (!saved) return
+  const saved = await attempt(async () => {
+    try {
+      await editCard(props.card, {
+        ...fields,
+        version,
+        due_date: fields.due_date || null,
+        assigned_to_id: fields.assigned_to_id ?? null
+      })
+    } catch (err) {
+      if ((err as { data?: ApiErrorBody }).data?.error?.code !== 'card_changed') throw err
+      outdated.value = true
+    }
+  })
+  if (!saved || outdated.value) return
   target = props.lists.find(list => list.id === list_id && list.id !== props.list.id)
   open.value = false
+}
+
+async function loadLatest() {
+  if (await attempt(() => load(props.card))) fill()
 }
 
 // Moving the card redraws it, and this dialog with it, so that waits until the dialog has closed.
@@ -57,120 +94,223 @@ function move() {
   target = undefined
   if (to) attempt(() => moveCard(props.card, props.list, to))
 }
+
+const tabs = computed(() => [
+  { label: 'Comments', slot: 'comments' as const, badge: detail.value?.comments.length || undefined },
+  { label: 'History', slot: 'history' as const }
+])
 </script>
 
 <template>
   <UModal
     v-model:open="open"
-    :title="readonly ? 'Task' : 'Edit task'"
+    :title="`${boardKey}-${card.number}`"
+    :description="readonly ? 'Task' : 'Edit task'"
+    :ui="{ content: readonly ? 'max-w-xl' : 'max-w-4xl', footer: 'justify-end' }"
     @after:leave="move"
   >
     <template #body>
+      <UAlert
+        v-if="outdated"
+        color="warning"
+        variant="subtle"
+        icon="i-lucide-triangle-alert"
+        title="Somebody else changed this card"
+        description="Your changes are not saved. Copy what you need, then load the latest version."
+        :actions="[{ label: 'Load latest version', color: 'warning', onClick: loadLatest }]"
+        class="mb-4"
+      />
       <UForm
+        :id="formId"
         :state="state"
         :disabled="readonly"
-        class="space-y-4"
+        class="grid gap-6"
+        :class="{ 'md:grid-cols-[1fr_16rem]': !readonly }"
         @submit="submit"
       >
-        <UFormField
-          label="Title"
-          name="title"
-          required
-        >
-          <UInput
-            v-model="state.title"
-            maxlength="255"
-            required
-            class="w-full"
-          />
-        </UFormField>
-        <UFormField
-          label="Description"
-          name="description"
-        >
-          <UTextarea
-            v-model="state.description"
-            autoresize
-            class="w-full"
-          />
-        </UFormField>
-        <UFormField name="is_completed">
-          <USwitch
-            v-model="state.is_completed"
-            label="Completed"
-          />
-        </UFormField>
-        <UFormField
-          label="Due date"
-          name="due_date"
-        >
-          <div class="flex gap-2">
-            <UInput
-              v-model="state.due_date"
-              type="datetime-local"
-              class="flex-1"
-            />
-            <UButton
-              v-if="state.due_date && !readonly"
-              label="Clear"
-              color="neutral"
-              variant="ghost"
-              @click="state.due_date = ''"
-            />
-          </div>
-        </UFormField>
-        <template v-if="!readonly">
+        <div class="flex min-w-0 flex-col gap-4">
           <UFormField
-            label="Assigned to"
-            name="assigned_to_id"
+            label="Title"
+            name="title"
+            required
+          >
+            <UInput
+              v-model="state.title"
+              maxlength="255"
+              required
+              class="w-full"
+            />
+          </UFormField>
+          <UFormField
+            label="Description"
+            name="description"
+          >
+            <UTextarea
+              v-model="state.description"
+              autoresize
+              :rows="5"
+              :maxrows="20"
+              class="w-full"
+            />
+          </UFormField>
+          <UFormField name="is_completed">
+            <USwitch
+              v-model="state.is_completed"
+              label="Completed"
+            />
+          </UFormField>
+        </div>
+        <div class="flex min-w-0 flex-col gap-4">
+          <div class="grid grid-cols-2 gap-4 md:grid-cols-1">
+            <UFormField
+              label="Type"
+              name="type"
+            >
+              <USelect
+                v-model="state.type"
+                :items="toItems(cardTypes)"
+                :icon="cardTypes[state.type].icon"
+                class="w-full"
+              />
+            </UFormField>
+            <UFormField
+              label="Priority"
+              name="priority"
+            >
+              <USelect
+                v-model="state.priority"
+                :items="toItems(cardPriorities)"
+                :icon="cardPriorities[state.priority].icon"
+                class="w-full"
+              />
+            </UFormField>
+          </div>
+          <UFormField
+            label="Labels"
+            name="label_ids"
           >
             <USelectMenu
-              v-model="state.assigned_to_id"
-              :items="people"
+              v-model="state.label_ids"
+              :items="labelItems"
               value-key="value"
-              placeholder="Nobody"
-              clear
+              multiple
+              :create-item="!readonly"
+              placeholder="None"
               class="w-full"
-            />
+              @create="createLabel"
+            >
+              <template #item-leading="{ item }">
+                <span
+                  class="size-4 rounded-full"
+                  :style="{ backgroundColor: item.color }"
+                />
+              </template>
+            </USelectMenu>
           </UFormField>
           <UFormField
-            label="Column"
-            name="list_id"
+            label="Due date"
+            name="due_date"
           >
-            <USelect
-              v-model="state.list_id"
-              :items="columns"
-              class="w-full"
-            />
-          </UFormField>
-          <div class="flex justify-end gap-2">
-            <DeleteModal
-              v-if="isOwner"
-              kind="task"
-              :name="card.title"
-              :action="() => removeCard(list, card)"
-            >
-              <UButton
-                label="Delete"
-                color="error"
-                variant="ghost"
-                class="mr-auto"
+            <div class="flex gap-2">
+              <UInput
+                v-model="state.due_date"
+                type="datetime-local"
+                class="min-w-0 flex-1"
               />
-            </DeleteModal>
-            <UButton
-              label="Cancel"
-              color="neutral"
-              variant="outline"
-              @click="open = false"
-            />
-            <UButton
-              type="submit"
-              label="Save"
-              loading-auto
-            />
-          </div>
-        </template>
+              <UButton
+                v-if="state.due_date && !readonly"
+                icon="i-lucide-x"
+                aria-label="Clear due date"
+                color="neutral"
+                variant="ghost"
+                @click="state.due_date = ''"
+              />
+            </div>
+          </UFormField>
+          <template v-if="!readonly">
+            <UFormField
+              label="Assigned to"
+              name="assigned_to_id"
+            >
+              <USelectMenu
+                v-model="state.assigned_to_id"
+                :items="assignees"
+                value-key="value"
+                placeholder="Nobody"
+                clear
+                class="w-full"
+              />
+            </UFormField>
+            <UFormField
+              label="Column"
+              name="list_id"
+            >
+              <USelect
+                v-model="state.list_id"
+                :items="columns"
+                class="w-full"
+              />
+            </UFormField>
+          </template>
+        </div>
       </UForm>
+
+      <div
+        v-if="!readonly"
+        class="mt-6 flex flex-col gap-6 border-t border-default pt-6"
+      >
+        <template v-if="detail?.id === card.id">
+          <TaskChecklist :card="card" />
+          <TaskAttachments :card="card" />
+          <UTabs
+            :items="tabs"
+            variant="link"
+          >
+            <template #comments>
+              <TaskComments
+                :card="card"
+                class="pt-2"
+              />
+            </template>
+            <template #history>
+              <TaskHistory class="pt-2" />
+            </template>
+          </UTabs>
+        </template>
+        <USkeleton
+          v-else
+          class="h-32"
+        />
+      </div>
+    </template>
+    <template
+      v-if="!readonly"
+      #footer
+    >
+      <DeleteModal
+        v-if="isOwner"
+        kind="task"
+        :name="card.title"
+        :action="() => removeCard(list, card)"
+      >
+        <UButton
+          label="Delete"
+          color="error"
+          variant="ghost"
+          class="mr-auto"
+        />
+      </DeleteModal>
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        @click="open = false"
+      />
+      <UButton
+        type="submit"
+        :form="formId"
+        label="Save"
+      />
     </template>
   </UModal>
 </template>

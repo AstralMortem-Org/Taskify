@@ -5,6 +5,7 @@ export function apiErrorMessage(err: unknown, fallback = 'Something went wrong')
   if (data?.error?.code === 'user_already_exists') {
     return `This ${'username' in data.error.extra ? 'username' : 'email'} is already taken`
   }
+  if (data?.error?.code === 'attachment_too_large') return 'Files can be up to 10 MB'
   const detail = data?.detail
   const message = data?.error?.code ?? (Array.isArray(detail) ? detail[0]?.msg : detail)
   if (!message) return fallback

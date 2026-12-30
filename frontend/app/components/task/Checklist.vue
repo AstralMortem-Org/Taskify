@@ -1,0 +1,79 @@
+<script setup lang="ts">
+import type { Card } from '~/types/api'
+
+const props = defineProps<{ card: Card }>()
+const { detail, addItem, editItem, removeItem } = useCard()
+const attempt = useErrorToast()
+const title = ref('')
+const done = computed(() => detail.value?.checklist.filter(item => item.is_done).length ?? 0)
+
+async function add() {
+  const value = title.value.trim()
+  if (value && await attempt(() => addItem(props.card, value))) title.value = ''
+}
+</script>
+
+<template>
+  <section
+    v-if="detail"
+    class="flex flex-col gap-2"
+    aria-label="Checklist"
+  >
+    <h3 class="flex items-center justify-between font-semibold">
+      Checklist
+      <span
+        v-if="detail.checklist.length"
+        class="text-sm font-normal text-muted"
+      >{{ done }} of {{ detail.checklist.length }} done</span>
+    </h3>
+    <UProgress
+      v-if="detail.checklist.length"
+      :model-value="done"
+      :max="detail.checklist.length"
+      size="sm"
+      aria-label="Checklist progress"
+    />
+    <ul class="flex flex-col">
+      <li
+        v-for="item in detail.checklist"
+        :key="item.id"
+        class="flex items-center gap-2"
+      >
+        <UCheckbox
+          :model-value="item.is_done"
+          :label="item.title"
+          class="min-w-0 flex-1"
+          :ui="{ label: item.is_done ? 'wrap-anywhere text-muted line-through' : 'wrap-anywhere' }"
+          @update:model-value="value => attempt(() => editItem(card, item, { is_done: value === true }))"
+        />
+        <UButton
+          icon="i-lucide-x"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          :aria-label="`Remove ${item.title}`"
+          @click="attempt(() => removeItem(card, item))"
+        />
+      </li>
+    </ul>
+    <form
+      class="flex gap-2"
+      @submit.prevent="add"
+    >
+      <UInput
+        v-model="title"
+        placeholder="Add an item"
+        aria-label="New checklist item"
+        maxlength="255"
+        class="flex-1"
+      />
+      <UButton
+        type="submit"
+        label="Add"
+        color="neutral"
+        variant="outline"
+        :disabled="!title.trim()"
+      />
+    </form>
+  </section>
+</template>

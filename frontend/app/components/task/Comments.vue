@@ -1,0 +1,176 @@
+<script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
+import type { Card, CardComment } from '~/types/api'
+
+const props = defineProps<{ card: Card }>()
+const { detail, addComment, editComment, removeComment } = useCard()
+const { people, isOwner } = useBoard()
+const { user } = useAuth()
+const attempt = useErrorToast()
+
+const draft = ref('')
+const editing = ref<CardComment | null>(null)
+const edited = ref('')
+
+const mentions = computed<DropdownMenuItem[]>(() => people.value
+  .filter(person => person.id !== user.value?.id)
+  .map(person => ({
+    label: personName(person),
+    avatar: { src: avatarSrc(person), alt: personName(person) },
+    onSelect: () => {
+      draft.value = `${draft.value.trimEnd()} @${person.username} `.trimStart()
+    }
+  })))
+
+function author(comment: CardComment) {
+  const person = detail.value?.people.find(person => person.id === comment.author_id)
+  return person ?? null
+}
+
+async function add() {
+  const body = draft.value.trim()
+  if (body && await attempt(() => addComment(props.card, body))) draft.value = ''
+}
+
+function startEditing(comment: CardComment) {
+  editing.value = comment
+  edited.value = comment.body
+}
+
+async function saveEdited() {
+  const body = edited.value.trim()
+  if (body && await attempt(() => editComment(editing.value!, body))) editing.value = null
+}
+</script>
+
+<template>
+  <div
+    v-if="detail"
+    class="flex flex-col gap-4"
+  >
+    <form
+      class="flex flex-col gap-2"
+      @submit.prevent="add"
+    >
+      <UTextarea
+        v-model="draft"
+        placeholder="Write a comment"
+        aria-label="New comment"
+        maxlength="10000"
+        autoresize
+        :rows="2"
+        class="w-full"
+        @keydown.ctrl.enter="add"
+        @keydown.meta.enter="add"
+      />
+      <div class="flex justify-end gap-2">
+        <UDropdownMenu
+          v-if="mentions.length"
+          :items="mentions"
+        >
+          <UButton
+            icon="i-lucide-at-sign"
+            color="neutral"
+            variant="ghost"
+            aria-label="Mention somebody"
+          />
+        </UDropdownMenu>
+        <UButton
+          type="submit"
+          label="Comment"
+          :disabled="!draft.trim()"
+        />
+      </div>
+    </form>
+
+    <article
+      v-for="comment in detail.comments.toReversed()"
+      :key="comment.id"
+      class="flex gap-3"
+    >
+      <UserAvatar
+        v-if="author(comment)"
+        :person="author(comment)!"
+        size="sm"
+      />
+      <div class="min-w-0 flex-1">
+        <p class="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <strong>{{ author(comment) ? personName(author(comment)!) : 'Somebody' }}</strong>
+          <span class="text-xs text-muted">
+            {{ formatMoment(comment.created_at) }}{{ comment.edited_at ? ' (edited)' : '' }}
+          </span>
+        </p>
+        <form
+          v-if="editing?.id === comment.id"
+          class="mt-1 flex flex-col gap-2"
+          @submit.prevent="saveEdited"
+        >
+          <UTextarea
+            v-model="edited"
+            aria-label="Edit comment"
+            maxlength="10000"
+            autoresize
+            autofocus
+            class="w-full"
+            @keydown.esc.stop="editing = null"
+          />
+          <div class="flex justify-end gap-2">
+            <UButton
+              label="Cancel"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              @click="editing = null"
+            />
+            <UButton
+              type="submit"
+              label="Update"
+              size="sm"
+              :disabled="!edited.trim()"
+            />
+          </div>
+        </form>
+        <template v-else>
+          <p class="text-sm wrap-anywhere whitespace-pre-wrap">
+            <template
+              v-for="(part, index) in mentionParts(comment.body, people)"
+              :key="index"
+            >
+              <strong
+                v-if="part.isMention"
+                class="text-primary"
+              >{{ part.text }}</strong><template v-else>
+                {{ part.text }}
+              </template>
+            </template>
+          </p>
+          <div class="flex gap-3">
+            <UButton
+              v-if="comment.author_id === user?.id"
+              label="Edit"
+              color="neutral"
+              variant="link"
+              size="xs"
+              class="px-0"
+              @click="startEditing(comment)"
+            />
+            <DeleteModal
+              v-if="isOwner || comment.author_id === user?.id"
+              kind="comment"
+              :name="comment.body.slice(0, 80)"
+              :action="() => removeComment(card, comment)"
+            >
+              <UButton
+                label="Delete"
+                color="neutral"
+                variant="link"
+                size="xs"
+                class="px-0"
+              />
+            </DeleteModal>
+          </div>
+        </template>
+      </div>
+    </article>
+  </div>
+</template>

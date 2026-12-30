@@ -1,10 +1,11 @@
-import type { Board, BoardDetail, BoardList, Card, CardFields, Person } from '~/types/api'
+import type { Board, BoardDetail, BoardList, Card, CardFields, Label, LabelFields, Person } from '~/types/api'
 
 // The board open on the board page.
 export function useBoard() {
   const api = useApi()
   const { user } = useAuth()
   const board = useState<BoardDetail | null>('board', () => null)
+  const people = computed(() => board.value ? [board.value.owner, ...board.value.members] : [])
   const isOwner = computed(() => !!board.value && board.value.owner_id === user.value?.id)
 
   async function load(id: string) {
@@ -68,7 +69,26 @@ export function useBoard() {
   }
 
   async function editCard(card: Card, body: CardFields) {
-    Object.assign(card, await api<Card>(`/cards/${card.id}`, { method: 'PUT', body }))
+    const { counts } = card // an edit does not send them back
+    Object.assign(card, await api<Card>(`/cards/${card.id}`, { method: 'PUT', body }), { counts })
+  }
+
+  async function addLabel(body: LabelFields) {
+    const label = await api<Label>(`/boards/${board.value!.id}/labels`, { method: 'POST', body })
+    board.value!.labels.push(label)
+    return label
+  }
+
+  async function editLabel(label: Label, body: LabelFields) {
+    Object.assign(label, await api<Label>(`/labels/${label.id}`, { method: 'PUT', body }))
+  }
+
+  async function removeLabel(label: Label) {
+    await api(`/labels/${label.id}`, { method: 'DELETE' })
+    board.value!.labels = board.value!.labels.filter(item => item.id !== label.id)
+    for (const card of board.value!.lists.flatMap(list => list.cards)) {
+      card.label_ids = card.label_ids.filter(id => id !== label.id)
+    }
   }
 
   async function removeCard(list: BoardList, card: Card) {
@@ -88,8 +108,9 @@ export function useBoard() {
   }
 
   return {
-    board, isOwner, load, setVisibility, addMember, removeMember,
+    board, people, isOwner, load, setVisibility, addMember, removeMember,
     addList, renameList, removeList, saveListPosition, moveList,
+    addLabel, editLabel, removeLabel,
     addCard, editCard, removeCard, saveCardPosition, moveCard
   }
 }

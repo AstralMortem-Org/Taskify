@@ -43,8 +43,9 @@ A client-rendered SPA (`ssr: false`), built with `pnpm generate` and served by n
 | `app/layouts/default.vue`, `auth.vue` | App shell (top bar, board navigation) and the centered auth card; `simple.vue` is for public boards |
 | `app/composables/useBoards.ts` | The boards in the navigation and on the home page |
 | `app/composables/useBoard.ts` | The open board: members, columns, cards and their order |
+| `app/composables/useCard.ts` | What the open card dialog adds: checklist, comments, files, history |
 | `app/composables/useErrorToast.ts` | Runs an action and shows a toast if it fails |
-| `app/components/` | `board/` (view, column, task, members), `nav/`, `profile/` and shared pieces |
+| `app/components/` | `board/` (view, column, task, members, labels), `task/` (parts of the card dialog), `nav/`, `profile/` and shared pieces |
 | `app/types/api.ts` | Response types, kept by hand next to the backend schemas they mirror |
 | `app/pages/` | `/`, `/boards/:id`, `/public/:hash`, `/welcome`, `/auth/{login,signup,profile,forgot-password,forgot-password/verify,github}` |
 

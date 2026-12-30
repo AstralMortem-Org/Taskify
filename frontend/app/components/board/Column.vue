@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import draggable from 'vuedraggable'
-import type { BoardList, Card } from '~/types/api'
+import type { BoardList, Card, Label } from '~/types/api'
 
-const props = defineProps<{ list: BoardList, lists: BoardList[], background: string | null, readonly?: boolean }>()
+const props = defineProps<{ list: BoardList, lists: BoardList[], background: string | null, labels: Label[], boardKey: string, readonly?: boolean }>()
 const { isOwner, renameList, removeList, moveList, addCard, saveCardPosition } = useBoard()
 const attempt = useErrorToast()
 const renaming = ref(false)
@@ -98,6 +98,8 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
           :card="element"
           :list="list"
           :lists="lists"
+          :labels="labels"
+          :board-key="boardKey"
           :readonly="readonly"
         />
       </template>

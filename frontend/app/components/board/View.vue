@@ -41,7 +41,13 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
           </template>
         </UPopover>
       </div>
-      <BoardMembers v-if="!readonly" />
+      <div
+        v-if="!readonly"
+        class="flex shrink-0 items-center gap-2"
+      >
+        <BoardLabels />
+        <BoardMembers />
+      </div>
     </div>
 
     <p
@@ -68,6 +74,8 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
           :list="element"
           :lists="board.lists"
           :background="board.background"
+          :labels="board.labels"
+          :board-key="board.key"
           :readonly="readonly"
           :style="columnStyle"
         />
