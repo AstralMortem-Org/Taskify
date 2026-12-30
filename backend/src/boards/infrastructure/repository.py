@@ -1,10 +1,12 @@
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from boards.domain.entities import (
     Activity,
@@ -13,10 +15,12 @@ from boards.domain.entities import (
     BoardList,
     Card,
     CardFilter,
+    CardLink,
     ChecklistItem,
     Comment,
     Label,
     SavedView,
+    Sprint,
 )
 from boards.domain.enums import (
     ActivityKind,
@@ -24,6 +28,9 @@ from boards.domain.enums import (
     CardPriority,
     CardType,
     DueFilter,
+    LinkKind,
+    ListCategory,
+    SprintStatus,
 )
 from boards.domain.ids import (
     ActivityID,
@@ -33,7 +40,9 @@ from boards.domain.ids import (
     ChecklistItemID,
     CommentID,
     LabelID,
+    LinkID,
     ListID,
+    SprintID,
     ViewID,
 )
 from boards.domain.repository import (
@@ -46,7 +55,9 @@ from boards.domain.repository import (
     IChecklistRepository,
     ICommentRepository,
     ILabelRepository,
+    ILinkRepository,
     IListRepository,
+    ISprintRepository,
     IViewRepository,
     IWatcherRepository,
 )
@@ -56,6 +67,7 @@ from boards.infrastructure.orm import (
     BoardMemberORM,
     BoardORM,
     CardLabelORM,
+    CardLinkORM,
     CardORM,
     CardWatcherORM,
     ChecklistItemORM,
@@ -63,6 +75,7 @@ from boards.infrastructure.orm import (
     LabelORM,
     ListORM,
     SavedViewORM,
+    SprintORM,
 )
 from shared.infrastructure.db.repository import BaseSARepository
 from users.domain.ids import UserID
@@ -147,6 +160,14 @@ class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardReposi
         assert following is not None  # callers have just loaded the board
         return following - 1
 
+    async def lock(self, board_id: BoardID) -> None:
+        # The weaker lock lets others add cards, which refer to the board.
+        await self._session.execute(
+            select(BoardORM.id)
+            .where(BoardORM.id == board_id.value)
+            .with_for_update(key_share=True)
+        )
+
     async def get_public(self, public_hash: str) -> Board | None:
         model = await self._session.scalar(
             select(BoardORM).where(
@@ -175,6 +196,8 @@ class SAListRepository(BaseSARepository[BoardList, ListORM, ListID], IListReposi
             board_id=BoardID(model.board_id),
             title=model.title,
             position=model.position,
+            category=ListCategory(model.category),
+            card_limit=model.card_limit,
         )
 
     def map_to_model(self, entity: BoardList) -> ListORM:
@@ -186,6 +209,8 @@ class SAListRepository(BaseSARepository[BoardList, ListORM, ListID], IListReposi
         model.board_id = entity.board_id.value
         model.title = entity.title
         model.position = entity.position
+        model.category = entity.category
+        model.card_limit = entity.card_limit
 
     async def list_by_board(self, board_id: BoardID) -> list[BoardList]:
         rows = await self._session.scalars(
@@ -200,6 +225,14 @@ class SAListRepository(BaseSARepository[BoardList, ListORM, ListID], IListReposi
             update(ListORM),
             [{"id": item.id.value, "position": item.position} for item in lists],
         )
+
+
+def _is_on_board() -> ColumnElement[bool]:
+    active = select(SprintORM.id).where(SprintORM.status == SprintStatus.ACTIVE)
+    return or_(
+        and_(CardORM.sprint_id.is_(None), CardORM.in_backlog.is_(False)),
+        CardORM.sprint_id.in_(active),
+    )
 
 
 class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository):
@@ -222,6 +255,11 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
             due_date=model.due_date,
             is_completed=model.is_completed,
             archived_at=model.archived_at,
+            estimate=model.estimate,
+            parent_id=CardID(model.parent_id) if model.parent_id else None,
+            sprint_id=SprintID(model.sprint_id) if model.sprint_id else None,
+            in_backlog=model.in_backlog,
+            rank=model.rank,
             label_ids=frozenset(LabelID(row.label_id) for row in model.labels),
             version=model.version,
         )
@@ -250,6 +288,11 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
         model.due_date = entity.due_date
         model.is_completed = entity.is_completed
         model.archived_at = entity.archived_at
+        model.estimate = entity.estimate
+        model.parent_id = entity.parent_id.value if entity.parent_id else None
+        model.sprint_id = entity.sprint_id.value if entity.sprint_id else None
+        model.in_backlog = entity.in_backlog
+        model.rank = entity.rank
 
         wanted = {label_id.value for label_id in entity.label_ids}
         kept = [row for row in model.labels if row.label_id in wanted]
@@ -264,6 +307,7 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
 
     async def count_details(self, board_id: BoardID) -> dict[CardID, CardCounts]:
         counts: dict[uuid.UUID, dict[str, int]] = {}
+        child, blocker = aliased(CardORM), aliased(CardORM)
         queries = (
             select(CommentORM.card_id, func.count().label("comments")),
             select(AttachmentORM.card_id, func.count().label("attachments")),
@@ -271,6 +315,21 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
                 ChecklistItemORM.card_id,
                 func.count().label("checklist_total"),
                 func.count().filter(ChecklistItemORM.is_done).label("checklist_done"),
+            ),
+            select(
+                child.parent_id.label("card_id"),
+                func.count().label("subtasks_total"),
+                func.count().filter(child.is_completed).label("subtasks_done"),
+            ).where(child.archived_at.is_(None)),
+            select(
+                CardLinkORM.target_id.label("card_id"),
+                func.count().label("blocked_by"),
+            )
+            .join(blocker, blocker.id == CardLinkORM.source_id)
+            .where(
+                CardLinkORM.kind == LinkKind.BLOCKS,
+                blocker.is_completed.is_(False),
+                blocker.archived_at.is_(None),
             ),
         )
         for query in queries:
@@ -308,30 +367,94 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
         )
         return [self.map_to_entity(row) for row in rows]
 
-    async def list_by_board(self, board_id: BoardID) -> list[Card]:
-        return await self._list(CardORM.board_id == board_id.value)
+    async def list_on_board(self, board_id: BoardID) -> list[Card]:
+        return await self._list(CardORM.board_id == board_id.value, _is_on_board())
+
+    async def list_on_list(self, list_id: ListID) -> list[Card]:
+        return await self._list(CardORM.list_id == list_id.value, _is_on_board())
 
     async def list_by_list(self, list_id: ListID) -> list[Card]:
-        return await self._list(CardORM.list_id == list_id.value)
+        return await self._list(CardORM.list_id == list_id.value, archived=None)
 
-    async def _list(self, condition: ColumnElement[bool]) -> list[Card]:
-        rows = await self._session.scalars(
-            select(CardORM)
-            .where(condition, CardORM.archived_at.is_(None))
-            .order_by(CardORM.position, CardORM.created_at)
+    async def list_by_ids(self, ids: Iterable[CardID]) -> list[Card]:
+        wanted = [id.value for id in ids]
+        if not wanted:
+            return []
+        return await self._list(CardORM.id.in_(wanted), archived=None)
+
+    async def get_by_number(self, board_id: BoardID, number: int) -> Card | None:
+        found = await self._list(
+            CardORM.board_id == board_id.value, CardORM.number == number, archived=None
         )
+        return found[0] if found else None
+
+    async def list_children(self, parent_id: CardID) -> list[Card]:
+        return await self._list(
+            CardORM.parent_id == parent_id.value, order=[CardORM.number]
+        )
+
+    async def list_epics(self, board_id: BoardID) -> list[Card]:
+        return await self._list(
+            CardORM.board_id == board_id.value,
+            CardORM.type == CardType.EPIC,
+            order=[CardORM.number],
+        )
+
+    async def list_to_plan(self, board_id: BoardID) -> list[Card]:
+        completed = select(SprintORM.id).where(
+            SprintORM.board_id == board_id.value,
+            SprintORM.status == SprintStatus.COMPLETED,
+        )
+        return await self._list(
+            CardORM.board_id == board_id.value,
+            or_(CardORM.sprint_id.is_(None), CardORM.sprint_id.not_in(completed)),
+            order=[CardORM.rank, CardORM.number],
+        )
+
+    async def list_planned(
+        self, board_id: BoardID, sprint_id: SprintID | None, *, in_backlog: bool = False
+    ) -> list[Card]:
+        return await self._list(
+            CardORM.board_id == board_id.value,
+            CardORM.sprint_id == (sprint_id.value if sprint_id else None),
+            CardORM.in_backlog.is_(in_backlog),
+            order=[CardORM.rank, CardORM.number],
+        )
+
+    async def list_archived(self, board_id: BoardID) -> list[Card]:
+        return await self._list(
+            CardORM.board_id == board_id.value,
+            archived=True,
+            order=[CardORM.archived_at.desc()],
+        )
+
+    async def _list(
+        self,
+        *conditions: ColumnElement[bool],
+        archived: bool | None = False,
+        order: Sequence[Any] = (CardORM.position, CardORM.created_at),
+    ) -> list[Card]:
+        """``archived=None`` stands for both."""
+        stmt = select(CardORM).where(*conditions).order_by(*order)
+        if archived is not None:
+            stmt = stmt.where(CardORM.archived_at.is_not(None).is_(archived))
+        rows = await self._session.scalars(stmt)
         return [self.map_to_entity(row) for row in rows]
 
-    async def list_archived(
-        self, *, board_id: BoardID | None = None, list_id: ListID | None = None
-    ) -> list[Card]:
-        stmt = select(CardORM).where(CardORM.archived_at.is_not(None))
-        if board_id is not None:
-            stmt = stmt.where(CardORM.board_id == board_id.value)
-        if list_id is not None:
-            stmt = stmt.where(CardORM.list_id == list_id.value)
-        rows = await self._session.scalars(stmt.order_by(CardORM.archived_at.desc()))
-        return [self.map_to_entity(row) for row in rows]
+    async def save_plan(self, cards: Sequence[Card]) -> None:
+        if cards:
+            await self._session.execute(
+                update(CardORM),
+                [
+                    {
+                        "id": card.id.value,
+                        "sprint_id": card.sprint_id.value if card.sprint_id else None,
+                        "in_backlog": card.in_backlog,
+                        "rank": card.rank,
+                    }
+                    for card in cards
+                ],
+            )
 
     async def search(
         self,
@@ -416,6 +539,9 @@ class SAViewRepository(
                 label_ids=tuple(LabelID(uuid.UUID(id)) for id in data["label_ids"]),
                 types=tuple(CardType(value) for value in data["types"]),
                 priorities=tuple(CardPriority(value) for value in data["priorities"]),
+                parent_ids=tuple(  # views saved before epics have none
+                    CardID(uuid.UUID(id)) for id in data.get("parent_ids", ())
+                ),
                 due=DueFilter(data["due"]) if data["due"] else None,
             ),
         )
@@ -432,6 +558,7 @@ class SAViewRepository(
                 "label_ids": [str(id) for id in wanted.label_ids],
                 "types": list(wanted.types),
                 "priorities": list(wanted.priorities),
+                "parent_ids": [str(id) for id in wanted.parent_ids],
                 "due": wanted.due,
             },
         )
@@ -441,6 +568,90 @@ class SAViewRepository(
             select(SavedViewORM)
             .where(SavedViewORM.board_id == board_id.value)
             .order_by(SavedViewORM.created_at)
+        )
+        return [self.map_to_entity(row) for row in rows]
+
+
+class SASprintRepository(
+    BaseSARepository[Sprint, SprintORM, SprintID], ISprintRepository
+):
+    orm_model = SprintORM
+
+    def map_to_entity(self, model: SprintORM) -> Sprint:
+        return Sprint(
+            id=SprintID(model.id),
+            board_id=BoardID(model.board_id),
+            name=model.name,
+            goal=model.goal,
+            start_date=model.start_date,
+            end_date=model.end_date,
+            status=SprintStatus(model.status),
+            started_at=model.started_at,
+            completed_at=model.completed_at,
+        )
+
+    def map_to_model(self, entity: Sprint) -> SprintORM:
+        model = SprintORM(id=entity.id.value, board_id=entity.board_id.value)
+        self.update_model(model, entity)
+        return model
+
+    def update_model(self, model: SprintORM, entity: Sprint) -> None:
+        model.name = entity.name
+        model.goal = entity.goal
+        model.start_date = entity.start_date
+        model.end_date = entity.end_date
+        model.status = entity.status
+        model.started_at = entity.started_at
+        model.completed_at = entity.completed_at
+
+    async def list_by_board(self, board_id: BoardID) -> list[Sprint]:
+        rows = await self._session.scalars(
+            select(SprintORM)
+            .where(SprintORM.board_id == board_id.value)
+            .order_by(SprintORM.created_at)
+            .execution_options(populate_existing=True)
+        )
+        return [self.map_to_entity(row) for row in rows]
+
+
+class SALinkRepository(
+    BaseSARepository[CardLink, CardLinkORM, LinkID], ILinkRepository
+):
+    orm_model = CardLinkORM
+
+    def map_to_entity(self, model: CardLinkORM) -> CardLink:
+        return CardLink(
+            id=LinkID(model.id),
+            kind=LinkKind(model.kind),
+            source_id=CardID(model.source_id),
+            target_id=CardID(model.target_id),
+        )
+
+    def map_to_model(self, entity: CardLink) -> CardLinkORM:
+        return CardLinkORM(
+            id=entity.id.value,
+            kind=entity.kind,
+            source_id=entity.source_id.value,
+            target_id=entity.target_id.value,
+        )
+
+    async def list_by_card(self, card_id: CardID) -> list[CardLink]:
+        return await self._list(
+            or_(
+                CardLinkORM.source_id == card_id.value,
+                CardLinkORM.target_id == card_id.value,
+            )
+        )
+
+    async def list_by_board(self, board_id: BoardID) -> list[CardLink]:
+        return await self._list(CardORM.board_id == board_id.value)
+
+    async def _list(self, condition: ColumnElement[bool]) -> list[CardLink]:
+        rows = await self._session.scalars(
+            select(CardLinkORM)
+            .join(CardORM, CardORM.id == CardLinkORM.source_id)
+            .where(condition)
+            .order_by(CardLinkORM.created_at)
         )
         return [self.map_to_entity(row) for row in rows]
 

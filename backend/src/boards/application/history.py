@@ -5,7 +5,7 @@ from typing import Any
 
 from boards.application import access
 from boards.application.ports.uow import IBoardUnitOfWork
-from boards.domain.entities import Activity, Board, Card
+from boards.domain.entities import Activity, Board, Card, CardLink
 from boards.domain.enums import ActivityKind
 from notifications.domain.entities import Notification
 from notifications.domain.enums import NotificationKind
@@ -25,6 +25,7 @@ _FIELD_NAMES = {
     "assigned_to_id": "assignee",
     "due_date": "due date",
     "label_ids": "labels",
+    "parent_id": "parent",
 }
 
 
@@ -55,6 +56,29 @@ async def record(
         for reason in set(told.values())
     }
     await notify(uow, card, board, actor_id, told, texts)
+
+
+async def record_link(
+    uow: IBoardUnitOfWork,
+    link: CardLink,
+    source: Card,
+    target: Card,
+    board: Board,
+    actor_id: UserID,
+    kind: ActivityKind,
+) -> None:
+    """Both cards remember it."""
+    for card, other in ((source, target), (target, source)):
+        await record(
+            uow,
+            card,
+            board,
+            actor_id,
+            kind,
+            link=link.kind,
+            is_source=card is source,
+            other=card_name(other, board),
+        )
 
 
 async def notify(

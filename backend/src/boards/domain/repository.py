@@ -9,10 +9,12 @@ from boards.domain.entities import (
     Board,
     BoardList,
     Card,
+    CardLink,
     ChecklistItem,
     Comment,
     Label,
     SavedView,
+    Sprint,
 )
 from boards.domain.ids import (
     ActivityID,
@@ -22,7 +24,9 @@ from boards.domain.ids import (
     ChecklistItemID,
     CommentID,
     LabelID,
+    LinkID,
     ListID,
+    SprintID,
     ViewID,
 )
 from shared.domain.repository import IRepository
@@ -34,6 +38,10 @@ from workspaces.domain.ids import WorkspaceID
 class IBoardRepository(IRepository[Board, BoardID], Protocol):
     async def take_card_number(self, board_id: BoardID) -> int:
         """Reserves the next card number; concurrent callers get different ones."""
+        ...
+
+    async def lock(self, board_id: BoardID) -> None:
+        """Until the commit, for rules about more than one row of a board."""
         ...
 
     async def get_public(self, public_hash: str) -> Board | None: ...
@@ -65,10 +73,17 @@ class CardCounts:
     attachments: int = 0
     checklist_total: int = 0
     checklist_done: int = 0
+    subtasks_total: int = 0  # of an epic: all cards in it
+    subtasks_done: int = 0
+    blocked_by: int = 0  # open cards
 
 
 class ICardRepository(IRepository[Card, CardID], Protocol):
-    """Cards come back ordered by position, without archived ones unless named so."""
+    """Cards come back ordered by position, without archived ones unless named so.
+
+    "On" a board or list means what the board shows: cards of the active sprint and
+    those that are in no sprint nor in the backlog.
+    """
 
     async def get_locked(self, id: CardID) -> Card | None:
         """Like get(), but makes other get_locked() callers wait for the commit."""
@@ -84,11 +99,34 @@ class ICardRepository(IRepository[Card, CardID], Protocol):
         """Open cards due in that time and not claimed for this due date before."""
         ...
 
-    async def list_by_board(self, board_id: BoardID) -> list[Card]: ...
-    async def list_by_list(self, list_id: ListID) -> list[Card]: ...
-    async def list_archived(
-        self, *, board_id: BoardID | None = None, list_id: ListID | None = None
+    async def list_on_board(self, board_id: BoardID) -> list[Card]: ...
+    async def list_on_list(self, list_id: ListID) -> list[Card]: ...
+    async def list_by_list(self, list_id: ListID) -> list[Card]:
+        """All of them, wherever they are planned and archived ones too."""
+        ...
+
+    async def list_by_ids(self, ids: Iterable[CardID]) -> list[Card]:
+        """Archived ones too."""
+        ...
+
+    async def get_by_number(self, board_id: BoardID, number: int) -> Card | None: ...
+    async def list_children(self, parent_id: CardID) -> list[Card]: ...
+    async def list_epics(self, board_id: BoardID) -> list[Card]: ...
+    async def list_to_plan(self, board_id: BoardID) -> list[Card]:
+        """By rank; everything but the cards of completed sprints."""
+        ...
+
+    async def list_planned(
+        self, board_id: BoardID, sprint_id: SprintID | None, *, in_backlog: bool = False
     ) -> list[Card]:
+        """By rank; those of one sprint, of the backlog, or in neither."""
+        ...
+
+    async def save_plan(self, cards: Sequence[Card]) -> None:
+        """Persists the sprint, the backlog flag and the rank of every card."""
+        ...
+
+    async def list_archived(self, board_id: BoardID) -> list[Card]:
         """The latest first."""
         ...
 
@@ -108,6 +146,20 @@ class ICardRepository(IRepository[Card, CardID], Protocol):
     async def save_positions(self, cards: Sequence[Card]) -> None:
         """Persists both the position and the list of every card."""
         ...
+
+
+class ISprintRepository(IRepository[Sprint, SprintID], Protocol):
+    async def list_by_board(self, board_id: BoardID) -> list[Sprint]:
+        """Oldest first, as they are in the database now."""
+        ...
+
+
+class ILinkRepository(IRepository[CardLink, LinkID], Protocol):
+    async def list_by_card(self, card_id: CardID) -> list[CardLink]:
+        """From it and to it."""
+        ...
+
+    async def list_by_board(self, board_id: BoardID) -> list[CardLink]: ...
 
 
 class IViewRepository(IRepository[SavedView, ViewID], Protocol):

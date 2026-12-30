@@ -29,17 +29,18 @@ from boards.application.handlers.edit_checklist_item import (
 )
 from boards.application.handlers.edit_comment import EditCommentCommandHandler
 from boards.application.handlers.edit_label import EditLabelCommandHandler
+from boards.application.handlers.edit_list import EditListCommandHandler
 from boards.application.handlers.get_attachment_url import GetAttachmentUrlQueryHandler
 from boards.application.handlers.get_card import GetCardQueryHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
 from boards.application.handlers.move_list import MoveListCommandHandler
 from boards.application.handlers.remove_member import RemoveMemberCommandHandler
-from boards.application.handlers.rename_list import RenameListCommandHandler
 from boards.application.handlers.set_board_visibility import (
     SetBoardVisibilityCommandHandler,
 )
 from boards.application.queries import GetAttachmentUrlQuery, GetCardQuery
 from boards.domain.entities import Attachment, ChecklistItem, Comment
+from boards.domain.enums import ListCategory
 from tests import factories as f
 from tests.fakes import FakeStorage
 
@@ -74,8 +75,8 @@ def _shared_actions(user, board, board_list, card):
             BoardNotFound,
         ),
         (
-            RenameListCommandHandler,
-            c.RenameListCommand(user, board_list.id, "T"),
+            EditListCommandHandler,
+            c.EditListCommand(user, board_list.id, "T", ListCategory.TODO, None),
             ListNotFound,
         ),
         (

@@ -1,12 +1,14 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, UploadFile, status
+from fastapi import APIRouter, Path, Query, UploadFile, status
 from fastapi.responses import StreamingResponse
 
 from boards.application.commands import (
     AddAttachmentCommand,
     ArchiveCardCommand,
+    CompleteSprintCommand,
+    CreateSprintCommand,
     DeleteAttachmentCommand,
     DeleteBoardCommand,
     DeleteCardCommand,
@@ -14,19 +16,24 @@ from boards.application.commands import (
     DeleteCommentCommand,
     DeleteLabelCommand,
     DeleteListCommand,
+    DeleteSprintCommand,
     DeleteViewCommand,
     RemoveMemberCommand,
+    StartSprintCommand,
+    UnlinkCardsCommand,
     WatchCardCommand,
 )
 from boards.application.handlers.add_attachment import MAX_ATTACHMENT_BYTES
 from boards.application.queries import (
     GetAttachmentUrlQuery,
     GetBoardQuery,
+    GetCardByNumberQuery,
     GetCardQuery,
     GetEventTopicsQuery,
     GetPublicBoardQuery,
     ListArchivedCardsQuery,
     ListBoardsQuery,
+    ListCardsToPlanQuery,
     SearchCardsQuery,
 )
 from boards.domain.ids import (
@@ -36,7 +43,9 @@ from boards.domain.ids import (
     ChecklistItemID,
     CommentID,
     LabelID,
+    LinkID,
     ListID,
+    SprintID,
     ViewID,
 )
 from boards.presentation import providers, schemas
@@ -52,6 +61,8 @@ checklist_router = APIRouter(prefix="/checklist-items", tags=["Cards"])
 comments_router = APIRouter(prefix="/comments", tags=["Comments"])
 attachments_router = APIRouter(prefix="/attachments", tags=["Attachments"])
 views_router = APIRouter(prefix="/views", tags=["Boards"])
+sprints_router = APIRouter(prefix="/sprints", tags=["Sprints"])
+links_router = APIRouter(prefix="/links", tags=["Cards"])
 events_router = APIRouter(prefix="/events", tags=["Events"])
 
 board_routers = (
@@ -63,6 +74,8 @@ board_routers = (
     comments_router,
     attachments_router,
     views_router,
+    sprints_router,
+    links_router,
     events_router,
 )
 
@@ -188,13 +201,13 @@ async def create_list(
 
 
 @lists_router.put("/{list_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def rename_list(
+async def edit_list(
     list_id: uuid.UUID,
-    body: schemas.ListRequest,
+    body: schemas.EditListRequest,
     uid: UIDDep,
-    handler: providers.RenameListCommandHandlerDep,
+    handler: providers.EditListCommandHandlerDep,
 ):
-    await handler.handle(body.to_rename_dto(uid, list_id))
+    await handler.handle(body.to_dto(uid, list_id))
 
 
 @lists_router.post("/{list_id}/move", status_code=status.HTTP_204_NO_CONTENT)
@@ -240,14 +253,15 @@ async def edit_card(
     return schemas.CardResponse.from_dto(result)
 
 
-@cards_router.post("/{card_id}/move", status_code=status.HTTP_204_NO_CONTENT)
+@cards_router.post("/{card_id}/move", response_model=schemas.CardResponse)
 async def move_card(
     card_id: uuid.UUID,
     body: schemas.MoveCardRequest,
     uid: UIDDep,
     handler: providers.MoveCardCommandHandlerDep,
 ):
-    await handler.handle(body.to_dto(uid, card_id))
+    result = await handler.handle(body.to_dto(uid, card_id))
+    return schemas.CardResponse.from_dto(result)
 
 
 @cards_router.delete("/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -534,3 +548,113 @@ async def delete_view(
     view_id: uuid.UUID, uid: UIDDep, handler: providers.DeleteViewCommandHandlerDep
 ):
     await handler.handle(DeleteViewCommand(user_id=uid, view_id=ViewID(view_id)))
+
+
+@boards_router.get("/{board_id}/plan", response_model=list[schemas.CardResponse])
+async def list_cards_to_plan(
+    board_id: uuid.UUID, uid: UIDDep, handler: providers.ListCardsToPlanQueryHandlerDep
+):
+    result = await handler.handle(
+        ListCardsToPlanQuery(user_id=uid, board_id=BoardID(board_id))
+    )
+    return [schemas.CardResponse.from_dto(card) for card in result]
+
+
+@boards_router.get("/{board_id}/cards/{number}", response_model=schemas.CardResponse)
+async def get_card_by_number(
+    board_id: uuid.UUID,
+    number: Annotated[int, Path(ge=1, le=2**31 - 1)],
+    uid: UIDDep,
+    handler: providers.GetCardByNumberQueryHandlerDep,
+):
+    result = await handler.handle(
+        GetCardByNumberQuery(user_id=uid, board_id=BoardID(board_id), number=number)
+    )
+    return schemas.CardResponse.from_dto(result)
+
+
+@cards_router.put("/{card_id}/plan", status_code=status.HTTP_204_NO_CONTENT)
+async def plan_card(
+    card_id: uuid.UUID,
+    body: schemas.PlanCardRequest,
+    uid: UIDDep,
+    handler: providers.PlanCardCommandHandlerDep,
+):
+    await handler.handle(body.to_dto(uid, card_id))
+
+
+@boards_router.post(
+    "/{board_id}/sprints",
+    response_model=schemas.SprintResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_sprint(
+    board_id: uuid.UUID,
+    body: schemas.CreateSprintRequest,
+    uid: UIDDep,
+    handler: providers.CreateSprintCommandHandlerDep,
+):
+    result = await handler.handle(
+        CreateSprintCommand(user_id=uid, board_id=BoardID(board_id), name=body.name)
+    )
+    return schemas.SprintResponse.from_dto(result)
+
+
+@sprints_router.put("/{sprint_id}", response_model=schemas.SprintResponse)
+async def edit_sprint(
+    sprint_id: uuid.UUID,
+    body: schemas.EditSprintRequest,
+    uid: UIDDep,
+    handler: providers.EditSprintCommandHandlerDep,
+):
+    result = await handler.handle(body.to_dto(uid, sprint_id))
+    return schemas.SprintResponse.from_dto(result)
+
+
+@sprints_router.post("/{sprint_id}/start", status_code=status.HTTP_204_NO_CONTENT)
+async def start_sprint(
+    sprint_id: uuid.UUID, uid: UIDDep, handler: providers.StartSprintCommandHandlerDep
+):
+    await handler.handle(StartSprintCommand(user_id=uid, sprint_id=SprintID(sprint_id)))
+
+
+@sprints_router.post("/{sprint_id}/complete", status_code=status.HTTP_204_NO_CONTENT)
+async def complete_sprint(
+    sprint_id: uuid.UUID,
+    body: schemas.CompleteSprintRequest,
+    uid: UIDDep,
+    handler: providers.CompleteSprintCommandHandlerDep,
+):
+    await handler.handle(
+        CompleteSprintCommand(
+            user_id=uid,
+            sprint_id=SprintID(sprint_id),
+            move_open_to=SprintID(body.move_open_to) if body.move_open_to else None,
+        )
+    )
+
+
+@sprints_router.delete("/{sprint_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_sprint(
+    sprint_id: uuid.UUID, uid: UIDDep, handler: providers.DeleteSprintCommandHandlerDep
+):
+    await handler.handle(
+        DeleteSprintCommand(user_id=uid, sprint_id=SprintID(sprint_id))
+    )
+
+
+@cards_router.post("/{card_id}/links", status_code=status.HTTP_204_NO_CONTENT)
+async def link_cards(
+    card_id: uuid.UUID,
+    body: schemas.LinkCardsRequest,
+    uid: UIDDep,
+    handler: providers.LinkCardsCommandHandlerDep,
+):
+    await handler.handle(body.to_dto(uid, card_id))
+
+
+@links_router.delete("/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def unlink_cards(
+    link_id: uuid.UUID, uid: UIDDep, handler: providers.UnlinkCardsCommandHandlerDep
+):
+    await handler.handle(UnlinkCardsCommand(user_id=uid, link_id=LinkID(link_id)))

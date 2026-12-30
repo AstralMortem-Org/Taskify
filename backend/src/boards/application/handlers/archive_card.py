@@ -1,7 +1,7 @@
 from boards.application import access, history
 from boards.application.commands import ArchiveCardCommand
 from boards.application.ports.uow import IBoardUnitOfWork
-from boards.domain.enums import ActivityKind
+from boards.domain.enums import ActivityKind, SprintStatus
 from boards.domain.ordering import next_position
 from shared.application.handlers import CommandHandler
 
@@ -20,7 +20,14 @@ class ArchiveCardCommandHandler(CommandHandler[ArchiveCardCommand, None]):
             if cmd.archive:
                 card.archive()
             else:
-                siblings = await self._uow.cards.list_by_list(card.list_id)
+                sprint = (
+                    await self._uow.sprints.get(card.sprint_id)
+                    if card.sprint_id
+                    else None
+                )
+                if sprint and sprint.status is SprintStatus.COMPLETED:
+                    card.plan(None)  # its sprint is over, nobody would see it there
+                siblings = await self._uow.cards.list_on_list(card.list_id)
                 card.restore(next_position(siblings))
             await self._uow.cards.update(card)
             await history.record(

@@ -8,7 +8,9 @@ from boards.domain.repository import (
     IChecklistRepository,
     ICommentRepository,
     ILabelRepository,
+    ILinkRepository,
     IListRepository,
+    ISprintRepository,
     IViewRepository,
     IWatcherRepository,
 )
@@ -34,6 +36,10 @@ class IBoardUnitOfWork(IUnitOfWork, Protocol):
     def attachments(self) -> IAttachmentRepository: ...
     @property
     def activities(self) -> IActivityRepository: ...
+    @property
+    def sprints(self) -> ISprintRepository: ...
+    @property
+    def links(self) -> ILinkRepository: ...
     @property
     def views(self) -> IViewRepository: ...
     @property

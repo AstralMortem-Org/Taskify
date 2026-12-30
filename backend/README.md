@@ -155,6 +155,11 @@ Details in [ARCHITECTURE.md](ARCHITECTURE.md).
 | POST | `/api/v1/boards/{id}/lists` · `/lists/{id}/move` · `/lists/{id}/cards` | edit |
 | PUT / DELETE | `/api/v1/lists/{id}` · `/api/v1/cards/{id}` | edit / manage |
 | POST | `/api/v1/cards/{id}/move` | edit |
+| GET | `/api/v1/boards/{id}/plan` · `/boards/{id}/cards/{number}` | view |
+| PUT | `/api/v1/cards/{id}/plan` | edit; into a sprint, the backlog or onto the board |
+| POST | `/api/v1/boards/{id}/sprints` · `/sprints/{id}/start` · `/sprints/{id}/complete` | edit |
+| PUT / DELETE | `/api/v1/sprints/{id}` | edit |
+| POST / DELETE | `/api/v1/cards/{id}/links` · `/api/v1/links/{id}` | edit |
 | POST | `/api/v1/boards/{id}/labels` | edit |
 | PUT / DELETE | `/api/v1/labels/{id}` | edit / manage |
 | GET | `/api/v1/cards/{id}` (checklist, comments, files, history) | view |

@@ -12,7 +12,9 @@ from boards.infrastructure.repository import (
     SAChecklistRepository,
     SACommentRepository,
     SALabelRepository,
+    SALinkRepository,
     SAListRepository,
+    SASprintRepository,
     SAViewRepository,
     SAWatcherRepository,
 )
@@ -46,6 +48,8 @@ class SABoardUnitOfWork(SAUnitOfWork, IBoardUnitOfWork):
         self._comments = SACommentRepository(self.session)
         self._attachments = SAAttachmentRepository(self.session)
         self._activities = SAActivityRepository(self.session)
+        self._sprints = SASprintRepository(self.session)
+        self._links = SALinkRepository(self.session)
         self._views = SAViewRepository(self.session)
         self._watchers = SAWatcherRepository(self.session)
         self._workspace_roles = self._roles_factory(self.session)
@@ -60,6 +64,14 @@ class SABoardUnitOfWork(SAUnitOfWork, IBoardUnitOfWork):
         await super().commit()
         topics, self._topics = self._topics, set()
         await self._events.publish(topics)
+
+    @property
+    def sprints(self) -> SASprintRepository:
+        return self._sprints
+
+    @property
+    def links(self) -> SALinkRepository:
+        return self._links
 
     @property
     def views(self) -> SAViewRepository:

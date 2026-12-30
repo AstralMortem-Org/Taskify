@@ -19,6 +19,14 @@ class BoardErrorCode(StrEnum):
     CARD_CHANGED = auto()
     CARD_ARCHIVED = auto()
     VIEW_NOT_FOUND = auto()
+    INVALID_PARENT = auto()
+    SPRINT_NOT_FOUND = auto()
+    ANOTHER_SPRINT_ACTIVE = auto()
+    WRONG_SPRINT_STATUS = auto()
+    CARD_NOT_ON_BOARD = auto()
+    LINK_NOT_FOUND = auto()
+    LINK_EXISTS = auto()
+    LINK_MAKES_CYCLE = auto()
     LABEL_NOT_FOUND = auto()
     LABEL_NOT_ON_BOARD = auto()
     CHECKLIST_ITEM_NOT_FOUND = auto()
@@ -98,3 +106,39 @@ class CardArchived(Conflict):
 
 class ViewNotFound(NotFound):
     code: StrEnum = BoardErrorCode.VIEW_NOT_FOUND
+
+
+class InvalidParent(ApplicationError):
+    """An epic holds tasks, a task holds subtasks, all on one board."""
+
+    code: StrEnum = BoardErrorCode.INVALID_PARENT
+
+
+class SprintNotFound(NotFound):
+    code: StrEnum = BoardErrorCode.SPRINT_NOT_FOUND
+
+
+class AnotherSprintActive(Conflict):
+    code: StrEnum = BoardErrorCode.ANOTHER_SPRINT_ACTIVE
+
+
+class WrongSprintStatus(Conflict):
+    """Only planned sprints start, only the active one completes; a completed one stays."""
+
+    code: StrEnum = BoardErrorCode.WRONG_SPRINT_STATUS
+
+
+class CardNotOnBoard(ApplicationError):
+    code: StrEnum = BoardErrorCode.CARD_NOT_ON_BOARD
+
+
+class LinkNotFound(NotFound):
+    code: StrEnum = BoardErrorCode.LINK_NOT_FOUND
+
+
+class LinkExists(Conflict):
+    code: StrEnum = BoardErrorCode.LINK_EXISTS
+
+
+class LinkMakesCycle(ApplicationError):
+    code: StrEnum = BoardErrorCode.LINK_MAKES_CYCLE

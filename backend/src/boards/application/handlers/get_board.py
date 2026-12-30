@@ -4,12 +4,14 @@ from boards.application.queries import (
     BoardDetailResultDTO,
     BoardPersonResultDTO,
     BoardResultDTO,
+    CardBriefResultDTO,
     GetBoardQuery,
     LabelResultDTO,
     ListResultDTO,
+    SprintResultDTO,
     ViewResultDTO,
 )
-from boards.domain.enums import BoardRight
+from boards.domain.enums import BoardRight, SprintStatus
 from shared.application.handlers import QueryHandler
 from users.application.ports.uow import IUserUnitOfWork
 from users.application.queries import UserSummaryResultDTO
@@ -27,9 +29,11 @@ class GetBoardQueryHandler(QueryHandler[GetBoardQuery, BoardDetailResultDTO]):
             )
             rights = await access.list_people(self._uow, board)
             lists = await self._uow.lists.list_by_board(board.id)
-            cards = await self._uow.cards.list_by_board(board.id)
+            cards = await self._uow.cards.list_on_board(board.id)
             counts = await self._uow.cards.count_details(board.id)
             labels = await self._uow.labels.list_by_board(board.id)
+            sprints = await self._uow.sprints.list_by_board(board.id)
+            epics = await self._uow.cards.list_epics(board.id)
             views = await self._uow.views.list_by_board(board.id)
         async with self._users_uow:
             users = await self._users_uow.users.list_by_ids(rights)
@@ -38,6 +42,12 @@ class GetBoardQueryHandler(QueryHandler[GetBoardQuery, BoardDetailResultDTO]):
             lists=[ListResultDTO.from_entity(item, cards, counts) for item in lists],
             labels=[LabelResultDTO.from_entity(label) for label in labels],
             views=[ViewResultDTO.from_entity(view) for view in views],
+            sprints=[
+                SprintResultDTO.from_entity(sprint)
+                for sprint in sprints
+                if sprint.status is not SprintStatus.COMPLETED
+            ],
+            epics=[CardBriefResultDTO.from_entity(card) for card in epics],
             right=rights[query.user_id],
             people=[
                 BoardPersonResultDTO(

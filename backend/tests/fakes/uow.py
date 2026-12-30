@@ -10,7 +10,7 @@ Mirrors the transactional contract of ``SAUnitOfWork`` without a database:
 Seed data through the repositories' public ``seed`` helper — never touch ``._rows``.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from types import TracebackType
@@ -23,11 +23,14 @@ from boards.domain.entities import (
     Board,
     BoardList,
     Card,
+    CardLink,
     ChecklistItem,
     Comment,
     Label,
     SavedView,
+    Sprint,
 )
+from boards.domain.enums import CardType, SprintStatus
 from boards.domain.ids import (
     ActivityID,
     AttachmentID,
@@ -36,7 +39,9 @@ from boards.domain.ids import (
     ChecklistItemID,
     CommentID,
     LabelID,
+    LinkID,
     ListID,
+    SprintID,
     ViewID,
 )
 from boards.domain.repository import (
@@ -49,7 +54,9 @@ from boards.domain.repository import (
     IChecklistRepository,
     ICommentRepository,
     ILabelRepository,
+    ILinkRepository,
     IListRepository,
+    ISprintRepository,
     IViewRepository,
     IWatcherRepository,
 )
@@ -142,6 +149,8 @@ class FakeBoardRepository(_FakeRepository[Board, BoardID], IBoardRepository):
         self._taken[board_id] = self._taken.get(board_id, 0) + 1
         return self._taken[board_id]
 
+    async def lock(self, board_id: BoardID) -> None: ...
+
     async def get_public(self, public_hash: str) -> Board | None:
         return next(
             (
@@ -171,9 +180,27 @@ class FakeListRepository(_FakeRepository[BoardList, ListID], IListRepository):
         self.seed(*lists)
 
 
+class FakeSprintRepository(_FakeRepository[Sprint, SprintID], ISprintRepository):
+    async def list_by_board(self, board_id: BoardID) -> list[Sprint]:
+        return [row for row in self._rows.values() if row.board_id == board_id]
+
+
+class FakeLinkRepository(_FakeRepository[CardLink, LinkID], ILinkRepository):
+    async def list_by_card(self, card_id: CardID) -> list[CardLink]:
+        return [
+            row
+            for row in self._rows.values()
+            if card_id in (row.source_id, row.target_id)
+        ]
+
+    async def list_by_board(self, board_id: BoardID) -> list[CardLink]:
+        return list(self._rows.values())  # tests link cards of one board only
+
+
 class FakeCardRepository(_FakeRepository[Card, CardID], ICardRepository):
-    def __init__(self) -> None:
+    def __init__(self, sprints: FakeSprintRepository) -> None:
         super().__init__()
+        self._sprints = sprints
         self.counts: dict[CardID, CardCounts] = {}
         self._reminded: dict[CardID, datetime | None] = {}
 
@@ -203,32 +230,81 @@ class FakeCardRepository(_FakeRepository[Card, CardID], ICardRepository):
     async def count_details(self, board_id: BoardID) -> dict[CardID, CardCounts]:
         return self.counts
 
-    async def list_by_board(self, board_id: BoardID) -> list[Card]:
-        rows = [
-            card
-            for card in self._rows.values()
-            if card.board_id == board_id and not card.archived_at
-        ]
-        return sorted(rows, key=lambda card: card.position)
+    def _list(
+        self, keep: Callable[[Card], bool], order: str = "position"
+    ) -> list[Card]:
+        rows = [replace(card) for card in self._rows.values() if keep(card)]
+        return sorted(rows, key=lambda card: (getattr(card, order), card.number))
+
+    def _is_on_board(self, card: Card) -> bool:
+        if card.archived_at:
+            return False
+        if card.sprint_id is None:
+            return not card.in_backlog
+        return self._status(card) is SprintStatus.ACTIVE
+
+    def _status(self, card: Card) -> SprintStatus | None:
+        sprint = self._sprints._rows.get(card.sprint_id) if card.sprint_id else None
+        return sprint.status if sprint else None
+
+    async def list_on_board(self, board_id: BoardID) -> list[Card]:
+        return self._list(lambda c: c.board_id == board_id and self._is_on_board(c))
+
+    async def list_on_list(self, list_id: ListID) -> list[Card]:
+        return self._list(lambda c: c.list_id == list_id and self._is_on_board(c))
 
     async def list_by_list(self, list_id: ListID) -> list[Card]:
-        rows = [
-            card
-            for card in self._rows.values()
-            if card.list_id == list_id and not card.archived_at
-        ]
-        return sorted(rows, key=lambda card: card.position)
+        return self._list(lambda c: c.list_id == list_id)
 
-    async def list_archived(
-        self, *, board_id: BoardID | None = None, list_id: ListID | None = None
+    async def list_by_ids(self, ids: Iterable[CardID]) -> list[Card]:
+        wanted = set(ids)
+        return self._list(lambda c: c.id in wanted)
+
+    async def get_by_number(self, board_id: BoardID, number: int) -> Card | None:
+        found = self._list(lambda c: c.board_id == board_id and c.number == number)
+        return found[0] if found else None
+
+    async def list_children(self, parent_id: CardID) -> list[Card]:
+        return self._list(
+            lambda c: c.parent_id == parent_id and not c.archived_at, "number"
+        )
+
+    async def list_epics(self, board_id: BoardID) -> list[Card]:
+        return self._list(
+            lambda c: (
+                c.board_id == board_id and c.type is CardType.EPIC and not c.archived_at
+            )
+        )
+
+    async def list_to_plan(self, board_id: BoardID) -> list[Card]:
+        return self._list(
+            lambda c: (
+                c.board_id == board_id
+                and not c.archived_at
+                and self._status(c) is not SprintStatus.COMPLETED
+            ),
+            "rank",
+        )
+
+    async def list_planned(
+        self, board_id: BoardID, sprint_id: SprintID | None, *, in_backlog: bool = False
     ) -> list[Card]:
-        return [
-            card
-            for card in self._rows.values()
-            if card.archived_at
-            and board_id in (None, card.board_id)
-            and list_id in (None, card.list_id)
-        ]
+        return self._list(
+            lambda c: (
+                c.board_id == board_id
+                and not c.archived_at
+                and (c.sprint_id, c.in_backlog) == (sprint_id, in_backlog)
+            ),
+            "rank",
+        )
+
+    async def save_plan(self, cards: Sequence[Card]) -> None:
+        self.seed(*cards)
+
+    async def list_archived(self, board_id: BoardID) -> list[Card]:
+        return self._list(
+            lambda c: c.board_id == board_id and c.archived_at is not None
+        )
 
     async def search(self, *_: Any, **__: Any) -> list[FoundCard]:
         # The rules are SQL; scripts and the browser tests cover them.
@@ -365,7 +441,7 @@ class FakeAttachmentRepository(
         return [row for card in cards for row in await self.list_by_card(card.id)]
 
     async def list_by_board(self, board_id: BoardID) -> list[Attachment]:
-        cards = await self._cards.list_by_board(board_id)
+        cards = await self._cards.list_on_board(board_id)
         return [row for card in cards for row in await self.list_by_card(card.id)]
 
 
@@ -474,7 +550,9 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
         self._workspace_roles = FakeWorkspaceRoles(workspaces)
         self._boards = FakeBoardRepository()
         self._lists = FakeListRepository()
-        self._cards = FakeCardRepository()
+        self._sprints = FakeSprintRepository()
+        self._links = FakeLinkRepository()
+        self._cards = FakeCardRepository(self._sprints)
         self._labels = FakeLabelRepository()
         self._views = FakeViewRepository()
         self._watchers = FakeWatcherRepository()
@@ -496,6 +574,14 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
     @property
     def cards(self) -> FakeCardRepository:
         return self._cards
+
+    @property
+    def sprints(self) -> FakeSprintRepository:
+        return self._sprints
+
+    @property
+    def links(self) -> FakeLinkRepository:
+        return self._links
 
     @property
     def views(self) -> FakeViewRepository:

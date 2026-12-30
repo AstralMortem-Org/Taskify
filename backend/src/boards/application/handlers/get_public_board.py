@@ -22,7 +22,7 @@ class GetPublicBoardQueryHandler(
             if board is None:
                 raise BoardNotFound()
             lists = await self._uow.lists.list_by_board(board.id)
-            cards = await self._uow.cards.list_by_board(board.id)
+            cards = await self._uow.cards.list_on_board(board.id)
             labels = await self._uow.labels.list_by_board(board.id)
         return PublicBoardResultDTO(
             board=BoardResultDTO.from_entity(board),

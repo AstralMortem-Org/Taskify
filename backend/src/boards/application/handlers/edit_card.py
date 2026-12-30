@@ -6,11 +6,13 @@ from boards.application.commands import EditCardCommand
 from boards.application.exceptions import (
     AssigneeNotOnBoard,
     CardChanged,
+    InvalidParent,
     LabelNotOnBoard,
 )
+from boards.application.hierarchy import get_parent
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.application.queries import CardResultDTO
-from boards.domain.entities import Board, Card, Label
+from boards.domain.entities import Board, Card, CardFields, Label
 from boards.domain.enums import ActivityKind
 from boards.domain.ids import LabelID
 from notifications.domain.enums import NotificationKind
@@ -34,6 +36,7 @@ class EditCardCommandHandler(CommandHandler[EditCardCommand, CardResultDTO]):
             labels = await self._uow.labels.list_by_board(board.id)
             await self._check_assignee(card, board, cmd.fields.assigned_to_id)
             self._check_labels(labels, cmd.fields.label_ids)
+            parents = await self._check_family(card, board, cmd.fields)
             old = card.fields
             changed = card.edit(cmd.fields)
             if not changed:
@@ -45,7 +48,7 @@ class EditCardCommandHandler(CommandHandler[EditCardCommand, CardResultDTO]):
                 board,
                 cmd.user_id,
                 ActivityKind.EDITED,
-                changes=describe_changes(old, card.fields, changed, labels),
+                changes=describe_changes(old, card.fields, changed, labels, parents),
                 addressed=self._newly_assigned(card, changed),
             )
             await self._uow.commit()
@@ -57,6 +60,23 @@ class EditCardCommandHandler(CommandHandler[EditCardCommand, CardResultDTO]):
         if card.assigned_to_id is None or "assigned_to_id" not in changed:
             return {}
         return {card.assigned_to_id: NotificationKind.ASSIGNED}
+
+    async def _check_family(
+        self, card: Card, board: Board, new: CardFields
+    ) -> list[Card]:
+        """Returns the parents before and after, for the history."""
+        same_level = new.type.level == card.type.level
+        if not same_level and await self._uow.cards.list_children(card.id):
+            raise InvalidParent({"card_id": str(card.id)})
+        if new.parent_id == card.parent_id and same_level:
+            return []
+        parents = [
+            await self._uow.cards.get(card.parent_id) if card.parent_id else None,
+            await get_parent(self._uow, board.id, new.type, new.parent_id)
+            if new.parent_id
+            else None,
+        ]
+        return [parent for parent in parents if parent]
 
     async def _check_assignee(
         self, card: Card, board: Board, assignee: UserID | None

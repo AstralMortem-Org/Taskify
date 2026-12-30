@@ -109,6 +109,14 @@ Archived cards keep their column but are left out of every list of cards unless 
 says otherwise; they are searchable, and must be restored before they change. Filters run in
 the browser, which has all cards of the board; a saved view is only a stored filter.
 
+### Planning
+
+A card is on the board when its sprint is active, or when it has no sprint and is not in the
+backlog; the repository says so in one place (`_is_on_board`). Moving cards between those
+places goes through `boards/application/planning.py`. Parents follow the levels of card types
+(epic, task, subtask), so they cannot form a cycle. Rules about several rows of a board (one
+active sprint, links without cycles) take `uow.boards.lock()` first.
+
 ### Telling people
 
 `boards/application/history.py` is the only place that writes an `Activity`. In the same

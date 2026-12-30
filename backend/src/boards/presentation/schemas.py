@@ -1,8 +1,8 @@
 import uuid
-from datetime import datetime
-from typing import Annotated, Any, Literal, cast
+from datetime import date, datetime
+from typing import Annotated, Any, Literal, Self, cast
 
-from pydantic import Field, NaiveDatetime, StringConstraints
+from pydantic import Field, NaiveDatetime, StringConstraints, model_validator
 
 from boards.application.commands import (
     AddChecklistItemCommand,
@@ -17,10 +17,13 @@ from boards.application.commands import (
     EditChecklistItemCommand,
     EditCommentCommand,
     EditLabelCommand,
+    EditListCommand,
+    EditSprintCommand,
+    LinkCardsCommand,
     MoveBoardCommand,
     MoveCardCommand,
     MoveListCommand,
-    RenameListCommand,
+    PlanCardCommand,
     SaveViewCommand,
     SetBoardVisibilityCommand,
 )
@@ -30,7 +33,9 @@ from boards.application.queries import (
     BoardDetailResultDTO,
     BoardPersonResultDTO,
     BoardResultDTO,
+    CardBriefResultDTO,
     CardDetailResultDTO,
+    CardLinkResultDTO,
     CardResultDTO,
     ChecklistItemResultDTO,
     CommentResultDTO,
@@ -39,6 +44,7 @@ from boards.application.queries import (
     ListedBoardResultDTO,
     ListResultDTO,
     PublicBoardResultDTO,
+    SprintResultDTO,
     ViewResultDTO,
 )
 from boards.domain.entities import CardFields, CardFilter
@@ -49,6 +55,9 @@ from boards.domain.enums import (
     CardPriority,
     CardType,
     DueFilter,
+    LinkKind,
+    ListCategory,
+    SprintStatus,
 )
 from boards.domain.ids import (
     BoardID,
@@ -57,6 +66,7 @@ from boards.domain.ids import (
     CommentID,
     LabelID,
     ListID,
+    SprintID,
 )
 from shared.presentation.http.schemas import Schema
 from users.domain.ids import UserID
@@ -162,9 +172,21 @@ class ListRequest(Schema):
             user_id=user_id, board_id=BoardID(board_id), title=self.title
         )
 
-    def to_rename_dto(self, user_id: UserID, list_id: uuid.UUID) -> RenameListCommand:
-        return RenameListCommand(
-            user_id=user_id, list_id=ListID(list_id), title=self.title
+
+class EditListRequest(Schema):
+    """The whole editable state: a null limit removes it."""
+
+    title: Title
+    category: ListCategory
+    card_limit: Annotated[int, Field(ge=1, le=999)] | None
+
+    def to_dto(self, user_id: UserID, list_id: uuid.UUID) -> EditListCommand:
+        return EditListCommand(
+            user_id=user_id,
+            list_id=ListID(list_id),
+            title=self.title,
+            category=self.category,
+            card_limit=self.card_limit,
         )
 
 
@@ -180,6 +202,11 @@ class MoveListRequest(Schema):
 class CreateCardRequest(Schema):
     title: Title
     description: str = ""
+    type: CardType = CardType.TASK
+    parent_id: uuid.UUID | None = None
+    # Neither: into the active sprint if there is one, otherwise onto the board.
+    sprint_id: uuid.UUID | None = None
+    in_backlog: bool = False
 
     def to_dto(self, user_id: UserID, list_id: uuid.UUID) -> CreateCardCommand:
         return CreateCardCommand(
@@ -187,6 +214,10 @@ class CreateCardRequest(Schema):
             list_id=ListID(list_id),
             title=self.title,
             description=self.description,
+            type=self.type,
+            parent_id=CardID(self.parent_id) if self.parent_id else None,
+            sprint_id=SprintID(self.sprint_id) if self.sprint_id else None,
+            in_backlog=self.in_backlog,
         )
 
 
@@ -202,6 +233,8 @@ class EditCardRequest(Schema):
     due_date: NaiveDatetime | None
     is_completed: bool
     label_ids: list[uuid.UUID]
+    estimate: Annotated[int, Field(ge=0, le=999)] | None
+    parent_id: uuid.UUID | None
 
     def to_dto(self, user_id: UserID, card_id: uuid.UUID) -> EditCardCommand:
         return EditCardCommand(
@@ -219,6 +252,8 @@ class EditCardRequest(Schema):
                 due_date=self.due_date,
                 is_completed=self.is_completed,
                 label_ids=frozenset(LabelID(id) for id in self.label_ids),
+                estimate=self.estimate,
+                parent_id=CardID(self.parent_id) if self.parent_id else None,
             ),
         )
 
@@ -388,6 +423,9 @@ class CardCountsResponse(Schema):
     attachments: int
     checklist_total: int
     checklist_done: int
+    subtasks_total: int
+    subtasks_done: int
+    blocked_by: int
 
 
 class CardResponse(PublicCardResponse):
@@ -395,6 +433,10 @@ class CardResponse(PublicCardResponse):
     assigned_to_id: uuid.UUID | None
     version: int
     is_archived: bool
+    estimate: int | None
+    parent_id: uuid.UUID | None
+    sprint_id: uuid.UUID | None
+    in_backlog: bool
     counts: CardCountsResponse | None  # null: not loaded
 
     @classmethod
@@ -405,12 +447,19 @@ class CardResponse(PublicCardResponse):
             assigned_to_id=dto.assigned_to_id.value if dto.assigned_to_id else None,
             version=dto.version,
             is_archived=dto.is_archived,
+            estimate=dto.estimate,
+            parent_id=dto.parent_id.value if dto.parent_id else None,
+            sprint_id=dto.sprint_id.value if dto.sprint_id else None,
+            in_backlog=dto.in_backlog,
             counts=(
                 CardCountsResponse(
                     comments=dto.counts.comments,
                     attachments=dto.counts.attachments,
                     checklist_total=dto.counts.checklist_total,
                     checklist_done=dto.counts.checklist_done,
+                    subtasks_total=dto.counts.subtasks_total,
+                    subtasks_done=dto.counts.subtasks_done,
+                    blocked_by=dto.counts.blocked_by,
                 )
                 if dto.counts
                 else None
@@ -421,6 +470,8 @@ class CardResponse(PublicCardResponse):
 class ListResponse(Schema):
     id: uuid.UUID
     title: str
+    category: ListCategory
+    card_limit: int | None
     cards: list[CardResponse]
 
     @classmethod
@@ -428,6 +479,8 @@ class ListResponse(Schema):
         return cls(
             id=dto.id.value,
             title=dto.title,
+            category=dto.category,
+            card_limit=dto.card_limit,
             cards=[CardResponse.from_dto(card) for card in dto.cards],
         )
 
@@ -446,12 +499,128 @@ class PublicListResponse(Schema):
         )
 
 
+class CardBriefResponse(Schema):
+    id: uuid.UUID
+    number: int
+    title: str
+    type: CardType
+    is_completed: bool
+
+    @classmethod
+    def from_dto(cls, dto: CardBriefResultDTO) -> CardBriefResponse:
+        return cls(
+            id=dto.id.value,
+            number=dto.number,
+            title=dto.title,
+            type=dto.type,
+            is_completed=dto.is_completed,
+        )
+
+
+class CardLinkResponse(Schema):
+    id: uuid.UUID
+    kind: LinkKind
+    is_source: bool
+    card: CardBriefResponse
+
+    @classmethod
+    def from_dto(cls, dto: CardLinkResultDTO) -> CardLinkResponse:
+        return cls(
+            id=dto.id.value,
+            kind=dto.kind,
+            is_source=dto.is_source,
+            card=CardBriefResponse.from_dto(dto.card),
+        )
+
+
+class LinkCardsRequest(Schema):
+    kind: LinkKind
+    target_id: uuid.UUID
+
+    def to_dto(self, user_id: UserID, card_id: uuid.UUID) -> LinkCardsCommand:
+        return LinkCardsCommand(
+            user_id=user_id,
+            kind=self.kind,
+            source_id=CardID(card_id),
+            target_id=CardID(self.target_id),
+        )
+
+
+class PlanCardRequest(Schema):
+    """Without a sprint and not in the backlog the card is simply on the board."""
+
+    sprint_id: uuid.UUID | None
+    in_backlog: bool = False
+    position: Annotated[int, Field(ge=0)] | None = None
+
+    def to_dto(self, user_id: UserID, card_id: uuid.UUID) -> PlanCardCommand:
+        return PlanCardCommand(
+            user_id=user_id,
+            card_id=CardID(card_id),
+            sprint_id=SprintID(self.sprint_id) if self.sprint_id else None,
+            in_backlog=self.in_backlog,
+            position=self.position,
+        )
+
+
+class CreateSprintRequest(Schema):
+    name: Title
+
+
+class EditSprintRequest(Schema):
+    name: Title
+    goal: str = Field(max_length=1000)
+    start_date: date | None
+    end_date: date | None
+
+    @model_validator(mode="after")
+    def _ends_after_start(self) -> Self:
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("The sprint ends before it starts")
+        return self
+
+    def to_dto(self, user_id: UserID, sprint_id: uuid.UUID) -> EditSprintCommand:
+        return EditSprintCommand(
+            user_id=user_id,
+            sprint_id=SprintID(sprint_id),
+            name=self.name,
+            goal=self.goal,
+            start_date=self.start_date,
+            end_date=self.end_date,
+        )
+
+
+class CompleteSprintRequest(Schema):
+    move_open_to: uuid.UUID | None  # null: the backlog
+
+
+class SprintResponse(Schema):
+    id: uuid.UUID
+    name: str
+    goal: str
+    start_date: date | None
+    end_date: date | None
+    status: SprintStatus
+
+    @classmethod
+    def from_dto(cls, dto: SprintResultDTO) -> SprintResponse:
+        return cls(
+            id=dto.id.value,
+            name=dto.name,
+            goal=dto.goal,
+            start_date=dto.start_date,
+            end_date=dto.end_date,
+            status=dto.status,
+        )
+
+
 class CardFilterBody(Schema):
     text: str = Field(default="", max_length=255)
     assignee_ids: list[uuid.UUID] = Field(default=[], max_length=100)
     label_ids: list[uuid.UUID] = Field(default=[], max_length=100)
     types: list[CardType] = Field(default=[], max_length=10)
     priorities: list[CardPriority] = Field(default=[], max_length=10)
+    parent_ids: list[uuid.UUID] = Field(default=[], max_length=100)
     due: DueFilter | None = None
 
 
@@ -471,6 +640,7 @@ class SaveViewRequest(Schema):
                 label_ids=tuple(LabelID(id) for id in wanted.label_ids),
                 types=tuple(wanted.types),
                 priorities=tuple(wanted.priorities),
+                parent_ids=tuple(CardID(id) for id in wanted.parent_ids),
                 due=wanted.due,
             ),
         )
@@ -493,6 +663,7 @@ class ViewResponse(Schema):
                 label_ids=[id.value for id in wanted.label_ids],
                 types=list(wanted.types),
                 priorities=list(wanted.priorities),
+                parent_ids=[id.value for id in wanted.parent_ids],
                 due=wanted.due,
             ),
         )
@@ -521,6 +692,8 @@ class BoardDetailResponse(BoardResponse):
     right: Right
     people: list[BoardPersonResponse]
     views: list[ViewResponse]
+    sprints: list[SprintResponse]
+    epics: list[CardBriefResponse]
 
     @classmethod
     def from_detail(cls, dto: BoardDetailResultDTO) -> BoardDetailResponse:
@@ -531,6 +704,8 @@ class BoardDetailResponse(BoardResponse):
             right=_right(dto.right),
             people=[BoardPersonResponse.from_person(person) for person in dto.people],
             views=[ViewResponse.from_dto(view) for view in dto.views],
+            sprints=[SprintResponse.from_dto(sprint) for sprint in dto.sprints],
+            epics=[CardBriefResponse.from_dto(card) for card in dto.epics],
         )
 
 
@@ -634,6 +809,9 @@ class CardDetailResponse(CardResponse):
     attachments: list[AttachmentResponse]
     activity: list[ActivityResponse]
     is_watching: bool
+    parent: CardBriefResponse | None
+    children: list[CardBriefResponse]
+    links: list[CardLinkResponse]
     people: list[UserSummaryResponse]
 
     @classmethod
@@ -645,5 +823,8 @@ class CardDetailResponse(CardResponse):
             attachments=[AttachmentResponse.from_dto(i) for i in dto.attachments],
             activity=[ActivityResponse.from_dto(item) for item in dto.activity],
             is_watching=dto.is_watching,
+            parent=CardBriefResponse.from_dto(dto.parent) if dto.parent else None,
+            children=[CardBriefResponse.from_dto(card) for card in dto.children],
+            links=[CardLinkResponse.from_dto(link) for link in dto.links],
             people=[UserSummaryResponse.from_dto(user) for user in dto.people],
         )

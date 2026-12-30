@@ -1,14 +1,16 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     UUID,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -62,6 +64,8 @@ class ListORM(BaseORM):
     )
     title: Mapped[str]
     position: Mapped[int] = mapped_column(Integer)
+    category: Mapped[str] = mapped_column(String(16))
+    card_limit: Mapped[int | None] = mapped_column(Integer)
 
 
 class LabelORM(BaseORM):
@@ -111,10 +115,57 @@ class CardORM(BaseORM):
     # The due date people have been reminded of.
     reminded_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     is_completed: Mapped[bool]
+    estimate: Mapped[int | None] = mapped_column(Integer)
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("cards.id", ondelete="SET NULL"), index=True
+    )
+    sprint_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("sprints.id", ondelete="SET NULL"), index=True
+    )
+    in_backlog: Mapped[bool]
+    rank: Mapped[int] = mapped_column(Integer)
     version: Mapped[int] = mapped_column(Integer)
 
     labels: Mapped[list[CardLabelORM]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class SprintORM(BaseORM):
+    __tablename__ = "sprints"
+    __table_args__ = (
+        Index(
+            "uq_sprints_active_board",
+            "board_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    board_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("boards.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str]
+    goal: Mapped[str] = mapped_column(Text)
+    start_date: Mapped[date | None]
+    end_date: Mapped[date | None]
+    status: Mapped[str] = mapped_column(String(16))
+    started_at: Mapped[datetime | None]
+    completed_at: Mapped[datetime | None]
+
+
+class CardLinkORM(BaseORM):
+    __tablename__ = "card_links"
+    __table_args__ = (UniqueConstraint("source_id", "target_id", "kind"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("cards.id", ondelete="CASCADE")
+    )
+    target_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("cards.id", ondelete="CASCADE"), index=True
     )
 
 

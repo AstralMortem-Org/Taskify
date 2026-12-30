@@ -1,6 +1,6 @@
 import secrets
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from boards.domain.enums import (
@@ -10,6 +10,9 @@ from boards.domain.enums import (
     CardPriority,
     CardType,
     DueFilter,
+    LinkKind,
+    ListCategory,
+    SprintStatus,
 )
 from boards.domain.ids import (
     ActivityID,
@@ -19,7 +22,9 @@ from boards.domain.ids import (
     ChecklistItemID,
     CommentID,
     LabelID,
+    LinkID,
     ListID,
+    SprintID,
     ViewID,
 )
 from boards.domain.keys import key_from_title
@@ -133,13 +138,24 @@ class BoardList(IDEntity[ListID]):
     board_id: BoardID
     title: str
     position: int
+    category: ListCategory = ListCategory.TODO
+    # How many cards should be here at most. Shown, not enforced.
+    card_limit: int | None = None
 
     @classmethod
     def create(cls, *, board_id: BoardID, title: str, position: int) -> BoardList:
         return cls(id=ListID(), board_id=board_id, title=title, position=position)
 
-    def rename(self, title: str) -> None:
+    @property
+    def is_done(self) -> bool:
+        return self.category is ListCategory.DONE
+
+    def edit(
+        self, *, title: str, category: ListCategory, card_limit: int | None
+    ) -> None:
         self.title = title
+        self.category = category
+        self.card_limit = card_limit
 
 
 @dataclass(slots=True, eq=False)
@@ -170,6 +186,8 @@ class CardFields:
     due_date: datetime | None
     is_completed: bool
     label_ids: frozenset[LabelID]
+    estimate: int | None  # story points
+    parent_id: CardID | None
 
 
 @dataclass(slots=True, eq=False)
@@ -186,6 +204,13 @@ class Card(IDEntity[CardID]):
     due_date: datetime | None = None
     is_completed: bool = False
     label_ids: frozenset[LabelID] = frozenset()
+    estimate: int | None = None
+    parent_id: CardID | None = None
+    # Without a sprint a card is in the backlog or simply on the board.
+    sprint_id: SprintID | None = None
+    in_backlog: bool = False
+    # Order among the cards of the same sprint, or of the backlog.
+    rank: int = 0
     # Off the board, but still there to be found and restored.
     archived_at: datetime | None = None
     # Grows with every edit, so a save based on an outdated copy can be refused.
@@ -196,16 +221,26 @@ class Card(IDEntity[CardID]):
         cls,
         *,
         board_id: BoardID,
-        list_id: ListID,
+        board_list: BoardList,
         number: int,
         title: str,
         position: int,
         description: str = "",
+        type: CardType = CardType.TASK,
+        parent_id: CardID | None = None,
+        sprint_id: SprintID | None = None,
+        in_backlog: bool = False,
     ) -> Card:
         return cls(
             id=CardID(),
             board_id=board_id,
-            list_id=list_id,
+            list_id=board_list.id,
+            is_completed=board_list.is_done,
+            type=type,
+            parent_id=parent_id,
+            sprint_id=sprint_id,
+            in_backlog=in_backlog,
+            rank=number,  # after all others, as ranks never exceed the numbers
             number=number,
             title=title,
             description=description,
@@ -232,8 +267,17 @@ class Card(IDEntity[CardID]):
             self.version += 1
         return changed
 
-    def move_to(self, list_id: ListID) -> None:
-        self.list_id = list_id
+    def move(self, source: BoardList | None, target: BoardList) -> None:
+        """Entering a "done" list completes the card, leaving one reopens it."""
+        self.list_id = target.id
+        was_done = source is not None and source.is_done
+        if was_done != target.is_done and self.is_completed != target.is_done:
+            self.is_completed = target.is_done
+            self.version += 1
+
+    def plan(self, sprint_id: SprintID | None, *, in_backlog: bool = False) -> None:
+        self.sprint_id = sprint_id
+        self.in_backlog = in_backlog and sprint_id is None
 
     def archive(self) -> None:
         self.archived_at = clock.now()
@@ -252,6 +296,7 @@ class CardFilter:
     label_ids: tuple[LabelID, ...] = ()
     types: tuple[CardType, ...] = ()
     priorities: tuple[CardPriority, ...] = ()
+    parent_ids: tuple[CardID, ...] = ()
     due: DueFilter | None = None
 
 
@@ -371,3 +416,48 @@ class Activity(IDEntity[ActivityID]):
             data={"card_number": card.number, "card_title": card.title, **data},
             created_at=clock.now(),
         )
+
+
+@dataclass(slots=True, eq=False)
+class Sprint(IDEntity[SprintID]):
+    board_id: BoardID
+    name: str
+    goal: str = ""
+    start_date: date | None = None
+    end_date: date | None = None
+    status: SprintStatus = SprintStatus.PLANNED
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+
+    @classmethod
+    def create(cls, *, board_id: BoardID, name: str) -> Sprint:
+        return cls(id=SprintID(), board_id=board_id, name=name)
+
+    def edit(
+        self, *, name: str, goal: str, start_date: date | None, end_date: date | None
+    ) -> None:
+        self.name = name
+        self.goal = goal
+        self.start_date = start_date
+        self.end_date = end_date
+
+    def start(self) -> None:
+        self.status = SprintStatus.ACTIVE
+        self.started_at = clock.now()
+
+    def complete(self) -> None:
+        self.status = SprintStatus.COMPLETED
+        self.completed_at = clock.now()
+
+
+@dataclass(slots=True, eq=False)
+class CardLink(IDEntity[LinkID]):
+    kind: LinkKind
+    source_id: CardID
+    target_id: CardID
+
+    @classmethod
+    def create(
+        cls, *, kind: LinkKind, source_id: CardID, target_id: CardID
+    ) -> CardLink:
+        return cls(id=LinkID(), kind=kind, source_id=source_id, target_id=target_id)

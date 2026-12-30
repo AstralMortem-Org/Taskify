@@ -15,7 +15,9 @@ from boards.application.exceptions import (
     ChecklistItemNotFound,
     CommentNotFound,
     LabelNotFound,
+    LinkNotFound,
     ListNotFound,
+    SprintNotFound,
 )
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.domain.entities import (
@@ -23,9 +25,11 @@ from boards.domain.entities import (
     Board,
     BoardList,
     Card,
+    CardLink,
     ChecklistItem,
     Comment,
     Label,
+    Sprint,
 )
 from boards.domain.enums import BoardRight
 from boards.domain.ids import (
@@ -35,7 +39,9 @@ from boards.domain.ids import (
     ChecklistItemID,
     CommentID,
     LabelID,
+    LinkID,
     ListID,
+    SprintID,
 )
 from users.domain.ids import UserID
 
@@ -190,3 +196,40 @@ async def get_attachment(
 def require_on_board(card: Card) -> None:
     if card.archived_at is not None:
         raise CardArchived({"card_id": str(card.id)})
+
+
+async def get_sprint(
+    uow: IBoardUnitOfWork, sprint_id: SprintID, user_id: UserID, *, lock: bool = False
+) -> tuple[Sprint, Board, list[Sprint]]:
+    """Also returns all sprints of the board, for the rules between them.
+
+    With ``lock`` nobody else changes any of them before the commit.
+    """
+    sprint = await uow.sprints.get(sprint_id)
+    board = await uow.boards.get(sprint.board_id) if sprint else None
+    if board is None or not await _allows(uow, board, user_id, BoardRight.EDIT):
+        raise SprintNotFound({"sprint_id": str(sprint_id)})
+    if lock:
+        await uow.boards.lock(board.id)
+    sprints = await uow.sprints.list_by_board(board.id)
+    return find_sprint(sprints, sprint_id), board, sprints
+
+
+def find_sprint(sprints: list[Sprint], sprint_id: SprintID) -> Sprint:
+    for sprint in sprints:
+        if sprint.id == sprint_id:
+            return sprint
+    raise SprintNotFound({"sprint_id": str(sprint_id)})
+
+
+async def get_link(
+    uow: IBoardUnitOfWork, link_id: LinkID, user_id: UserID
+) -> tuple[CardLink, Card, Card, Board]:
+    """With the cards at both ends."""
+    link = await uow.links.get(link_id)
+    source = await uow.cards.get(link.source_id) if link else None
+    target = await uow.cards.get(link.target_id) if link else None
+    found = await _find_card(uow, source, user_id, BoardRight.EDIT)
+    if link is None or target is None or found is None:
+        raise LinkNotFound({"link_id": str(link_id)})
+    return link, found[0], target, found[1]

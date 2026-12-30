@@ -1,7 +1,8 @@
 from dataclasses import dataclass
+from datetime import date
 
 from boards.domain.entities import CardFields, CardFilter
-from boards.domain.enums import BoardRole
+from boards.domain.enums import BoardRole, CardType, LinkKind, ListCategory
 from boards.domain.ids import (
     AttachmentID,
     BoardID,
@@ -9,7 +10,9 @@ from boards.domain.ids import (
     ChecklistItemID,
     CommentID,
     LabelID,
+    LinkID,
     ListID,
+    SprintID,
     ViewID,
 )
 from shared.application.commands import Command
@@ -83,10 +86,12 @@ class CreateListCommand(Command):
 
 
 @dataclass(slots=True, frozen=True)
-class RenameListCommand(Command):
+class EditListCommand(Command):
     user_id: UserID
     list_id: ListID
     title: str
+    category: ListCategory
+    card_limit: int | None
 
 
 @dataclass(slots=True, frozen=True)
@@ -107,7 +112,12 @@ class CreateCardCommand(Command):
     user_id: UserID
     list_id: ListID
     title: str
-    description: str
+    description: str = ""
+    type: CardType = CardType.TASK
+    parent_id: CardID | None = None
+    # Neither: into the active sprint if there is one, otherwise onto the board.
+    sprint_id: SprintID | None = None
+    in_backlog: bool = False
 
 
 @dataclass(slots=True, frozen=True)
@@ -242,3 +252,64 @@ class SaveViewCommand(Command):
 class DeleteViewCommand(Command):
     user_id: UserID
     view_id: ViewID
+
+
+@dataclass(slots=True, frozen=True)
+class PlanCardCommand(Command):
+    """Into a sprint, the backlog, or (neither) onto the board."""
+
+    user_id: UserID
+    card_id: CardID
+    sprint_id: SprintID | None
+    in_backlog: bool
+    position: int | None  # None: last
+
+
+@dataclass(slots=True, frozen=True)
+class CreateSprintCommand(Command):
+    user_id: UserID
+    board_id: BoardID
+    name: str
+
+
+@dataclass(slots=True, frozen=True)
+class EditSprintCommand(Command):
+    user_id: UserID
+    sprint_id: SprintID
+    name: str
+    goal: str
+    start_date: date | None
+    end_date: date | None
+
+
+@dataclass(slots=True, frozen=True)
+class StartSprintCommand(Command):
+    user_id: UserID
+    sprint_id: SprintID
+
+
+@dataclass(slots=True, frozen=True)
+class CompleteSprintCommand(Command):
+    user_id: UserID
+    sprint_id: SprintID
+    move_open_to: SprintID | None  # None: the backlog
+
+
+@dataclass(slots=True, frozen=True)
+class DeleteSprintCommand(Command):
+    user_id: UserID
+    sprint_id: SprintID
+
+
+@dataclass(slots=True, frozen=True)
+class LinkCardsCommand(Command):
+    user_id: UserID
+    kind: LinkKind
+    source_id: CardID
+    target_id: CardID
+
+
+@dataclass(slots=True, frozen=True)
+class UnlinkCardsCommand(Command):
+    user_id: UserID
+    link_id: LinkID

@@ -1,6 +1,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from boards.domain.entities import (
@@ -14,6 +14,7 @@ from boards.domain.entities import (
     Comment,
     Label,
     SavedView,
+    Sprint,
 )
 from boards.domain.enums import (
     ActivityKind,
@@ -21,6 +22,9 @@ from boards.domain.enums import (
     BoardRole,
     CardPriority,
     CardType,
+    LinkKind,
+    ListCategory,
+    SprintStatus,
 )
 from boards.domain.ids import (
     ActivityID,
@@ -30,7 +34,9 @@ from boards.domain.ids import (
     ChecklistItemID,
     CommentID,
     LabelID,
+    LinkID,
     ListID,
+    SprintID,
     ViewID,
 )
 from boards.domain.repository import CardCounts, FoundCard
@@ -131,6 +137,10 @@ class CardResultDTO(QueryResultDTO):
     due_date: datetime | None
     is_completed: bool
     is_archived: bool
+    estimate: int | None
+    parent_id: CardID | None
+    sprint_id: SprintID | None
+    in_backlog: bool
 
     @classmethod
     def from_entity(cls, card: Card, counts: CardCounts | None = None) -> CardResultDTO:
@@ -150,6 +160,60 @@ class CardResultDTO(QueryResultDTO):
             due_date=card.due_date,
             is_completed=card.is_completed,
             is_archived=card.archived_at is not None,
+            estimate=card.estimate,
+            parent_id=card.parent_id,
+            sprint_id=card.sprint_id,
+            in_backlog=card.in_backlog,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class CardBriefResultDTO(QueryResultDTO):
+    """What other cards show of a card."""
+
+    id: CardID
+    number: int
+    title: str
+    type: CardType
+    is_completed: bool
+
+    @classmethod
+    def from_entity(cls, card: Card) -> CardBriefResultDTO:
+        return cls(
+            id=card.id,
+            number=card.number,
+            title=card.title,
+            type=card.type,
+            is_completed=card.is_completed,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class CardLinkResultDTO(QueryResultDTO):
+    id: LinkID
+    kind: LinkKind
+    is_source: bool  # the card this is shown on
+    card: CardBriefResultDTO  # the one at the other end
+
+
+@dataclass(slots=True, frozen=True)
+class SprintResultDTO(QueryResultDTO):
+    id: SprintID
+    name: str
+    goal: str
+    start_date: date | None
+    end_date: date | None
+    status: SprintStatus
+
+    @classmethod
+    def from_entity(cls, sprint: Sprint) -> SprintResultDTO:
+        return cls(
+            id=sprint.id,
+            name=sprint.name,
+            goal=sprint.goal,
+            start_date=sprint.start_date,
+            end_date=sprint.end_date,
+            status=sprint.status,
         )
 
 
@@ -159,6 +223,8 @@ class ListResultDTO(QueryResultDTO):
     board_id: BoardID
     title: str
     position: int
+    category: ListCategory
+    card_limit: int | None
     cards: list[CardResultDTO]
 
     @classmethod
@@ -173,6 +239,8 @@ class ListResultDTO(QueryResultDTO):
             board_id=board_list.board_id,
             title=board_list.title,
             position=board_list.position,
+            category=board_list.category,
+            card_limit=board_list.card_limit,
             cards=[
                 CardResultDTO.from_entity(
                     card, None if counts is None else counts.get(card.id, CardCounts())
@@ -204,6 +272,8 @@ class BoardDetailResultDTO(QueryResultDTO):
     right: BoardRight  # of the user who asked
     people: list[BoardPersonResultDTO]
     views: list[ViewResultDTO]
+    sprints: list[SprintResultDTO]  # completed ones left out
+    epics: list[CardBriefResultDTO]
 
 
 @dataclass(slots=True, frozen=True)
@@ -297,6 +367,9 @@ class CardDetailResultDTO(QueryResultDTO):
     attachments: list[AttachmentResultDTO]
     activity: list[ActivityResultDTO]
     is_watching: bool  # the user who asked
+    parent: CardBriefResultDTO | None
+    children: list[CardBriefResultDTO]
+    links: list[CardLinkResultDTO]
     # Everybody named above, including people who have left the board.
     people: list[UserSummaryResultDTO]
 
@@ -343,3 +416,16 @@ class FoundCardResultDTO(QueryResultDTO):
             board_key=found.board_key,
             list_title=found.list_title,
         )
+
+
+@dataclass(slots=True, frozen=True)
+class ListCardsToPlanQuery(Query):
+    user_id: UserID
+    board_id: BoardID
+
+
+@dataclass(slots=True, frozen=True)
+class GetCardByNumberQuery(Query):
+    user_id: UserID
+    board_id: BoardID
+    number: int

@@ -3,19 +3,26 @@
 from collections.abc import Iterable
 from typing import Any
 
-from boards.domain.entities import CardFields, Label
+from boards.domain.entities import Card, CardFields, Label
 
 
 def describe_changes(
-    old: CardFields, new: CardFields, changed: Iterable[str], labels: Iterable[Label]
+    old: CardFields,
+    new: CardFields,
+    changed: Iterable[str],
+    labels: Iterable[Label],
+    parents: Iterable[Card] = (),
 ) -> list[dict[str, Any]]:
     names = {label.id: label.name for label in labels}
+    titles = {card.id: card.title for card in parents}
 
     def readable(field: str, value: Any) -> Any:
         match field:
             case "label_ids":
                 # By name: the history must still read well once a label is gone.
                 return sorted(names[id] for id in value if id in names)
+            case "parent_id":
+                return titles.get(value)
             case "assigned_to_id":
                 return str(value) if value else None
             case "due_date":

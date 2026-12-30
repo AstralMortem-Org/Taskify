@@ -9,10 +9,12 @@ from boards.application.handlers.add_checklist_item import (
 from boards.application.handlers.add_comment import AddCommentCommandHandler
 from boards.application.handlers.add_member import AddMemberCommandHandler
 from boards.application.handlers.archive_card import ArchiveCardCommandHandler
+from boards.application.handlers.complete_sprint import CompleteSprintCommandHandler
 from boards.application.handlers.create_board import CreateBoardCommandHandler
 from boards.application.handlers.create_card import CreateCardCommandHandler
 from boards.application.handlers.create_label import CreateLabelCommandHandler
 from boards.application.handlers.create_list import CreateListCommandHandler
+from boards.application.handlers.create_sprint import CreateSprintCommandHandler
 from boards.application.handlers.delete_attachment import DeleteAttachmentCommandHandler
 from boards.application.handlers.delete_board import DeleteBoardCommandHandler
 from boards.application.handlers.delete_card import DeleteCardCommandHandler
@@ -22,6 +24,7 @@ from boards.application.handlers.delete_checklist_item import (
 from boards.application.handlers.delete_comment import DeleteCommentCommandHandler
 from boards.application.handlers.delete_label import DeleteLabelCommandHandler
 from boards.application.handlers.delete_list import DeleteListCommandHandler
+from boards.application.handlers.delete_sprint import DeleteSprintCommandHandler
 from boards.application.handlers.delete_view import DeleteViewCommandHandler
 from boards.application.handlers.edit_board import EditBoardCommandHandler
 from boards.application.handlers.edit_card import EditCardCommandHandler
@@ -30,26 +33,33 @@ from boards.application.handlers.edit_checklist_item import (
 )
 from boards.application.handlers.edit_comment import EditCommentCommandHandler
 from boards.application.handlers.edit_label import EditLabelCommandHandler
+from boards.application.handlers.edit_list import EditListCommandHandler
+from boards.application.handlers.edit_sprint import EditSprintCommandHandler
 from boards.application.handlers.get_attachment_url import GetAttachmentUrlQueryHandler
 from boards.application.handlers.get_board import GetBoardQueryHandler
 from boards.application.handlers.get_card import GetCardQueryHandler
+from boards.application.handlers.get_card_by_number import GetCardByNumberQueryHandler
 from boards.application.handlers.get_event_topics import GetEventTopicsQueryHandler
 from boards.application.handlers.get_public_board import GetPublicBoardQueryHandler
+from boards.application.handlers.link_cards import LinkCardsCommandHandler
 from boards.application.handlers.list_archived_cards import (
     ListArchivedCardsQueryHandler,
 )
 from boards.application.handlers.list_boards import ListBoardsQueryHandler
+from boards.application.handlers.list_cards_to_plan import ListCardsToPlanQueryHandler
 from boards.application.handlers.move_board import MoveBoardCommandHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
 from boards.application.handlers.move_list import MoveListCommandHandler
+from boards.application.handlers.plan_card import PlanCardCommandHandler
 from boards.application.handlers.remind_due_cards import RemindDueCardsCommandHandler
 from boards.application.handlers.remove_member import RemoveMemberCommandHandler
-from boards.application.handlers.rename_list import RenameListCommandHandler
 from boards.application.handlers.save_view import SaveViewCommandHandler
 from boards.application.handlers.search_cards import SearchCardsQueryHandler
 from boards.application.handlers.set_board_visibility import (
     SetBoardVisibilityCommandHandler,
 )
+from boards.application.handlers.start_sprint import StartSprintCommandHandler
+from boards.application.handlers.unlink_cards import UnlinkCardsCommandHandler
 from boards.application.handlers.watch_card import WatchCardCommandHandler
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.infrastructure.uow import SABoardUnitOfWork
@@ -139,12 +149,12 @@ CreateListCommandHandlerDep = Annotated[
 ]
 
 
-async def rename_list_command_handler(uow: UOWDep):
-    return RenameListCommandHandler(uow)
+async def edit_list_command_handler(uow: UOWDep):
+    return EditListCommandHandler(uow)
 
 
-RenameListCommandHandlerDep = Annotated[
-    RenameListCommandHandler, Depends(rename_list_command_handler)
+EditListCommandHandlerDep = Annotated[
+    EditListCommandHandler, Depends(edit_list_command_handler)
 ]
 
 
@@ -422,4 +432,94 @@ async def delete_view_command_handler(uow: UOWDep):
 
 DeleteViewCommandHandlerDep = Annotated[
     DeleteViewCommandHandler, Depends(delete_view_command_handler)
+]
+
+
+async def list_cards_to_plan_query_handler(uow: UOWDep):
+    return ListCardsToPlanQueryHandler(uow)
+
+
+ListCardsToPlanQueryHandlerDep = Annotated[
+    ListCardsToPlanQueryHandler, Depends(list_cards_to_plan_query_handler)
+]
+
+
+async def get_card_by_number_query_handler(uow: UOWDep):
+    return GetCardByNumberQueryHandler(uow)
+
+
+GetCardByNumberQueryHandlerDep = Annotated[
+    GetCardByNumberQueryHandler, Depends(get_card_by_number_query_handler)
+]
+
+
+async def create_sprint_command_handler(uow: UOWDep):
+    return CreateSprintCommandHandler(uow)
+
+
+CreateSprintCommandHandlerDep = Annotated[
+    CreateSprintCommandHandler, Depends(create_sprint_command_handler)
+]
+
+
+async def edit_sprint_command_handler(uow: UOWDep):
+    return EditSprintCommandHandler(uow)
+
+
+EditSprintCommandHandlerDep = Annotated[
+    EditSprintCommandHandler, Depends(edit_sprint_command_handler)
+]
+
+
+async def start_sprint_command_handler(uow: UOWDep):
+    return StartSprintCommandHandler(uow)
+
+
+StartSprintCommandHandlerDep = Annotated[
+    StartSprintCommandHandler, Depends(start_sprint_command_handler)
+]
+
+
+async def complete_sprint_command_handler(uow: UOWDep):
+    return CompleteSprintCommandHandler(uow)
+
+
+CompleteSprintCommandHandlerDep = Annotated[
+    CompleteSprintCommandHandler, Depends(complete_sprint_command_handler)
+]
+
+
+async def delete_sprint_command_handler(uow: UOWDep):
+    return DeleteSprintCommandHandler(uow)
+
+
+DeleteSprintCommandHandlerDep = Annotated[
+    DeleteSprintCommandHandler, Depends(delete_sprint_command_handler)
+]
+
+
+async def plan_card_command_handler(uow: UOWDep):
+    return PlanCardCommandHandler(uow)
+
+
+PlanCardCommandHandlerDep = Annotated[
+    PlanCardCommandHandler, Depends(plan_card_command_handler)
+]
+
+
+async def link_cards_command_handler(uow: UOWDep):
+    return LinkCardsCommandHandler(uow)
+
+
+LinkCardsCommandHandlerDep = Annotated[
+    LinkCardsCommandHandler, Depends(link_cards_command_handler)
+]
+
+
+async def unlink_cards_command_handler(uow: UOWDep):
+    return UnlinkCardsCommandHandler(uow)
+
+
+UnlinkCardsCommandHandlerDep = Annotated[
+    UnlinkCardsCommandHandler, Depends(unlink_cards_command_handler)
 ]

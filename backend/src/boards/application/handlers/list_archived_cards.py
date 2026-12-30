@@ -16,5 +16,5 @@ class ListArchivedCardsQueryHandler(
             board = await access.get_board(
                 self._uow, query.board_id, query.user_id, BoardRight.VIEW
             )
-            cards = await self._uow.cards.list_archived(board_id=board.id)
+            cards = await self._uow.cards.list_archived(board.id)
         return [CardResultDTO.from_entity(card) for card in cards]

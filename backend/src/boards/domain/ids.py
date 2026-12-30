@@ -46,3 +46,13 @@ class AttachmentID(UuidVO):
 @dataclass(slots=True, frozen=True)
 class ActivityID(UuidVO):
     pass
+
+
+@dataclass(slots=True, frozen=True)
+class SprintID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
+class LinkID(UuidVO):
+    pass

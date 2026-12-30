@@ -3,13 +3,15 @@ from boards.application.ports.uow import IBoardUnitOfWork
 from boards.application.queries import (
     ActivityResultDTO,
     AttachmentResultDTO,
+    CardBriefResultDTO,
     CardDetailResultDTO,
+    CardLinkResultDTO,
     CardResultDTO,
     ChecklistItemResultDTO,
     CommentResultDTO,
     GetCardQuery,
 )
-from boards.domain.enums import BoardRight
+from boards.domain.enums import BoardRight, LinkKind
 from boards.domain.repository import CardCounts
 from shared.application.handlers import QueryHandler
 from users.application.ports.uow import IUserUnitOfWork
@@ -33,6 +35,18 @@ class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
             comments = await self._uow.comments.list_by_card(card.id)
             attachments = await self._uow.attachments.list_by_card(card.id)
             watchers = await self._uow.watchers.list_by_card(card.id)
+            children = await self._uow.cards.list_children(card.id)
+            links = await self._uow.links.list_by_card(card.id)
+            related = {
+                other.id: CardBriefResultDTO.from_entity(other)
+                for other in await self._uow.cards.list_by_ids(
+                    {
+                        *(link.source_id for link in links),
+                        *(link.target_id for link in links),
+                        *([card.parent_id] if card.parent_id else []),
+                    }
+                )
+            }
             activity = await self._uow.activities.list_by_card(card.id, ACTIVITY_LIMIT)
         user_ids = (
             {comment.author_id for comment in comments}
@@ -46,6 +60,14 @@ class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
             attachments=len(attachments),
             checklist_total=len(checklist),
             checklist_done=sum(item.is_done for item in checklist),
+            subtasks_total=len(children),
+            subtasks_done=sum(item.is_completed for item in children),
+            blocked_by=sum(
+                link.kind is LinkKind.BLOCKS
+                and link.target_id == card.id
+                and not related[link.source_id].is_completed
+                for link in links
+            ),
         )
         return CardDetailResultDTO(
             card=CardResultDTO.from_entity(card, counts),
@@ -53,6 +75,19 @@ class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
             comments=[CommentResultDTO.from_entity(item) for item in comments],
             attachments=[AttachmentResultDTO.from_entity(item) for item in attachments],
             activity=[ActivityResultDTO.from_entity(item) for item in activity],
+            parent=related.get(card.parent_id) if card.parent_id else None,
+            children=[CardBriefResultDTO.from_entity(item) for item in children],
+            links=[
+                CardLinkResultDTO(
+                    id=link.id,
+                    kind=link.kind,
+                    is_source=link.source_id == card.id,
+                    card=related[
+                        link.target_id if link.source_id == card.id else link.source_id
+                    ],
+                )
+                for link in links
+            ],
             is_watching=query.user_id in watchers,
             people=[UserSummaryResultDTO.from_entity(user) for user in people],
         )
