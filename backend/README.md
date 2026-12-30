@@ -1,0 +1,154 @@
+# Taskify backend
+
+A **FastAPI** service: domain-first modules, clean
+architecture + CQRS, async SQLAlchemy/PostgreSQL, Redis, Celery, and full
+observability (structlog JSON logs, Prometheus, OpenTelemetry → Tempo,
+GlitchTip, Pyroscope) wired to the shared Grafana stack. Production runs under
+**gunicorn with uvicorn workers**.
+
+Modules: `users` (accounts, sessions, GitHub sign-in, profile, avatars), `boards`
+(boards, members, columns, cards), `files` (admin uploads) and `health`
+(liveness/readiness). Copy the shape of `users` for every new module.
+
+| Doc | What it covers |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, layers, request/task flow, where new code goes |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Deploying, scaling workers and pools, migrations, observability, CI |
+| [CLAUDE.md](CLAUDE.md) | Rules for AI-assisted work + the `.claude/skills` index |
+| [tests/README.md](tests/README.md) | Test layout, fakes and factories |
+
+## Requirements
+
+- [uv](https://docs.astral.sh/uv/) (installs Python **3.14**, pinned in `.python-version`)
+- Docker + Docker Compose (Postgres, Redis, the full stack)
+- Optional: the shared observability stack's `observability` Docker network
+  (`docker network create observability` if it doesn't exist — compose joins it)
+
+## Quick start
+
+```bash
+make env                 # cp env.example .env — then edit it
+make dev                 # fresh .venv with dev dependencies
+make pre-commit          # install git hooks (ruff, mypy, import-linter, env check)
+```
+
+**Everything in Docker** (API with reload + Celery worker + Postgres + Redis):
+
+```bash
+make docker-up           # .build/docker-compose.dev.yml
+make migrate-up          # or: docker compose -f .build/docker-compose.dev.yml exec api alembic upgrade head
+open http://localhost:8000/docs
+```
+
+**API on the host** (only Postgres/Redis in Docker): set `DATABASE__URL` /
+`CACHE__REDIS_URL` in `.env` to `localhost`, then:
+
+```bash
+docker compose -f .build/docker-compose.dev.yml up -d postgres redis
+make migrate-up
+make run                 # uvicorn --reload on :8000
+make worker              # Celery worker (another terminal)
+make serve               # or: the prod server (gunicorn, WEB_CONCURRENCY workers)
+```
+
+Smoke test:
+
+```bash
+curl localhost:8000/health        # {"status":"ok"}
+curl localhost:8000/ready         # database + cache reachability
+curl -X POST localhost:8000/api/v1/auth/register -H 'content-type: application/json' \
+  -d '{"email":"a@example.com","password":"Secret123!","username":"a"}'
+```
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `make env` | Create `.env` from `env.example` if missing |
+| `make dev` / `make prod` | Recreate `.venv` with / without dev dependencies |
+| `make run` | Dev server: `uvicorn main:app --reload` |
+| `make serve` | Prod server locally: `gunicorn` (reads `gunicorn.conf.py`) |
+| `make worker` | Celery worker (`worker:worker`) |
+| `make test` / `make coverage` | Tests / tests + coverage report (`htmlcov/`) |
+| `make lint` | ruff, format check, mypy, import-linter, env.example check |
+| `make ruff` | `ruff check --fix` |
+| `make migrate-new m="msg"` | Autogenerate a migration |
+| `make migrate-up` / `make migrate-down` | `alembic upgrade head` / `downgrade -1` |
+| `make docker-up` / `make docker-down` | Dev compose stack |
+| `make check-env` | Fail if `env.example` and `Config` drift apart |
+
+Single test: `uv run pytest tests/users/application/handlers/test_login.py::TestHandle`.
+
+## Configuration
+
+All settings are environment variables read by `pydantic-settings` into
+`src/shared/infrastructure/config.py`, grouped by prefix with `__` as the
+nested delimiter:
+
+| Prefix | Covers |
+|---|---|
+| `ENV` | `dev` / `test` / `prod` (prod hides `/docs` and requires a 32+ byte `JWT__SECRET_KEY`) |
+| `APP__` | Thread pool for blocking work |
+| `DATABASE__` | URL, pool size/overflow/timeout/recycle, asyncpg timeouts, Celery pool |
+| `CACHE__` | Redis URL and connection pool |
+| `CELERY__` | Broker / result backend |
+| `HTTP__` | Shared outbound httpx client |
+| `JWT__` | Token secret/lifetimes |
+| `OAUTH__` | GitHub sign-in (disabled while `GITHUB_CLIENT_ID` is empty) |
+| `CORS__` | Browser origins |
+| `STORAGE__` | S3 / MinIO (disabled while `BUCKET` is empty) |
+| `OBSERVABILITY__` | Service name, log level/format, OTLP, sampling, metrics, Sentry, Pyroscope |
+
+Server-level variables (`PORT`, `WEB_CONCURRENCY`, `FORWARDED_ALLOW_IPS`,
+`GUNICORN_MAX_REQUESTS`, `PROMETHEUS_MULTIPROC_DIR`) are read by
+`gunicorn.conf.py` and compose. **`env.example` documents every variable** with
+its default and is kept complete by `scripts/check_env_example.py` (pre-commit +
+CI).
+
+## Project layout
+
+```
+backend/
+  src/
+    main.py  worker.py   # composition roots: FastAPI app, Celery app
+    migrations/          # Alembic
+    shared/              # kernel: bases, ports, config, container, db, observability, app factory
+    users/  boards/  files/  health/  # modules: domain / application / infrastructure / presentation
+  tests/                 # mirrors src/ + fakes/ and factories/
+  scripts/               # check_env_example.py
+  .build/                # Dockerfile (dev/prod targets), compose dev|test, alloy agent config
+  gunicorn.conf.py  alembic.ini  env.example  pyproject.toml
+```
+
+Details in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Endpoints
+
+| Method | Path | Auth |
+|---|---|---|
+| GET | `/health` | — liveness |
+| GET | `/ready` | — 503 unless Postgres and Redis answer |
+| GET | `/metrics` | — Prometheus (excluded from docs) |
+| POST | `/api/v1/auth/register` · `/login` · `/refresh` · `/logout` | — |
+| GET / PATCH | `/api/v1/auth/me` | Bearer |
+| POST | `/api/v1/auth/change-password` | Bearer |
+| PUT | `/api/v1/auth/me/avatar` (multipart) | Bearer |
+| POST | `/api/v1/auth/password-reset/request` · `/password-reset/confirm` | — |
+| GET / POST | `/api/v1/auth/oauth/github/authorize` · `/oauth/github/callback` | — |
+| DELETE | `/api/v1/auth/oauth/accounts/{id}` | Bearer |
+| GET | `/api/v1/users?search=` | Bearer |
+| GET | `/api/v1/users/{id}/avatar` | — redirects to storage |
+| GET / POST | `/api/v1/boards` | Bearer |
+| GET / PUT / DELETE | `/api/v1/boards/{id}` | member / member / owner |
+| PUT | `/api/v1/boards/{id}/visibility` | owner |
+| PUT / DELETE | `/api/v1/boards/{id}/members/{user_id}` | owner |
+| GET | `/api/v1/boards/public/{hash}` | — read-only, no people in it |
+| POST | `/api/v1/boards/{id}/lists` · `/lists/{id}/move` · `/lists/{id}/cards` | member |
+| PUT / DELETE | `/api/v1/lists/{id}` · `/api/v1/cards/{id}` | member / owner |
+| POST | `/api/v1/cards/{id}/move` | member |
+| PUT | `/api/v1/files/{key}` (multipart) | admin |
+
+"Member" includes the owner. Boards somebody has no access to answer 404, not 403.
+
+Interactive docs at `/docs` outside prod. Errors share one shape:
+`{"error": {"code": "<snake_case_code>", "extra": {...}}}`.

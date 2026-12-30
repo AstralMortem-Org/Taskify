@@ -1,0 +1,98 @@
+name: backend-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    env_file:
+      - ../.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ..
+      dockerfile: .build/Dockerfile
+      target: dev
+    command: >
+      uvicorn main:app
+      --host 0.0.0.0 --port 8000 --reload --no-access-log
+    env_file:
+      - ../.env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../src:/app/src
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      OBSERVABILITY__SERVICE_NAME: backend-api   # traces/profiles match the logs' service label
+    labels:
+      observability.enable: "true"
+      observability.service: "backend-api"
+      observability.env: "dev"
+      observability.metrics.port: "8000"
+      observability.metrics.path: "/metrics"
+    networks:
+      - default
+      - observability
+
+  celery:
+    build:
+      context: ..
+      dockerfile: .build/Dockerfile
+      target: dev
+    command: celery -A worker:worker worker -l info
+    env_file:
+      - ../.env
+    volumes:
+      - ../src:/app/src
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      OBSERVABILITY__SERVICE_NAME: backend-celery   # traces/profiles match the logs' service label
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+    tmpfs:
+      - /tmp/prometheus:mode=01777
+    labels:
+      observability.enable: "true"
+      observability.service: "backend-celery"
+      observability.env: "dev"
+      observability.metrics.port: "9100"
+      observability.metrics.path: "/metrics"
+    networks:
+      - default
+      - observability
+
+volumes:
+  postgres-data:
+  redis-data:
+
+networks:
+  observability:
+    external: true
+    name: observability

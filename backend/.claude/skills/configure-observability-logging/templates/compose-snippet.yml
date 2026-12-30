@@ -1,0 +1,38 @@
+# Add your service to its own docker-compose.yml and join the shared external
+# `observability` network. Replace my-service / 8000 as needed.
+services:
+  web:
+    build: .
+    container_name: my-service
+    ports:
+      - "8000:8000"
+    environment:
+      OTEL_SERVICE_NAME: my-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=dev
+      # Only traces go over OTLP. Metrics are scraped from /metrics; logs go to
+      # stdout as JSON and are collected by Alloy's Docker source.
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      ENVIRONMENT: dev
+      # Optional: CPU profiles -> Alloy -> Pyroscope.
+      PYROSCOPE_SERVER_ADDRESS: http://alloy:4040
+      # Optional: errors -> GlitchTip. Copy the DSN from the GlitchTip project settings.
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    labels:
+      observability.enable: "true"
+      observability.service: "my-service"
+      observability.env: "dev"
+      # Let Alloy scrape Prometheus metrics from this container.
+      observability.metrics.port: "8000"
+      observability.metrics.path: "/metrics"
+    restart: unless-stopped
+    networks:
+      - observability
+
+networks:
+  observability:
+    external: true
+    name: observability

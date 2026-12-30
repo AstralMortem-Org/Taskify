@@ -1,0 +1,18 @@
+from dataclasses import dataclass
+
+from shared.domain.value_objects import UuidVO
+
+
+@dataclass(slots=True, frozen=True)
+class BoardID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
+class ListID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
+class CardID(UuidVO):
+    pass

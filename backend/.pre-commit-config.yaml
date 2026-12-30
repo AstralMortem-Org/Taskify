@@ -1,0 +1,75 @@
+fail_fast: false
+
+default_language_version:
+  python: python3.14
+
+repos:
+  # Hygiene: whitespace, merge markers, oversized files and leaked keys.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        files: ^backend/
+        exclude: \.md$
+      - id: end-of-file-fixer
+        files: ^backend/
+      - id: check-yaml
+        files: ^(backend/|\.github/)
+      - id: check-toml
+        files: ^backend/
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: detect-private-key
+
+  # Ruff — lint + format. Mirrors the CI lint step: backend src tree only.
+  # Paths are anchored from the git toplevel (the monorepo root), so the
+  # `backend/` prefix is required — without it every file is skipped. Ruff
+  # discovers backend/pyproject.toml from each file's location.
+  # NOTE: keep `rev` in sync with the ruff version in backend/uv.lock so local
+  # and CI agree.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.9
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+        files: ^backend/(src|tests)/
+      - id: ruff-format
+        files: ^backend/(src|tests)/
+
+  # Typos
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.30.2
+    hooks:
+      - id: typos
+
+  # mypy — mirrors the CI lint step. Run through the project's uv environment
+  # so the pydantic plugin and first-party imports resolve exactly as in CI.
+  # Targets the src tree explicitly; filenames aren't passed so the whole tree
+  # is type-checked as a unit whenever any backend src file changes. The hook
+  # runs from the git toplevel, so cd into backend/ (where pyproject.toml and
+  # the uv env live) and anchor the trigger with the backend/ prefix.
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy (uv run, backend/src)
+        entry: bash -c 'cd backend && uv run mypy src'
+        language: system
+        pass_filenames: false
+        files: ^backend/src/.*\.py$
+
+      # Module boundaries (domain-first): contracts in pyproject.toml.
+      - id: lint-imports
+        name: import-linter (module boundaries)
+        entry: bash -c 'cd backend && PYTHONPATH=src uv run lint-imports'
+        language: system
+        pass_filenames: false
+        files: ^backend/src/.*\.py$
+
+      # env.example must document every Config field (and nothing else).
+      - id: check-env-example
+        name: env.example matches Config
+        entry: bash -c 'cd backend && PYTHONPATH=src uv run python scripts/check_env_example.py'
+        language: system
+        pass_filenames: false
+        files: ^backend/(env\.example|src/shared/infrastructure/config\.py)$

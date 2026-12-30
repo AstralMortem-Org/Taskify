@@ -1,0 +1,61 @@
+name: Deploy
+
+# One button: Actions → Deploy → Run workflow. Runs on the org self-hosted runner
+# on the dev server: builds the images there (local layer cache, no registry),
+# migrates, restarts. Needs repo/org variable APP_NAME (= new-app.sh <app>).
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to deploy
+        type: choice
+        options: [all, backend, frontend]
+        default: all
+
+# Shared with "DB migrate": one compose operation at a time.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build & deploy (${{ inputs.target }})
+    runs-on: [self-hosted, devserver]
+    timeout-minutes: 30
+    environment: production
+    env:
+      APP_NAME: ${{ vars.APP_NAME }}
+      IMAGE_TAG: ${{ github.sha }}
+      APP_DIR: /srv/apps/${{ vars.APP_NAME }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install compose file
+        run: |
+          test -f "$APP_DIR/.env" || { echo "run: sudo /srv/infra/scripts/new-app.sh $APP_NAME"; exit 1; }
+          cp .build/docker-compose.yml "$APP_DIR/docker-compose.yml"
+
+      - name: "Backend: build, migrate, restart"
+        if: inputs.target != 'frontend'
+        run: |
+          docker build --target prod -f backend/.build/Dockerfile \
+            -t "$APP_NAME/api:$IMAGE_TAG" -t "$APP_NAME/api:latest" backend
+          cd "$APP_DIR"
+          docker compose run --rm --no-deps api alembic upgrade head
+          docker compose up -d --wait --wait-timeout 120 api worker
+
+      - name: "Frontend: build, restart"
+        if: inputs.target != 'backend'
+        run: |
+          docker build --target prod -f frontend/.build/Dockerfile \
+            -t "$APP_NAME/web:$IMAGE_TAG" -t "$APP_NAME/web:latest" frontend
+          cd "$APP_DIR"
+          docker compose up -d --wait --wait-timeout 60 web
+
+      # Old SHA tags stay a week for rollbacks; the server's weekly cron prunes them.
+      - name: Prune dangling images
+        if: always()
+        run: docker image prune -f

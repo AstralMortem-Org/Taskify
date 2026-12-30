@@ -1,0 +1,50 @@
+name: Frontend CI
+
+# Lint, typecheck, static build and image build on PRs targeting the long-lived branches (or manually).
+on:
+  pull_request:
+    branches: [master, dev]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend_ci.yml"
+  workflow_dispatch:   # manual run on any branch; direct pushes are not checked
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  check:
+    name: Lint, typecheck & build
+    runs-on: [self-hosted, devserver]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24   # cached in the runner's tool cache; pnpm store persists on the server
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Build
+        run: pnpm generate
+
+      # Catches .build/Dockerfile breakage before a deploy does.
+      - name: Docker image build
+        run: docker build -f .build/Dockerfile -t frontend:ci . && docker image rm frontend:ci

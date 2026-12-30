@@ -1,0 +1,77 @@
+name: Backend CI
+
+# Lint, migrations check, tests and a prod image build on PRs targeting the
+# long-lived branches, or manually. Everything runs in the `dev` image so CI
+# matches what ships. Runs on the dev server's self-hosted runner: one job,
+# images built with the server's local layer cache.
+on:
+  pull_request:
+    branches: [master, dev]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend_ci.yml"
+  workflow_dispatch:   # manual run on any branch; direct pushes are not checked
+
+# A newer commit on the same PR supersedes an in-flight CI run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash   # -eo pipefail: a failing command before `| tee` fails the step
+    # Run compose from the build dir so `context: ..` resolves to backend/.
+    working-directory: backend/.build
+
+env:
+  COMPOSE_FILE: docker-compose.test.yml
+  RUN: docker compose run --rm --no-deps test
+
+jobs:
+  ci:
+    name: Lint, migrations, tests, image
+    runs-on: [self-hosted, devserver]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build dev image
+        run: docker build --target dev -f Dockerfile -t backend-test:ci ..
+
+      # Mirrors .pre-commit-config.yaml.
+      - run: $RUN uv run ruff check src tests
+      - run: $RUN uv run ruff format --check src tests
+      - run: $RUN uv run mypy src
+      - name: Module boundaries
+        run: $RUN uv run lint-imports
+      - name: env.example matches Config
+        run: $RUN uv run python scripts/check_env_example.py
+
+      - name: Start Postgres
+        run: docker compose up -d --wait postgres
+      # Upgrade, detect model/migration drift, then prove downgrade works.
+      - name: Migrations upgrade / check / downgrade / upgrade
+        run: >
+          docker compose run --rm test sh -c
+          "uv run alembic upgrade head && uv run alembic check
+          && uv run alembic downgrade base && uv run alembic upgrade head"
+
+      - name: pytest + coverage
+        run: >
+          $RUN sh -c "uv run coverage run -m pytest
+          && uv run coverage report --format=markdown" | tee coverage.md
+      - name: Coverage summary
+        if: always()
+        run: cat coverage.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      # Catches Dockerfile breakage before a deploy does.
+      - name: Build prod image
+        run: docker build --target prod -f Dockerfile -t backend:ci ..
+      - name: App imports as the non-root user
+        run: docker run --rm backend:ci python -c "import main"
+
+      - name: Tear down
+        if: always()
+        run: |
+          docker compose down -v --remove-orphans
+          docker image rm backend:ci || true

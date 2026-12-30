@@ -1,0 +1,46 @@
+<script setup lang="ts">
+import type { OAuthAccount } from '~/types/api'
+
+const { user } = useAuth()
+const api = useApi()
+
+async function unlink(account: OAuthAccount) {
+  await api(`/auth/oauth/accounts/${account.id}`, { method: 'DELETE' })
+  user.value!.oauth_accounts = user.value!.oauth_accounts.filter(item => item.id !== account.id)
+}
+</script>
+
+<template>
+  <div>
+    <ul class="flex flex-col gap-3">
+      <li
+        v-for="account in user?.oauth_accounts"
+        :key="account.id"
+        class="flex items-center gap-3"
+      >
+        <UIcon
+          name="i-simple-icons-github"
+          class="size-6"
+        />
+        <span class="min-w-0 flex-1 truncate">{{ account.account_email }}</span>
+        <DeleteModal
+          kind="connected account"
+          :name="account.account_email"
+          :action="() => unlink(account)"
+        >
+          <UButton
+            label="Disconnect"
+            color="error"
+            variant="ghost"
+          />
+        </DeleteModal>
+      </li>
+    </ul>
+    <p
+      v-if="!user?.oauth_accounts.length"
+      class="text-sm text-muted"
+    >
+      None. Log in with GitHub using {{ user?.email }} to connect it.
+    </p>
+  </div>
+</template>

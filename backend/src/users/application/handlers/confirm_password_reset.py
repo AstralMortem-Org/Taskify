@@ -1,0 +1,42 @@
+from shared.application.handlers import CommandHandler
+from users.application.commands import ConfirmPasswordResetCommand
+from users.application.exceptions import InvalidToken
+from users.application.ports.hasher import IHasher
+from users.application.ports.tokens import ITokens
+from users.application.ports.uow import IUserUnitOfWork
+from users.domain.entities import User
+from users.domain.enums import TokenType
+from users.domain.ids import UserID
+from users.domain.tokens import TokenPayload
+
+
+class ConfirmPasswordResetCommandHandler(
+    CommandHandler[ConfirmPasswordResetCommand, None]
+):
+    def __init__(self, uow: IUserUnitOfWork, tokens: ITokens, hasher: IHasher):
+        self._uow = uow
+        self._tokens = tokens
+        self._hasher = hasher
+
+    async def handle(self, cmd: ConfirmPasswordResetCommand) -> None:
+        payload = self._verify_token(cmd.token)
+        async with self._uow:
+            user = await self._get_user(payload.user_id)
+            user.change_password(await self._hasher.hash(cmd.new_password))
+            await self._uow.users.update(user)
+            await self._uow.commit()
+
+    def _verify_token(self, token: str) -> TokenPayload:
+        payload = self._tokens.decode(token)
+        if payload.token_type is not TokenType.PASSWORD_RESET:
+            raise InvalidToken(
+                {"token_type": payload.token_type.value},
+                msg="Password reset token required",
+            )
+        return payload
+
+    async def _get_user(self, uid: UserID) -> User:
+        user = await self._uow.users.get(uid)
+        if user is None or not user.is_active:
+            raise InvalidToken(msg="User is inactive or no longer exists")
+        return user

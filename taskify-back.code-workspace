@@ -1,10 +1,10 @@
 {
 	"folders": [
 		{
-			"path": "taskify-back"
+			"path": "backend"
 		},
 		{
-			"path": "taskify-front"
+			"path": "frontend"
 		}
 	],
 	"settings": {

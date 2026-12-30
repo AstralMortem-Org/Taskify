@@ -1,0 +1,94 @@
+# Taskify
+
+Kanban boards with members, public links and GitHub sign-in: FastAPI backend + Nuxt / Nuxt UI frontend, deployed as Docker images to the shared
+dev server (`devserver` repo): host nginx serves `/` from the `web`
+container and `/api/` from the `api` container, both behind Cloudflare.
+
+```
+backend/     FastAPI service (see backend/README.md)
+frontend/    Nuxt 4 SPA with Nuxt UI, wired to the backend API
+.build/      docker-compose.yml deployed to /srv/apps/<app>/ on the server
+.github/     CI and deploy workflows
+```
+
+## Local development
+
+```bash
+# Backend: API on :8000 + worker + Postgres + Redis
+cd backend
+make env                 # cp env.example .env
+make docker-up
+make migrate-up
+
+# Frontend: http://localhost:3000, /api is proxied to localhost:8000
+cd frontend
+pnpm install
+pnpm dev
+```
+
+The frontend calls the API on the same origin (`/api/v1`), so there is no CORS
+setup in production. `pnpm dev` forwards `/api` to the backend via
+`nitro.devProxy` in `nuxt.config.ts`.
+
+## Frontend
+
+A client-rendered SPA (`ssr: false`), built with `pnpm generate` and served by nginx.
+
+| Path | What |
+|---|---|
+| `app/composables/useAuth.ts` | Current user, tokens (cookies), login / register / logout / refresh |
+| `app/composables/useApi.ts` | `$fetch` to the backend with the bearer token; refreshes once on 401 and retries |
+| `app/utils/api.ts` | `apiErrorMessage()` turns backend error bodies into a toast message |
+| `app/middleware/auth.ts`, `guest.ts` | `definePageMeta({ middleware: 'auth' })` for private pages, `'guest'` for login/register |
+| `app/layouts/default.vue`, `auth.vue` | App shell (top bar, board navigation) and the centered auth card; `simple.vue` is for public boards |
+| `app/composables/useBoards.ts` | The boards in the navigation and on the home page |
+| `app/composables/useBoard.ts` | The open board: members, columns, cards and their order |
+| `app/composables/useErrorToast.ts` | Runs an action and shows a toast if it fails |
+| `app/components/` | `board/` (view, column, task, members), `nav/`, `profile/` and shared pieces |
+| `app/types/api.ts` | Response types, kept by hand next to the backend schemas they mirror |
+| `app/pages/` | `/`, `/boards/:id`, `/public/:hash`, `/welcome`, `/auth/{login,signup,profile,forgot-password,forgot-password/verify,github}` |
+
+The backend has no mailer yet: the reset token is printed by the console email sender.
+Once real email is wired, link to `/auth/forgot-password/verify?token=…`, which prefills it.
+
+GitHub sign-in needs `OAUTH__GITHUB_CLIENT_ID` and `OAUTH__GITHUB_CLIENT_SECRET`; the callback URL
+of the GitHub OAuth app and `OAUTH__GITHUB_REDIRECT_URL` are both `<origin>/auth/github`.
+Avatars need object storage (`STORAGE__*`).
+
+## Workflows
+
+Every job runs on the organization's self-hosted runner on the dev server
+(labels `self-hosted, devserver`); images are built there with the local layer cache,
+no registry involved.
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| Backend CI | PR to `master`, `dev` (backend), manual | ruff, mypy, import boundaries, migrations up/down, tests, prod image build |
+| Frontend CI | PR to `master`, `dev` (frontend), manual | lint, typecheck, `pnpm generate`, image build |
+| Deploy | manual (one button), target `all` / `backend` / `frontend` | build `api`/`web` images, `alembic upgrade head`, restart `api` + `worker` / `web` |
+| DB migrate | manual | `alembic upgrade` or `downgrade` to a revision on the server |
+
+Images: `<app>/{api,web}`, tagged with the commit SHA and `latest`. Deploys and
+migrations share one concurrency group, so they never run compose at the same time.
+
+## Deployment
+
+1. On the server, create the app (ports, Postgres DB, Redis indexes, nginx vhost,
+   Grafana dashboard, `/envs/<app>.env` with every backend setting already filled):
+
+   ```bash
+   sudo /srv/infra/scripts/new-app.sh <app>          # https://<app>.<domain>
+   ```
+
+2. Errors: open `https://monitoring.<domain>/glitchtip`, create a project `<app>`,
+   paste its DSN into `/envs/<app>.env` as `OBSERVABILITY__SENTRY_DSN`.
+   Logs, metrics, traces and profiles need nothing: the containers join the
+   `observability` network and carry the `observability.*` labels (`.build/docker-compose.yml`).
+
+3. In GitHub, set the repo variable `APP_NAME` = `<app>` and create an environment
+   named `production` (add protection rules if you want approvals). No secrets needed.
+
+4. Actions → **Deploy** → Run workflow. Frontend-only or backend-only apps pick that target.
+
+Roll back on the server (SHA images are kept for a week):
+`cd /srv/apps/<app> && IMAGE_TAG=<sha> docker compose up -d api worker` (or `web`).

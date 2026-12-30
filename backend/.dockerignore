@@ -1,0 +1,34 @@
+# Build context is backend/ (compose sets context: ..).
+# Keep source AND tests (the dev/test image runs pytest); drop everything that
+# would clobber the in-image venv, bloat the context, or leak local secrets.
+
+# Virtual env — must not overwrite /app/.venv built inside the image
+.venv
+
+# Python caches / artifacts
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# VCS & editor
+.git
+.gitignore
+.idea/
+.vscode/
+
+# Local env files (never bake secrets into an image)
+.env
+
+# Docs, tooling and secrets that don't belong in any image
+docs/
+.claude/
+*.pem
+celerybeat-schedule

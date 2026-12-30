@@ -1,0 +1,78 @@
+# Per-app compose file for the dev server (devserver, see its README).
+# The Deploy workflow copies it to /srv/apps/<app>/docker-compose.yml. Variables
+# (APP_NAME, IMAGE_PREFIX, WEB_PORT, API_PORT, ...) and the backend settings come from
+# /envs/<app>.env, symlinked as /srv/apps/<app>/.env (created by new-app.sh).
+name: ${APP_NAME}
+
+x-common: &common
+  restart: unless-stopped
+  env_file: .env
+  extra_hosts:
+    - "host.docker.internal:host-gateway"   # shared Postgres/Redis on the host
+  networks: [default, observability]        # Alloy: logs, metrics, traces, profiles
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-backend: &backend
+  <<: *common
+  image: ${IMAGE_PREFIX}/api:${IMAGE_TAG:-latest}
+  tmpfs:
+    - /tmp/prometheus:mode=01777
+
+x-backend-env: &backend-env
+  OBSERVABILITY__SENTRY_RELEASE: ${IMAGE_TAG:-}
+  PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+
+services:
+  api:
+    <<: *backend
+    # Image CMD: gunicorn + uvicorn workers (backend/gunicorn.conf.py), :8000
+    environment:
+      <<: *backend-env
+      OBSERVABILITY__SERVICE_NAME: ${APP_NAME}-api   # matches observability.service
+    labels:
+      observability.enable: "true"
+      observability.service: ${APP_NAME}-api
+      observability.env: dev
+      observability.metrics.port: "8000"
+    ports:
+      - "127.0.0.1:${API_PORT}:8000"   # localhost only — host nginx proxies /api/ to it
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    stop_grace_period: 35s   # > gunicorn graceful_timeout
+    mem_limit: ${API_MEMORY_LIMIT:-512m}
+
+  worker:
+    <<: *backend
+    command: celery -A worker:worker worker -l info -c ${CELERY_CONCURRENCY:-1}
+    environment:
+      <<: *backend-env
+      OBSERVABILITY__SERVICE_NAME: ${APP_NAME}-worker
+    labels:
+      observability.enable: "true"
+      observability.service: ${APP_NAME}-worker
+      observability.env: dev
+      observability.metrics.port: "9100"
+    stop_grace_period: 15m   # let running tasks finish (warm shutdown)
+    mem_limit: ${WORKER_MEMORY_LIMIT:-384m}
+
+  web:
+    <<: *common
+    image: ${IMAGE_PREFIX}/web:${IMAGE_TAG:-latest}   # nginx serving the Nuxt SPA (frontend/.build/Dockerfile)
+    labels:
+      observability.enable: "true"
+      observability.service: ${APP_NAME}-web
+      observability.env: dev
+    ports:
+      - "127.0.0.1:${WEB_PORT}:80"
+    mem_limit: 32m
+
+networks:
+  observability:
+    external: true
+    name: observability

@@ -1,0 +1,51 @@
+"""Board test data. The canonical board belongs to ``USER_ID``."""
+
+import uuid
+
+from boards.domain.entities import Board, BoardList, Card
+from boards.domain.ids import BoardID, CardID, ListID
+from tests.factories import users as u
+from users.domain.ids import UserID
+
+BOARD_ID = BoardID(uuid.UUID("00000000-0000-0000-0000-0000000000b1"))
+STRANGER_ID = UserID(uuid.UUID("00000000-0000-0000-0000-000000000003"))
+
+
+def make_board(
+    *,
+    id: BoardID = BOARD_ID,
+    title: str = "Roadmap",
+    owner_id: UserID = u.USER_ID,
+    member_ids: set[UserID] | None = None,
+) -> Board:
+    return Board(
+        id=id,
+        title=title,
+        description=None,
+        background=None,
+        owner_id=owner_id,
+        member_ids=member_ids or set(),
+    )
+
+
+def make_list(
+    *, title: str = "Todo", position: int = 0, board_id: BoardID = BOARD_ID
+) -> BoardList:
+    return BoardList(id=ListID(), board_id=board_id, title=title, position=position)
+
+
+def make_card(
+    *,
+    list_id: ListID,
+    title: str = "Task",
+    position: int = 0,
+    assigned_to_id: UserID | None = None,
+) -> Card:
+    return Card(
+        id=CardID(),
+        list_id=list_id,
+        title=title,
+        description="",
+        position=position,
+        assigned_to_id=assigned_to_id,
+    )

@@ -1,0 +1,399 @@
+// ===========================================================================
+// Grafana Alloy v1.19 — observability collector
+//
+// Pipelines:
+//   1. Docker container stdout/stderr -> Loki
+//   2. Container /metrics             -> Prometheus
+//      Container CPU/mem/net/IO       -> Prometheus (cAdvisor)
+//   3. OTLP traces                    -> Tempo
+//      OTLP metrics                   -> Prometheus
+//      OTLP logs                      -> Loki
+//
+// Only containers labeled observability.enable=true are discovered.
+// Metrics are scraped exclusively over the observability Docker network.
+//
+// Two roles, one file:
+//   * central (default): writes to the local Loki / Prometheus / Tempo, and
+//     accepts pushes from remote agents (section 8).
+//   * agent (another host): same collection, but the *_URL / *_ENDPOINT env
+//     vars point the writers at the central Alloy (set in the app's compose).
+// ===========================================================================
+
+
+// ---------------------------------------------------------------------------
+// 1a. Docker discovery for LOGS (default: first network only, one target
+//     per container)
+// ---------------------------------------------------------------------------
+
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "30s"
+}
+
+discovery.relabel "observed" {
+  targets = discovery.docker.containers.targets
+
+  // Only opt-in containers.
+  rule {
+    source_labels = ["__meta_docker_container_label_observability_enable"]
+    regex         = "true"
+    action        = "keep"
+  }
+
+  // Default service label: Docker Compose service name.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+    action        = "replace"
+  }
+
+  // Override service when observability.service is set.
+  rule {
+    source_labels = ["__meta_docker_container_label_observability_service"]
+    regex         = "(.+)"
+    target_label  = "service"
+    replacement   = "$1"
+    action        = "replace"
+  }
+
+  // Default environment.
+  rule {
+    target_label = "env"
+    replacement  = "dev"
+    action       = "replace"
+  }
+
+  // Override environment when observability.env is set.
+  rule {
+    source_labels = ["__meta_docker_container_label_observability_env"]
+    regex         = "(.+)"
+    target_label  = "env"
+    replacement   = "$1"
+    action        = "replace"
+  }
+
+  // Container name without leading slash.
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/?(.*)"
+    target_label  = "container"
+    replacement   = "$1"
+    action        = "replace"
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// 1b. Docker discovery for METRICS (one target per network, so the
+//     "observability" network target actually exists)
+//
+//     discovery.docker defaults to match_first_network = true, which emits
+//     only the first network (build_default) for multi-network containers.
+// ---------------------------------------------------------------------------
+
+discovery.docker "containers_all_networks" {
+  host                = "unix:///var/run/docker.sock"
+  refresh_interval    = "30s"
+  match_first_network = false
+}
+
+discovery.relabel "observed_metrics" {
+  targets = discovery.docker.containers_all_networks.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_observability_enable"]
+    regex         = "true"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+    action        = "replace"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_observability_service"]
+    regex         = "(.+)"
+    target_label  = "service"
+    replacement   = "$1"
+    action        = "replace"
+  }
+
+  rule {
+    target_label = "env"
+    replacement  = "dev"
+    action       = "replace"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_observability_env"]
+    regex         = "(.+)"
+    target_label  = "env"
+    replacement   = "$1"
+    action        = "replace"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/?(.*)"
+    target_label  = "container"
+    replacement   = "$1"
+    action        = "replace"
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// 2. Container logs -> Loki
+// ---------------------------------------------------------------------------
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.observed.output
+  forward_to = [loki.process.pipeline.receiver]
+}
+
+loki.process "pipeline" {
+  forward_to = [loki.write.default.receiver]
+
+  stage.json {
+    expressions = {
+      level    = "level",
+      trace_id = "trace_id",
+      span_id  = "span_id",
+    }
+  }
+
+  stage.labels {
+    values = {
+      level = "",
+    }
+  }
+
+  stage.structured_metadata {
+    values = {
+      trace_id = "",
+      span_id  = "",
+    }
+  }
+}
+
+loki.write "default" {
+  endpoint {
+    url = coalesce(sys.env("LOKI_PUSH_URL"), "http://loki:3100/loki/api/v1/push")
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// 3. Metrics discovery and scraping
+// ---------------------------------------------------------------------------
+
+discovery.relabel "metrics_targets" {
+  targets = discovery.relabel.observed_metrics.output
+
+  // Only containers that define observability.metrics.port.
+  rule {
+    source_labels = ["__meta_docker_container_label_observability_metrics_port"]
+    regex         = ".+"
+    action        = "keep"
+  }
+
+  // Keep only the target on the shared observability network.
+  // Do not scrape build_default addresses (172.18.x.x).
+  rule {
+    source_labels = ["__meta_docker_network_name"]
+    regex         = "observability"
+    action        = "keep"
+  }
+
+  // Drop the IPv6 duplicate created by published ports (0.0.0.0 and ::).
+  rule {
+    source_labels = ["__meta_docker_port_public_ip"]
+    regex         = "::"
+    action        = "drop"
+  }
+
+  // Scrape address: <observability-network-container-IP>:<metrics-port>
+  rule {
+    source_labels = [
+      "__meta_docker_network_ip",
+      "__meta_docker_container_label_observability_metrics_port",
+    ]
+    separator    = ":"
+    target_label = "__address__"
+    action       = "replace"
+  }
+
+  // Metrics path when observability.metrics.path is set (default /metrics).
+  rule {
+    source_labels = ["__meta_docker_container_label_observability_metrics_path"]
+    regex         = "(.+)"
+    target_label  = "__metrics_path__"
+    replacement   = "$1"
+    action        = "replace"
+  }
+
+  // job label = service name (instead of prometheus.scrape.containers).
+  rule {
+    source_labels = ["service"]
+    target_label  = "job"
+    action        = "replace"
+  }
+}
+
+prometheus.scrape "containers" {
+  targets         = discovery.relabel.metrics_targets.output
+  forward_to      = [prometheus.remote_write.default.receiver]
+  scrape_interval = "15s"
+  scrape_timeout  = "10s"
+}
+
+prometheus.remote_write "default" {
+  endpoint {
+    url = coalesce(sys.env("PROMETHEUS_WRITE_URL"), "http://prometheus:9090/api/v1/write")
+  }
+
+  // Tells hosts apart where nothing else does (cAdvisor container stats).
+  // Series that already carry `host` (pushed by an agent) keep theirs.
+  external_labels = {
+    host = coalesce(sys.env("ALLOY_HOST"), "central"),
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// 3b. Container resource usage (docker stats) via embedded cAdvisor
+// ---------------------------------------------------------------------------
+
+prometheus.exporter.cadvisor "docker" {
+  docker_only            = true
+  store_container_labels = false
+  // Keep only the compose labels; all labels would explode cardinality.
+  allowlisted_container_labels = [
+    "com.docker.compose.service",
+    "com.docker.compose.project",
+  ]
+  enabled_metrics = ["cpu", "memory", "network", "diskIO"]
+}
+
+prometheus.scrape "cadvisor" {
+  targets         = prometheus.exporter.cadvisor.docker.targets
+  forward_to      = [prometheus.remote_write.default.receiver]
+  job_name        = "cadvisor"
+  scrape_interval = "15s"
+}
+
+
+// ---------------------------------------------------------------------------
+// 4. OTLP receiver
+// ---------------------------------------------------------------------------
+
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces  = [otelcol.exporter.otlp.tempo.input]
+    metrics = [otelcol.processor.transform.add_service.input]
+    logs    = [otelcol.exporter.otlphttp.loki.input]
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// 5. OTLP traces -> Tempo
+// ---------------------------------------------------------------------------
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = coalesce(sys.env("TEMPO_OTLP_ENDPOINT"), "tempo:4317")
+
+    tls {
+      insecure = true
+    }
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// 6. OTLP metrics -> Prometheus
+// ---------------------------------------------------------------------------
+
+otelcol.processor.transform "add_service" {
+  error_mode = "ignore"
+
+  metric_statements {
+    context = "datapoint"
+
+    statements = [
+      `set(attributes["service"], resource.attributes["service.name"])`,
+      `set(attributes["env"], resource.attributes["deployment.environment"])`,
+    ]
+  }
+
+  output {
+    metrics = [otelcol.exporter.prometheus.default.input]
+  }
+}
+
+otelcol.exporter.prometheus "default" {
+  forward_to = [prometheus.remote_write.default.receiver]
+}
+
+// Profiles: apps push with the Pyroscope SDK (server address http://alloy:4040).
+pyroscope.receive_http "remote" {
+  http {
+    listen_address = "0.0.0.0"
+    listen_port    = 4040
+  }
+  forward_to = [pyroscope.write.default.receiver]
+}
+
+pyroscope.write "default" {
+  endpoint {
+    url = coalesce(sys.env("PYROSCOPE_WRITE_URL"), "http://pyroscope:4040")
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// 7. OTLP logs -> Loki
+// ---------------------------------------------------------------------------
+
+otelcol.exporter.otlphttp "loki" {
+  client {
+    endpoint = coalesce(sys.env("LOKI_OTLP_URL"), "http://loki:3100/otlp")
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// 8. Ingest from remote agents (other hosts)
+//
+//    Agents push already-labelled logs and metrics here; traces arrive on the
+//    OTLP receiver (section 4). Published only on INGEST_BIND_IP (compose).
+// ---------------------------------------------------------------------------
+
+loki.source.api "remote" {
+  http {
+    listen_address = "0.0.0.0"
+    listen_port    = 3500
+  }
+  forward_to             = [loki.write.default.receiver]
+  use_incoming_timestamp = true
+}
+
+prometheus.receive_http "remote" {
+  http {
+    listen_address = "0.0.0.0"
+    listen_port    = 9999
+  }
+  forward_to = [prometheus.remote_write.default.receiver]
+}

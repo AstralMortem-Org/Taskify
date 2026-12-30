@@ -1,0 +1,98 @@
+from dataclasses import dataclass
+
+from shared.application.queries import Query, QueryResultDTO
+from users.domain.entities import OAuthAccount, User
+from users.domain.enums import OAuthProvider, UserRole
+from users.domain.ids import OAuthAccountID, UserID
+
+
+@dataclass(slots=True, frozen=True)
+class GetCurrentUserQuery(Query):
+    user_id: UserID
+
+
+@dataclass(slots=True, frozen=True)
+class SearchUsersQuery(Query):
+    user_id: UserID
+    text: str
+
+
+@dataclass(slots=True, frozen=True)
+class GetAvatarUrlQuery(Query):
+    user_id: UserID
+
+
+@dataclass(slots=True, frozen=True)
+class GetOAuthUrlQuery(Query):
+    provider: OAuthProvider
+
+
+@dataclass(slots=True, frozen=True)
+class OAuthUrlResultDTO(QueryResultDTO):
+    authorization_url: str
+    state: str
+
+
+@dataclass(slots=True, frozen=True)
+class OAuthAccountResultDTO(QueryResultDTO):
+    id: OAuthAccountID
+    provider: OAuthProvider
+    account_id: str
+    account_email: str
+
+    @classmethod
+    def from_entity(cls, account: OAuthAccount) -> OAuthAccountResultDTO:
+        return cls(
+            id=account.id,
+            provider=account.identity.provider,
+            account_id=account.identity.account_id,
+            account_email=account.identity.email.value,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class UserResultDTO(QueryResultDTO):
+    id: UserID
+    email: str
+    username: str
+    full_name: str | None
+    avatar: str | None
+    role: UserRole
+    is_active: bool
+    oauth_accounts: list[OAuthAccountResultDTO]
+
+    @classmethod
+    def from_entity(cls, user: User) -> UserResultDTO:
+        return cls(
+            id=user.id,
+            email=user.email.value,
+            username=user.username,
+            full_name=user.full_name,
+            avatar=user.avatar,
+            role=user.role,
+            is_active=user.is_active,
+            oauth_accounts=[
+                OAuthAccountResultDTO.from_entity(a) for a in user.oauth_accounts
+            ],
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class UserSummaryResultDTO(QueryResultDTO):
+    """What other users may see."""
+
+    id: UserID
+    email: str
+    username: str
+    full_name: str | None
+    avatar: str | None
+
+    @classmethod
+    def from_entity(cls, user: User) -> UserSummaryResultDTO:
+        return cls(
+            id=user.id,
+            email=user.email.value,
+            username=user.username,
+            full_name=user.full_name,
+            avatar=user.avatar,
+        )

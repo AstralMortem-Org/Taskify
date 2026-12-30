@@ -1,0 +1,49 @@
+name: DB migrate
+
+# Manual alembic run on the dev server (self-hosted runner), using the api image
+# already deployed there. "Deploy" runs `upgrade head` by itself; use this for downgrades.
+on:
+  workflow_dispatch:
+    inputs:
+      direction:
+        description: "Alembic command"
+        type: choice
+        options: [upgrade, downgrade]
+        default: upgrade
+      revision:
+        description: "Target revision (e.g. head, -1, base, <rev id>)"
+        type: string
+        default: head
+
+# Shared with "Deploy" so a migration and a deploy never run at once.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: alembic ${{ inputs.direction }} ${{ inputs.revision }}
+    runs-on: [self-hosted, devserver]
+    environment: production
+    defaults:
+      run:
+        working-directory: /srv/apps/${{ vars.APP_NAME }}
+    steps:
+      # Inputs go through env, never straight into the script (injection).
+      - name: Validate revision
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          [[ "$REVISION" =~ ^(head|base|[+-]?[0-9]+|[0-9a-f]{4,32})$ ]] \
+            || { echo "Invalid revision: $REVISION"; exit 1; }
+
+      # Both values are validated above (choice input + regex).
+      - name: Run migration
+        env:
+          DIRECTION: ${{ inputs.direction }}
+          REVISION: ${{ inputs.revision }}
+        run: docker compose run --rm --no-deps api alembic "$DIRECTION" "$REVISION"
+
+      - name: Show current revision
+        if: always()
+        run: docker compose run --rm --no-deps api alembic current

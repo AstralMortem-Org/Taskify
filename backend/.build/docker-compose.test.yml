@@ -1,0 +1,31 @@
+name: backend-test
+
+# CI image: the `dev` target carries the dev deps (ruff, mypy, pytest).
+# CI builds it once with a layer cache and tags it backend-test:ci, so
+# `docker compose run` reuses it instead of rebuilding.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: backend
+    tmpfs:
+      - /var/lib/postgresql/data   # throwaway, fast
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  test:
+    image: backend-test:ci
+    build:
+      context: ..
+      dockerfile: .build/Dockerfile
+      target: dev
+    working_dir: /app
+    environment:
+      DATABASE__URL: postgresql+asyncpg://postgres:postgres@postgres:5432/backend
+    # Default = full suite. CI overrides the command per step.
+    command: uv run coverage run -m pytest

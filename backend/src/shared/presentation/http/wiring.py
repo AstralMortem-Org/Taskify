@@ -1,0 +1,52 @@
+from typing import Annotated
+
+from fastapi import Depends
+
+from shared.application.exceptions import ServiceUnavailable
+from shared.application.ports.cache import ICacheClient
+from shared.application.ports.email import IEmailSender
+from shared.application.ports.storage import IStorage
+from shared.infrastructure.cache import RedisCache
+from shared.infrastructure.config import Config
+from shared.infrastructure.container import Container, get_container
+from shared.infrastructure.email import ConsoleEmailSender
+from shared.infrastructure.storage import S3Storage
+
+# ============= CORE ==========================================
+ContainerDep = Annotated[Container, Depends(get_container)]
+
+
+async def get_config(container: ContainerDep):
+    return container.config
+
+
+ConfigDep = Annotated[Config, Depends(get_config)]
+
+# ============ CACHE =========================================
+
+
+async def get_cache(container: ContainerDep):
+    return RedisCache(container.redis_client)
+
+
+CacheDep = Annotated[ICacheClient, Depends(get_cache)]
+
+# ============ EMAIL =========================================
+
+
+async def get_email_sender():
+    return ConsoleEmailSender()
+
+
+EmailSenderDep = Annotated[IEmailSender, Depends(get_email_sender)]
+
+# ============ STORAGE =======================================
+
+
+async def get_storage(container: ContainerDep):
+    if container.s3_client is None:
+        raise ServiceUnavailable(msg="Object storage is not configured")
+    return S3Storage(container.s3_client, container.config.storage)
+
+
+StorageDep = Annotated[IStorage, Depends(get_storage)]
