@@ -35,6 +35,8 @@ function describe({ kind, data }: Activity): string[] {
     case 'attached': return [`attached ${data.filename}`]
     case 'detached': return [`deleted the file ${data.filename}`]
     case 'deleted': return ['deleted the card']
+    case 'archived': return ['archived the card']
+    case 'restored': return ['restored the card']
     case 'edited': return data.changes?.map(describeChange) ?? []
   }
 }

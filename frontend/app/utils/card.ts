@@ -1,4 +1,4 @@
-import type { CardComment, CardPriority, CardType, Label, Person } from '~/types/api'
+import type { CardComment, CardPriority, CardType, FoundCard, Label, Person } from '~/types/api'
 
 export const cardTypes: Record<CardType, { label: string, icon: string, color: string }> = {
   task: { label: 'Task', icon: 'i-lucide-square-check', color: 'text-primary' },
@@ -36,4 +36,8 @@ export function mentionParts(body: CardComment['body'], people: Person[]) {
 
 export function formatMoment(date: string) {
   return new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+export function cardLink(card: FoundCard) {
+  return `/boards/${card.board_id}?card=${card.number}`
 }

@@ -3,7 +3,7 @@ import draggable from 'vuedraggable'
 import type { BoardDetail, BoardList, PublicBoard } from '~/types/api'
 
 const props = defineProps<{ board: PublicBoard | BoardDetail, readonly?: boolean }>()
-const { addList, saveListPosition, startMove, endMove } = useBoard()
+const { archive, filter, people, addList, saveListPosition, startMove, endMove, loadArchive } = useBoard()
 const attempt = useErrorToast()
 const toast = useToast()
 const route = useRoute()
@@ -21,14 +21,16 @@ const opened = computed(() => {
     const card = list.cards.find(card => card.number === number)
     if (card) return { list, card }
   }
-  return null
+  const card = number ? archive.value.find(card => card.number === number) : undefined
+  const list = card && props.board.lists.find(list => list.id === card.list_id)
+  return list ? { list, card } : null
 })
 const shown = shallowRef(opened.value) // stays while the dialog fades out
 watch(opened, (now) => {
   if (now) shown.value = now
 })
 const open = computed({
-  get: () => !!opened.value,
+  get: () => !!route.query.card && shown.value?.card.number === Number(route.query.card),
   set: () => closeCard()
 })
 
@@ -36,11 +38,16 @@ function closeCard() {
   return navigateTo({ query: { ...route.query, card: undefined } }, { replace: true })
 }
 
-watch(() => route.query.card, async (card) => {
-  if (!card || opened.value) return
+watch([() => route.query.card, opened], async ([number, found]) => {
+  if (!number || found) return
+  if ('people' in props.board) await loadArchive().catch(() => {})
+  if (opened.value || route.query.card !== number) return
   toast.add({ title: 'This card does not exist any more', color: 'error' })
   await closeCard()
 }, { immediate: true })
+
+const isMember = computed(() => 'people' in props.board)
+const matches = computed(() => isMember.value ? cardMatcher(filter.value, props.board.key, people.value, props.board.labels) : undefined)
 
 const columnStyle = computed(() => tint(props.board.background, 0.8))
 </script>
@@ -82,9 +89,15 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
           variant="subtle"
         />
         <BoardLabels v-else />
+        <BoardArchive />
         <BoardMembers />
       </div>
     </div>
+    <BoardFilters
+      v-if="isMember"
+      :matches="matches!"
+      class="mb-4"
+    />
 
     <p
       v-if="readonly && !board.lists.length"
@@ -115,6 +128,7 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
           :labels="board.labels"
           :board-key="board.key"
           :readonly="readonly"
+          :matches="matches"
           :style="columnStyle"
         />
       </template>

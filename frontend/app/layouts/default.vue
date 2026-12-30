@@ -27,7 +27,10 @@ watch(() => route.path, () => {
           <NavBoards />
         </template>
       </USlideover>
-      <NavNotifications class="absolute inset-y-0 right-3 my-auto h-fit" />
+      <div class="absolute inset-y-0 right-3 my-auto flex h-fit gap-1">
+        <NavSearch />
+        <NavNotifications />
+      </div>
     </NavTopBar>
     <div class="mx-auto flex w-full flex-1 items-start gap-4 p-4 md:max-w-[90vw] xl:max-w-[80vw]">
       <UCard class="hidden w-[30%] max-w-xs shrink-0 rounded-4xl md:block">

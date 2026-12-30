@@ -3,7 +3,7 @@ import type { ApiErrorBody, BoardList, Card, Label } from '~/types/api'
 
 const props = defineProps<{ card: Card, list: BoardList, lists: BoardList[], labels: Label[], boardKey: string, readonly?: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
-const { people, canManage, editCard, moveCard, removeCard, addLabel } = useBoard()
+const { people, canManage, editCard, moveCard, removeCard, archiveCard, restoreCard, canEdit, addLabel } = useBoard()
 const { detail, load, watchCard } = useCard()
 const attempt = useErrorToast()
 const toast = useToast()
@@ -11,6 +11,8 @@ const route = useRoute()
 const formId = useId()
 // Public boards show the card alone; people who may only view a board see all of it.
 const isPublic = computed(() => props.card.version === undefined)
+
+const locked = computed(() => props.readonly || props.card.is_archived)
 
 function savedState() {
   const { card } = props
@@ -114,6 +116,11 @@ async function loadLatest() {
   if (await attempt(() => load(props.card))) fill()
 }
 
+async function archive() {
+  const { card } = props
+  if (await attempt(() => archiveCard(card))) open.value = false
+}
+
 const tabs = computed(() => [
   { label: 'Comments', slot: 'comments' as const, badge: detail.value?.comments.length || undefined },
   { label: 'History', slot: 'history' as const }
@@ -124,7 +131,7 @@ const tabs = computed(() => [
   <UModal
     v-model:open="open"
     :title="`${boardKey}-${card.number}`"
-    :description="readonly ? 'Task' : 'Edit task'"
+    :description="locked ? 'Task' : 'Edit task'"
     :ui="{ content: isPublic ? 'max-w-xl' : 'max-w-4xl', footer: 'justify-end' }"
   >
     <template
@@ -152,6 +159,15 @@ const tabs = computed(() => [
     </template>
     <template #body>
       <UAlert
+        v-if="card.is_archived"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-archive"
+        title="This card is archived"
+        :actions="canEdit ? [{ label: 'Restore', color: 'neutral', loadingAuto: true, onClick: () => { attempt(() => restoreCard(card)) } }] : []"
+        class="mb-4"
+      />
+      <UAlert
         v-if="outdated"
         color="warning"
         variant="subtle"
@@ -164,7 +180,7 @@ const tabs = computed(() => [
       <UForm
         :id="formId"
         :state="state"
-        :disabled="readonly"
+        :disabled="locked"
         class="grid gap-6"
         :class="{ 'md:grid-cols-[1fr_16rem]': !isPublic }"
         @submit="submit"
@@ -235,7 +251,7 @@ const tabs = computed(() => [
               :items="labelItems"
               value-key="value"
               multiple
-              :create-item="!readonly"
+              :create-item="!locked"
               placeholder="None"
               class="w-full"
               @create="createLabel"
@@ -259,7 +275,7 @@ const tabs = computed(() => [
                 class="min-w-0 flex-1"
               />
               <UButton
-                v-if="state.due_date && !readonly"
+                v-if="state.due_date && !locked"
                 icon="i-lucide-x"
                 aria-label="Clear due date"
                 color="neutral"
@@ -278,7 +294,7 @@ const tabs = computed(() => [
                 :items="assignees"
                 value-key="value"
                 placeholder="Nobody"
-                :clear="!readonly"
+                :clear="!locked"
                 class="w-full"
               />
             </UFormField>
@@ -325,7 +341,7 @@ const tabs = computed(() => [
       </div>
     </template>
     <template
-      v-if="!readonly"
+      v-if="!locked"
       #footer
     >
       <DeleteModal
@@ -338,9 +354,17 @@ const tabs = computed(() => [
           label="Delete"
           color="error"
           variant="ghost"
-          class="mr-auto"
         />
       </DeleteModal>
+      <UButton
+        label="Archive"
+        icon="i-lucide-archive"
+        color="neutral"
+        variant="ghost"
+        class="mr-auto"
+        loading-auto
+        @click="archive"
+      />
       <UButton
         label="Cancel"
         color="neutral"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { verb = 'Delete', action } = defineProps<{ kind: string, name: string, verb?: string, action: () => Promise<unknown> }>()
+const { verb = 'Delete', action } = defineProps<{ kind: string, name: string, verb?: string, note?: string, action: () => Promise<unknown> }>()
 const open = defineModel<boolean>('open', { default: false })
 const attempt = useErrorToast()
 
@@ -21,6 +21,12 @@ async function confirm() {
         <template v-if="verb === 'Delete'">
           This cannot be undone.
         </template>
+      </p>
+      <p
+        v-if="note"
+        class="mt-2"
+      >
+        {{ note }}
       </p>
     </template>
     <template #footer>

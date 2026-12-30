@@ -107,9 +107,34 @@ export interface Card {
   due_date: string | null
   is_completed: boolean
   // The rest is left out of public boards.
+  list_id?: string
   assigned_to_id?: string | null
   version?: number
+  is_archived?: boolean
   counts?: CardCounts | null
+}
+
+export interface CardFilter {
+  text: string
+  assignee_ids: string[]
+  label_ids: string[]
+  types: CardType[]
+  priorities: CardPriority[]
+  due: 'overdue' | 'week' | 'none' | null
+}
+
+export interface SavedView {
+  id: string
+  name: string
+  filter: CardFilter
+}
+
+// A card outside of its board.
+export interface FoundCard extends Card {
+  board_id: string
+  board_title: string
+  board_key: string
+  list_title: string
 }
 
 export interface CardCounts {
@@ -151,7 +176,7 @@ export interface FieldChange {
 export interface Activity {
   id: string
   actor_id: string
-  kind: 'created' | 'edited' | 'moved' | 'deleted' | 'commented' | 'attached' | 'detached'
+  kind: 'created' | 'edited' | 'moved' | 'deleted' | 'commented' | 'attached' | 'detached' | 'archived' | 'restored'
   data: { list?: string, from?: string, to?: string, filename?: string, changes?: FieldChange[] }
   created_at: string
 }
@@ -170,7 +195,7 @@ export interface CardDetail extends Card {
 
 export interface Notification {
   id: string
-  kind: 'mentioned' | 'assigned' | 'commented' | 'edited' | 'moved' | 'attached' | 'deleted' | 'due'
+  kind: 'mentioned' | 'assigned' | 'commented' | 'edited' | 'moved' | 'attached' | 'deleted' | 'archived' | 'restored' | 'due'
   // Whose name the text goes on after, if anybody's.
   actor: Person | null
   text: string
@@ -202,12 +227,13 @@ export interface PublicBoard {
 
 export interface BoardDetail extends ListedBoard, PublicBoard {
   people: BoardPerson[]
+  views: SavedView[]
 }
 
 export type BoardFields = Pick<Board, 'title' | 'description' | 'background'> & { key?: string | null }
 export type NewBoardFields = BoardFields & { workspace_id: string | null, is_shared: boolean }
 export type LabelFields = Omit<Label, 'id'>
-export type CardFields = Omit<Card, 'id' | 'number' | 'counts'>
+export type CardFields = Omit<Card, 'id' | 'number' | 'counts' | 'is_archived' | 'list_id'>
 
 // Backend error body: { error: { code, extra } }; FastAPI request validation: { detail: [...] }
 export interface ApiErrorBody {

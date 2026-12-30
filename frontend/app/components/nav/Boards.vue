@@ -38,6 +38,17 @@ onMounted(() => attempt(load))
       </button>
     </UDropdownMenu>
 
+    <UButton
+      label="My work"
+      icon="i-lucide-circle-user"
+      color="neutral"
+      variant="ghost"
+      active-variant="soft"
+      active-color="primary"
+      to="/my-work"
+      class="-my-2"
+    />
+
     <UCollapsible
       v-for="group in groups"
       :key="group.workspace?.id ?? group.name"

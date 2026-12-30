@@ -5,6 +5,7 @@ const messages: Record<string, string> = {
   attachment_too_large: 'Files can be up to 10 MB',
   board_is_read_only: 'You can only view this board',
   board_owner_required: 'Only people who manage this board can do that',
+  card_archived: 'This card is archived. Restore it first.',
   cannot_create_boards_here: 'You cannot add boards to this workspace',
   email_not_verified: 'An account with this email exists, but the email is not confirmed. Log in with your password and confirm it in your profile first.',
   invitation_closed: 'This invitation has expired or was already used',
