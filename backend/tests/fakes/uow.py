@@ -247,6 +247,9 @@ class FakeCardRepository(_FakeRepository[Card, CardID], ICardRepository):
         sprint = self._sprints._rows.get(card.sprint_id) if card.sprint_id else None
         return sprint.status if sprint else None
 
+    async def list_by_board(self, board_id: BoardID) -> list[Card]:
+        return self._list(lambda c: c.board_id == board_id)
+
     async def list_on_board(self, board_id: BoardID) -> list[Card]:
         return self._list(lambda c: c.board_id == board_id and self._is_on_board(c))
 
@@ -456,6 +459,17 @@ class FakeActivityRepository(
     async def list_by_card(self, card_id: CardID, limit: int) -> list[Activity]:
         rows = [row for row in self._rows.values() if row.card_id == card_id]
         return rows[::-1][:limit]
+
+    async def list_by_cards(self, card_ids: Iterable[CardID]) -> list[Activity]:
+        wanted = set(card_ids)
+        return [row for row in self._rows.values() if row.card_id in wanted]
+
+    async def list_by_board(self, board_id: BoardID, since: datetime) -> list[Activity]:
+        return [
+            row
+            for row in self._rows.values()
+            if row.board_id == board_id and row.created_at >= since
+        ]
 
 
 class FakeUnitOfWork(_FakeTransaction, IUserUnitOfWork):

@@ -33,7 +33,9 @@ from boards.application.queries import (
     BoardDetailResultDTO,
     BoardPersonResultDTO,
     BoardResultDTO,
+    BurndownResultDTO,
     CardBriefResultDTO,
+    CardCycleResultDTO,
     CardDetailResultDTO,
     CardLinkResultDTO,
     CardResultDTO,
@@ -45,6 +47,7 @@ from boards.application.queries import (
     ListResultDTO,
     PublicBoardResultDTO,
     SprintResultDTO,
+    SprintVelocityResultDTO,
     ViewResultDTO,
 )
 from boards.domain.entities import CardFields, CardFilter
@@ -68,6 +71,7 @@ from boards.domain.ids import (
     ListID,
     SprintID,
 )
+from boards.domain.reports import Totals
 from shared.presentation.http.schemas import Schema
 from users.domain.ids import UserID
 from users.presentation.schemas import UserSummaryResponse
@@ -230,11 +234,18 @@ class EditCardRequest(Schema):
     type: CardType
     priority: CardPriority
     assigned_to_id: uuid.UUID | None
+    start_date: date | None
     due_date: NaiveDatetime | None
     is_completed: bool
     label_ids: list[uuid.UUID]
     estimate: Annotated[int, Field(ge=0, le=999)] | None
     parent_id: uuid.UUID | None
+
+    @model_validator(mode="after")
+    def _due_after_start(self) -> Self:
+        if self.start_date and self.due_date and self.due_date.date() < self.start_date:
+            raise ValueError("The card is due before it starts")
+        return self
 
     def to_dto(self, user_id: UserID, card_id: uuid.UUID) -> EditCardCommand:
         return EditCardCommand(
@@ -249,6 +260,7 @@ class EditCardRequest(Schema):
                 assigned_to_id=(
                     UserID(self.assigned_to_id) if self.assigned_to_id else None
                 ),
+                start_date=self.start_date,
                 due_date=self.due_date,
                 is_completed=self.is_completed,
                 label_ids=frozenset(LabelID(id) for id in self.label_ids),
@@ -431,6 +443,7 @@ class CardCountsResponse(Schema):
 class CardResponse(PublicCardResponse):
     list_id: uuid.UUID
     assigned_to_id: uuid.UUID | None
+    start_date: date | None
     version: int
     is_archived: bool
     estimate: int | None
@@ -445,6 +458,7 @@ class CardResponse(PublicCardResponse):
             **PublicCardResponse.from_dto(dto).model_dump(),
             list_id=dto.list_id.value,
             assigned_to_id=dto.assigned_to_id.value if dto.assigned_to_id else None,
+            start_date=dto.start_date,
             version=dto.version,
             is_archived=dto.is_archived,
             estimate=dto.estimate,
@@ -827,4 +841,70 @@ class CardDetailResponse(CardResponse):
             children=[CardBriefResponse.from_dto(card) for card in dto.children],
             links=[CardLinkResponse.from_dto(link) for link in dto.links],
             people=[UserSummaryResponse.from_dto(user) for user in dto.people],
+        )
+
+
+class TotalsResponse(Schema):
+    cards: int
+    points: int
+    done_cards: int
+    done_points: int
+
+    @classmethod
+    def from_totals(cls, totals: Totals) -> TotalsResponse:
+        return cls(
+            cards=totals.cards,
+            points=totals.points,
+            done_cards=totals.done_cards,
+            done_points=totals.done_points,
+        )
+
+
+class BurndownPointResponse(TotalsResponse):
+    moment: datetime
+
+
+class BurndownResponse(Schema):
+    ends_at: datetime | None
+    points: list[BurndownPointResponse]
+
+    @classmethod
+    def from_dto(cls, dto: BurndownResultDTO) -> BurndownResponse:
+        return cls(
+            ends_at=dto.ends_at,
+            points=[
+                BurndownPointResponse(
+                    **TotalsResponse.from_totals(point.totals).model_dump(),
+                    moment=point.moment,
+                )
+                for point in dto.points
+            ],
+        )
+
+
+class SprintVelocityResponse(Schema):
+    sprint: SprintResponse
+    at_start: TotalsResponse
+    at_end: TotalsResponse
+
+    @classmethod
+    def from_dto(cls, dto: SprintVelocityResultDTO) -> SprintVelocityResponse:
+        return cls(
+            sprint=SprintResponse.from_dto(dto.sprint),
+            at_start=TotalsResponse.from_totals(dto.at_start),
+            at_end=TotalsResponse.from_totals(dto.at_end),
+        )
+
+
+class CardCycleResponse(Schema):
+    card: CardBriefResponse
+    started_at: datetime
+    completed_at: datetime
+
+    @classmethod
+    def from_dto(cls, dto: CardCycleResultDTO) -> CardCycleResponse:
+        return cls(
+            card=CardBriefResponse.from_dto(dto.card),
+            started_at=dto.started_at,
+            completed_at=dto.completed_at,
         )

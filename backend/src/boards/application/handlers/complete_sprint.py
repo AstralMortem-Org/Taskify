@@ -24,6 +24,8 @@ class CompleteSprintCommandHandler(CommandHandler[CompleteSprintCommand, None]):
             )
             if target and target.status is not SprintStatus.PLANNED:
                 raise WrongSprintStatus({"sprint_id": str(target.id)})
+            # First, so that reports can tell what was left at the end from what follows.
+            sprint.complete()
             cards = await self._uow.cards.list_planned(board.id, sprint.id)
             await planning.move(
                 self._uow,
@@ -34,6 +36,5 @@ class CompleteSprintCommandHandler(CommandHandler[CompleteSprintCommand, None]):
                 target=target,
                 in_backlog=target is None,
             )
-            sprint.complete()
             await self._uow.sprints.update(sprint)
             await self._uow.commit()

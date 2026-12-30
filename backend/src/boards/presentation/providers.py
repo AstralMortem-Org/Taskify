@@ -37,10 +37,13 @@ from boards.application.handlers.edit_list import EditListCommandHandler
 from boards.application.handlers.edit_sprint import EditSprintCommandHandler
 from boards.application.handlers.get_attachment_url import GetAttachmentUrlQueryHandler
 from boards.application.handlers.get_board import GetBoardQueryHandler
+from boards.application.handlers.get_burndown import GetBurndownQueryHandler
 from boards.application.handlers.get_card import GetCardQueryHandler
 from boards.application.handlers.get_card_by_number import GetCardByNumberQueryHandler
+from boards.application.handlers.get_cycle_time import GetCycleTimeQueryHandler
 from boards.application.handlers.get_event_topics import GetEventTopicsQueryHandler
 from boards.application.handlers.get_public_board import GetPublicBoardQueryHandler
+from boards.application.handlers.get_velocity import GetVelocityQueryHandler
 from boards.application.handlers.link_cards import LinkCardsCommandHandler
 from boards.application.handlers.list_archived_cards import (
     ListArchivedCardsQueryHandler,
@@ -522,4 +525,31 @@ async def unlink_cards_command_handler(uow: UOWDep):
 
 UnlinkCardsCommandHandlerDep = Annotated[
     UnlinkCardsCommandHandler, Depends(unlink_cards_command_handler)
+]
+
+
+async def get_burndown_query_handler(uow: UOWDep):
+    return GetBurndownQueryHandler(uow)
+
+
+GetBurndownQueryHandlerDep = Annotated[
+    GetBurndownQueryHandler, Depends(get_burndown_query_handler)
+]
+
+
+async def get_velocity_query_handler(uow: UOWDep):
+    return GetVelocityQueryHandler(uow)
+
+
+GetVelocityQueryHandlerDep = Annotated[
+    GetVelocityQueryHandler, Depends(get_velocity_query_handler)
+]
+
+
+async def get_cycle_time_query_handler(uow: UOWDep):
+    return GetCycleTimeQueryHandler(uow)
+
+
+GetCycleTimeQueryHandlerDep = Annotated[
+    GetCycleTimeQueryHandler, Depends(get_cycle_time_query_handler)
 ]

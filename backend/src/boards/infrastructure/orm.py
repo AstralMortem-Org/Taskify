@@ -110,6 +110,7 @@ class CardORM(BaseORM):
     assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id"), index=True
     )
+    start_date: Mapped[date | None]
     due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     archived_at: Mapped[datetime | None]
     # The due date people have been reminded of.

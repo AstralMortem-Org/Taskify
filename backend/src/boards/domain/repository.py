@@ -99,6 +99,10 @@ class ICardRepository(IRepository[Card, CardID], Protocol):
         """Open cards due in that time and not claimed for this due date before."""
         ...
 
+    async def list_by_board(self, board_id: BoardID) -> list[Card]:
+        """All of them, wherever they are planned and archived ones too."""
+        ...
+
     async def list_on_board(self, board_id: BoardID) -> list[Card]: ...
     async def list_on_list(self, list_id: ListID) -> list[Card]: ...
     async def list_by_list(self, list_id: ListID) -> list[Card]:
@@ -200,4 +204,12 @@ class IAttachmentRepository(IRepository[Attachment, AttachmentID], Protocol):
 class IActivityRepository(IRepository[Activity, ActivityID], Protocol):
     async def list_by_card(self, card_id: CardID, limit: int) -> list[Activity]:
         """Newest first."""
+        ...
+
+    async def list_by_cards(self, card_ids: Iterable[CardID]) -> list[Activity]:
+        """Oldest first."""
+        ...
+
+    async def list_by_board(self, board_id: BoardID, since: datetime) -> list[Activity]:
+        """Oldest first, those of deleted cards too."""
         ...

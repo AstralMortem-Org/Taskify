@@ -1,5 +1,6 @@
 import uuid
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Path, Query, UploadFile, status
 from fastapi.responses import StreamingResponse
@@ -27,10 +28,13 @@ from boards.application.handlers.add_attachment import MAX_ATTACHMENT_BYTES
 from boards.application.queries import (
     GetAttachmentUrlQuery,
     GetBoardQuery,
+    GetBurndownQuery,
     GetCardByNumberQuery,
     GetCardQuery,
+    GetCycleTimeQuery,
     GetEventTopicsQuery,
     GetPublicBoardQuery,
+    GetVelocityQuery,
     ListArchivedCardsQuery,
     ListBoardsQuery,
     ListCardsToPlanQuery,
@@ -658,3 +662,43 @@ async def unlink_cards(
     link_id: uuid.UUID, uid: UIDDep, handler: providers.UnlinkCardsCommandHandlerDep
 ):
     await handler.handle(UnlinkCardsCommand(user_id=uid, link_id=LinkID(link_id)))
+
+
+@sprints_router.get("/{sprint_id}/burndown", response_model=schemas.BurndownResponse)
+async def get_burndown(
+    sprint_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.GetBurndownQueryHandlerDep,
+    timezone: ZoneInfo,
+):
+    result = await handler.handle(
+        GetBurndownQuery(user_id=uid, sprint_id=SprintID(sprint_id), timezone=timezone)
+    )
+    return schemas.BurndownResponse.from_dto(result)
+
+
+@boards_router.get(
+    "/{board_id}/velocity", response_model=list[schemas.SprintVelocityResponse]
+)
+async def get_velocity(
+    board_id: uuid.UUID, uid: UIDDep, handler: providers.GetVelocityQueryHandlerDep
+):
+    result = await handler.handle(
+        GetVelocityQuery(user_id=uid, board_id=BoardID(board_id))
+    )
+    return [schemas.SprintVelocityResponse.from_dto(item) for item in result]
+
+
+@boards_router.get(
+    "/{board_id}/cycle-time", response_model=list[schemas.CardCycleResponse]
+)
+async def get_cycle_time(
+    board_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.GetCycleTimeQueryHandlerDep,
+    days: Annotated[int, Query(ge=1, le=366)] = 90,
+):
+    result = await handler.handle(
+        GetCycleTimeQuery(user_id=uid, board_id=BoardID(board_id), days=days)
+    )
+    return [schemas.CardCycleResponse.from_dto(item) for item in result]

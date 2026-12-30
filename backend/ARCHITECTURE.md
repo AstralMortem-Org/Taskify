@@ -117,6 +117,12 @@ places goes through `boards/application/planning.py`. Parents follow the levels 
 (epic, task, subtask), so they cannot form a cycle. Rules about several rows of a board (one
 active sprint, links without cycles) take `uow.boards.lock()` first.
 
+### Reports
+
+`boards/domain/reports.py` works reports out from the activity: it takes the cards as they are
+now and undoes what happened since. So whatever changes a card's sprint, estimate or
+completion must record the old value in its activity, or past reports become wrong.
+
 ### Telling people
 
 `boards/application/history.py` is the only place that writes an `Activity`. In the same

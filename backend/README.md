@@ -159,6 +159,7 @@ Details in [ARCHITECTURE.md](ARCHITECTURE.md).
 | PUT | `/api/v1/cards/{id}/plan` | edit; into a sprint, the backlog or onto the board |
 | POST | `/api/v1/boards/{id}/sprints` · `/sprints/{id}/start` · `/sprints/{id}/complete` | edit |
 | PUT / DELETE | `/api/v1/sprints/{id}` | edit |
+| GET | `/api/v1/sprints/{id}/burndown?timezone=` · `/boards/{id}/velocity` · `/boards/{id}/cycle-time?days=` | view |
 | POST / DELETE | `/api/v1/cards/{id}/links` · `/api/v1/links/{id}` | edit |
 | POST | `/api/v1/boards/{id}/labels` | edit |
 | PUT / DELETE | `/api/v1/labels/{id}` | edit / manage |

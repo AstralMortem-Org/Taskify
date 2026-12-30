@@ -2,6 +2,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from boards.domain.entities import (
     Activity,
@@ -39,6 +40,7 @@ from boards.domain.ids import (
     SprintID,
     ViewID,
 )
+from boards.domain.reports import Totals
 from boards.domain.repository import CardCounts, FoundCard
 from shared.application.queries import Query, QueryResultDTO
 from users.application.queries import UserSummaryResultDTO
@@ -134,6 +136,7 @@ class CardResultDTO(QueryResultDTO):
     description: str
     position: int
     assigned_to_id: UserID | None
+    start_date: date | None
     due_date: datetime | None
     is_completed: bool
     is_archived: bool
@@ -157,6 +160,7 @@ class CardResultDTO(QueryResultDTO):
             description=card.description,
             position=card.position,
             assigned_to_id=card.assigned_to_id,
+            start_date=card.start_date,
             due_date=card.due_date,
             is_completed=card.is_completed,
             is_archived=card.archived_at is not None,
@@ -429,3 +433,50 @@ class GetCardByNumberQuery(Query):
     user_id: UserID
     board_id: BoardID
     number: int
+
+
+@dataclass(slots=True, frozen=True)
+class GetBurndownQuery(Query):
+    user_id: UserID
+    sprint_id: SprintID
+    timezone: ZoneInfo  # tells where a day ends
+
+
+@dataclass(slots=True, frozen=True)
+class BurndownPointResultDTO(QueryResultDTO):
+    moment: datetime
+    totals: Totals
+
+
+@dataclass(slots=True, frozen=True)
+class BurndownResultDTO(QueryResultDTO):
+    ends_at: datetime | None  # as planned
+    # The start of the sprint, then the end of every day so far.
+    points: list[BurndownPointResultDTO]
+
+
+@dataclass(slots=True, frozen=True)
+class GetVelocityQuery(Query):
+    user_id: UserID
+    board_id: BoardID
+
+
+@dataclass(slots=True, frozen=True)
+class SprintVelocityResultDTO(QueryResultDTO):
+    sprint: SprintResultDTO
+    at_start: Totals
+    at_end: Totals
+
+
+@dataclass(slots=True, frozen=True)
+class GetCycleTimeQuery(Query):
+    user_id: UserID
+    board_id: BoardID
+    days: int
+
+
+@dataclass(slots=True, frozen=True)
+class CardCycleResultDTO(QueryResultDTO):
+    card: CardBriefResultDTO
+    started_at: datetime
+    completed_at: datetime

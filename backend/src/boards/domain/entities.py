@@ -182,6 +182,7 @@ class CardFields:
     type: CardType
     priority: CardPriority
     assigned_to_id: UserID | None
+    start_date: date | None
     # Wall-clock time as the user typed it, without a timezone.
     due_date: datetime | None
     is_completed: bool
@@ -201,6 +202,7 @@ class Card(IDEntity[CardID]):
     type: CardType = CardType.TASK
     priority: CardPriority = CardPriority.MEDIUM
     assigned_to_id: UserID | None = None
+    start_date: date | None = None
     due_date: datetime | None = None
     is_completed: bool = False
     label_ids: frozenset[LabelID] = frozenset()

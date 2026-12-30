@@ -25,7 +25,7 @@ def describe_changes(
                 return titles.get(value)
             case "assigned_to_id":
                 return str(value) if value else None
-            case "due_date":
+            case "due_date" | "start_date":
                 return value.isoformat() if value else None
         return value
 

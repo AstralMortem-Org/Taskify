@@ -252,6 +252,7 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
             assigned_to_id=(
                 UserID(model.assigned_to_id) if model.assigned_to_id else None
             ),
+            start_date=model.start_date,
             due_date=model.due_date,
             is_completed=model.is_completed,
             archived_at=model.archived_at,
@@ -285,6 +286,7 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
         model.assigned_to_id = (
             entity.assigned_to_id.value if entity.assigned_to_id else None
         )
+        model.start_date = entity.start_date
         model.due_date = entity.due_date
         model.is_completed = entity.is_completed
         model.archived_at = entity.archived_at
@@ -366,6 +368,9 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
             .returning(CardORM)
         )
         return [self.map_to_entity(row) for row in rows]
+
+    async def list_by_board(self, board_id: BoardID) -> list[Card]:
+        return await self._list(CardORM.board_id == board_id.value, archived=None)
 
     async def list_on_board(self, board_id: BoardID) -> list[Card]:
         return await self._list(CardORM.board_id == board_id.value, _is_on_board())
@@ -873,5 +878,19 @@ class SAActivityRepository(
             .where(ActivityORM.card_id == card_id.value)
             .order_by(ActivityORM.created_at.desc(), ActivityORM.id)
             .limit(limit)
+        )
+        return [self.map_to_entity(row) for row in rows]
+
+    async def list_by_cards(self, card_ids: Iterable[CardID]) -> list[Activity]:
+        return await self._list(ActivityORM.card_id.in_([id.value for id in card_ids]))
+
+    async def list_by_board(self, board_id: BoardID, since: datetime) -> list[Activity]:
+        return await self._list(
+            ActivityORM.board_id == board_id.value, ActivityORM.created_at >= since
+        )
+
+    async def _list(self, *conditions: ColumnElement[bool]) -> list[Activity]:
+        rows = await self._session.scalars(
+            select(ActivityORM).where(*conditions).order_by(ActivityORM.created_at)
         )
         return [self.map_to_entity(row) for row in rows]

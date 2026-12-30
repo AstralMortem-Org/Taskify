@@ -25,6 +25,7 @@ class MoveCardCommandHandler(CommandHandler[MoveCardCommand, CardResultDTO]):
                 raise ListNotFound({"list_id": str(cmd.list_id)})
             siblings = await self._uow.cards.list_on_list(target.id)
             source = await self._uow.lists.get(card.list_id)
+            was_completed = card.is_completed
             card.move(source, target)
             await self._uow.cards.update(card)
             await self._uow.cards.save_positions(place(siblings, card, cmd.position))
@@ -34,8 +35,9 @@ class MoveCardCommandHandler(CommandHandler[MoveCardCommand, CardResultDTO]):
                     "to": target.title,
                     "from_list_id": str(source.id),
                     "to_list_id": str(target.id),
-                    "completed": card.is_completed,
                 }
+                if card.is_completed != was_completed:
+                    moved["completed"] = card.is_completed
                 await history.record(
                     self._uow, card, board, cmd.user_id, ActivityKind.MOVED, **moved
                 )

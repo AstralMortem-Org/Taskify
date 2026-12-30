@@ -1,3 +1,5 @@
+from typing import Any
+
 from boards.application import access, history
 from boards.application.commands import ArchiveCardCommand
 from boards.application.ports.uow import IBoardUnitOfWork
@@ -17,6 +19,7 @@ class ArchiveCardCommandHandler(CommandHandler[ArchiveCardCommand, None]):
             )
             if (card.archived_at is not None) == cmd.archive:
                 return
+            data: dict[str, Any] = {}
             if cmd.archive:
                 card.archive()
             else:
@@ -26,6 +29,7 @@ class ArchiveCardCommandHandler(CommandHandler[ArchiveCardCommand, None]):
                     else None
                 )
                 if sprint and sprint.status is SprintStatus.COMPLETED:
+                    data = {"from_sprint_id": str(sprint.id), "to_sprint_id": None}
                     card.plan(None)  # its sprint is over, nobody would see it there
                 siblings = await self._uow.cards.list_on_list(card.list_id)
                 card.restore(next_position(siblings))
@@ -36,5 +40,6 @@ class ArchiveCardCommandHandler(CommandHandler[ArchiveCardCommand, None]):
                 board,
                 cmd.user_id,
                 ActivityKind.ARCHIVED if cmd.archive else ActivityKind.RESTORED,
+                **data,
             )
             await self._uow.commit()

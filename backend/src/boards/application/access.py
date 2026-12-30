@@ -199,7 +199,12 @@ def require_on_board(card: Card) -> None:
 
 
 async def get_sprint(
-    uow: IBoardUnitOfWork, sprint_id: SprintID, user_id: UserID, *, lock: bool = False
+    uow: IBoardUnitOfWork,
+    sprint_id: SprintID,
+    user_id: UserID,
+    need: BoardRight = BoardRight.EDIT,
+    *,
+    lock: bool = False,
 ) -> tuple[Sprint, Board, list[Sprint]]:
     """Also returns all sprints of the board, for the rules between them.
 
@@ -207,7 +212,7 @@ async def get_sprint(
     """
     sprint = await uow.sprints.get(sprint_id)
     board = await uow.boards.get(sprint.board_id) if sprint else None
-    if board is None or not await _allows(uow, board, user_id, BoardRight.EDIT):
+    if board is None or not await _allows(uow, board, user_id, need):
         raise SprintNotFound({"sprint_id": str(sprint_id)})
     if lock:
         await uow.boards.lock(board.id)

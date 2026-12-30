@@ -24,6 +24,7 @@ _EXCERPT = 200
 _FIELD_NAMES = {
     "assigned_to_id": "assignee",
     "due_date": "due date",
+    "start_date": "start date",
     "label_ids": "labels",
     "parent_id": "parent",
 }
@@ -56,6 +57,23 @@ async def record(
         for reason in set(told.values())
     }
     await notify(uow, card, board, actor_id, told, texts)
+
+
+async def record_deletion(
+    uow: IBoardUnitOfWork, card: Card, board: Board, actor_id: UserID
+) -> None:
+    """With what reports need to know of a card that no longer exists."""
+    await record(
+        uow,
+        card,
+        board,
+        actor_id,
+        ActivityKind.DELETED,
+        sprint_id=str(card.sprint_id) if card.sprint_id else None,
+        estimate=card.estimate,
+        completed=card.is_completed,
+        archived=card.archived_at is not None,
+    )
 
 
 async def record_link(

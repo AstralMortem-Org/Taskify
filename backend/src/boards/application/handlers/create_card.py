@@ -49,6 +49,7 @@ class CreateCardCommandHandler(CommandHandler[CreateCardCommand, CardResultDTO])
                 cmd.user_id,
                 ActivityKind.CREATED,
                 list=board_list.title,
+                list_id=str(board_list.id),
                 completed=card.is_completed,
                 sprint_id=str(sprint_id) if sprint_id else None,
             )
