@@ -129,7 +129,7 @@ async def create_container(*, for_worker: bool = False) -> AsyncIterator[Contain
         stack.push_async_callback(engine.dispose)
         httpx_client = await stack.enter_async_context(create_httpx_client(config))
         redis_client = await stack.enter_async_context(create_redis(config))
-        events = EventHub(redis_client)
+        events = EventHub(redis_client, config.cache.redis_key_prefix)
         stack.push_async_callback(events.aclose)
         s3_client = await create_s3_client(config, stack)
         yield Container(

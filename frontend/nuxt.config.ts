@@ -27,7 +27,7 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      // Same origin: host nginx routes /api/ to the backend. Override with NUXT_PUBLIC_API_BASE at build time.
+      // Same origin: the host's or the image's nginx routes /api/ to the backend. Override with NUXT_PUBLIC_API_BASE at build time.
       apiBase: '/api/v1'
     }
   },

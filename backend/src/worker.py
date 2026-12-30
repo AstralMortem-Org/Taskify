@@ -2,6 +2,7 @@ from typing import Any
 
 from celery import Celery
 from celery.signals import (
+    beat_init,
     setup_logging,
     worker_process_init,
     worker_process_shutdown,
@@ -13,6 +14,7 @@ from shared.infrastructure.config import get_config
 from shared.infrastructure.observability import (
     setup_worker_observability,
     setup_worker_process_observability,
+    start_trace_export,
     teardown_worker_process_observability,
 )
 
@@ -22,6 +24,12 @@ setup_worker_observability(get_config())
 @setup_logging.connect
 def _keep_structlog(**_: Any) -> None:
     """Connected = Celery leaves the root logger (our structlog handler) alone."""
+
+
+@beat_init.connect
+def _beat_init(**_: Any) -> None:
+    """Beat is a process of its own, also with `worker -B`."""
+    start_trace_export(get_config().observability)
 
 
 @worker_process_init.connect
@@ -40,6 +48,7 @@ def _container_remove(**_: Any):
 
 
 _config = get_config().celery
+_key_prefix = {"global_keyprefix": get_config().cache.redis_key_prefix}
 
 worker = Celery(
     "worker",
@@ -53,6 +62,8 @@ worker = Celery(
 )
 
 worker.conf.update(
+    broker_transport_options=_key_prefix,
+    result_backend_transport_options=_key_prefix,
     timezone=default_tz(),
     enable_utc=True,
     task_serializer="json",

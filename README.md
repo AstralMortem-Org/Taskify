@@ -82,7 +82,25 @@ no registry involved.
 Images: `<app>/{api,web}`, tagged with the commit SHA and `latest`. Deploys and
 migrations share one concurrency group, so they never run compose at the same time.
 
-## Deployment
+## Deployment on AutoDeploy
+
+[`autodeploy.yaml`](autodeploy.yaml) describes the project: `api`, `worker` and `web`, with the shared Postgres and Redis.
+
+1. **New project > GitHub**, pick this repository. Generate `JWT__SECRET_KEY`, and enter the address that people will open
+   as `APP__FRONTEND_URL`.
+2. Give `web` that domain. It passes `/api/` on to `api`, so `api` needs none: delete the one generated for it, which
+   also shows `/metrics` to everybody.
+3. Email, GitHub sign-in and file storage are off until their `EMAIL__*`, `OAUTH__*` and `STORAGE__*` variables
+   (`backend/env.example`) are set for `api` and `worker`.
+
+Logs, metrics, traces and profiles go to its observability stack, which has to be on (`OBSERVABILITY=true`). Errors go to the
+panel's own **Errors** page, which took the place of GlitchTip there. To send them to a GlitchTip server instead, set
+`OBSERVABILITY__SENTRY_DSN` to the project's DSN for `api` and `worker`.
+
+`api` migrates the database when it starts. A rollback of `api` to a version from before a migration therefore fails, and the
+current version stays live. Do not roll `worker` back that far: it would replace the current one, and then only restart.
+
+## Deployment on the dev server
 
 1. On the server, create the app (ports, Postgres DB, Redis indexes, nginx vhost,
    Grafana dashboard, `/envs/<app>.env` with every backend setting already filled):

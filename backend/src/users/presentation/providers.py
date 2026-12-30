@@ -84,7 +84,9 @@ HasherDep = Annotated[IHasher, Depends(get_hasher)]
 
 
 async def get_refresh_token_denylist(container: ContainerDep):
-    return RedisRefreshTokenDenylist(container.redis_client)
+    return RedisRefreshTokenDenylist(
+        container.redis_client, container.config.cache.redis_key_prefix
+    )
 
 
 RefreshTokenDenylistDep = Annotated[

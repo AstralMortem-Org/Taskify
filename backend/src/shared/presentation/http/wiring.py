@@ -30,7 +30,7 @@ ConfigDep = Annotated[Config, Depends(get_config)]
 
 
 async def get_cache(container: ContainerDep):
-    return RedisCache(container.redis_client)
+    return RedisCache(container.redis_client, container.config.cache.redis_key_prefix)
 
 
 CacheDep = Annotated[ICacheClient, Depends(get_cache)]
@@ -39,7 +39,9 @@ CacheDep = Annotated[ICacheClient, Depends(get_cache)]
 
 
 async def get_event_publisher(container: ContainerDep):
-    return RedisEventPublisher(container.redis_client)
+    return RedisEventPublisher(
+        container.redis_client, container.config.cache.redis_key_prefix
+    )
 
 
 EventPublisherDep = Annotated[IEventPublisher, Depends(get_event_publisher)]
@@ -48,14 +50,18 @@ EventPublisherDep = Annotated[IEventPublisher, Depends(get_event_publisher)]
 
 
 @cache
-def _celery_producer(broker_url: str) -> Celery:
-    return Celery("producer", broker=broker_url)
+def _celery_producer(broker_url: str, key_prefix: str) -> Celery:
+    producer = Celery("producer", broker=broker_url)
+    producer.conf.broker_transport_options = {"global_keyprefix": key_prefix}
+    return producer
 
 
 async def get_email_sender(config: ConfigDep):
     if not config.email.smtp_host:
         return ConsoleEmailSender()
-    return QueuedEmailSender(_celery_producer(str(config.celery.broker_url)))
+    return QueuedEmailSender(
+        _celery_producer(str(config.celery.broker_url), config.cache.redis_key_prefix)
+    )
 
 
 EmailSenderDep = Annotated[IEmailSender, Depends(get_email_sender)]

@@ -3,7 +3,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Self
 
-from pydantic import Field, PostgresDsn, RedisDsn, SecretStr, model_validator
+from pydantic import (
+    AliasChoices,
+    Field,
+    PostgresDsn,
+    RedisDsn,
+    SecretStr,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_PATH = Path(__file__).parents[3]
@@ -39,6 +46,8 @@ class DBConfig(BaseSettings):
 
 class CacheConfig(BaseSettings):
     redis_url: RedisDsn | None = Field(alias="REDIS_URL", default=None)
+    # In front of every key and channel, also Celery's. For a Redis shared with others.
+    redis_key_prefix: str = Field(default="", alias="REDIS_KEY_PREFIX")
     max_connections: int = Field(default=50, alias="MAX_CONNECTIONS")
     socket_timeout: float = Field(default=5, alias="SOCKET_TIMEOUT")
     connect_timeout: float = Field(default=5, alias="CONNECT_TIMEOUT")
@@ -51,6 +60,7 @@ class HTTPClientConfig(BaseSettings):
 
 
 class CeleryConfig(BaseSettings):
+    # Empty: CACHE__REDIS_URL.
     broker_url: RedisDsn | None = Field(alias="BROKER_URL", default=None)
     backend_url: RedisDsn | None = Field(alias="BACKEND_URL", default=None)
 
@@ -131,14 +141,23 @@ class LogLevel(StrEnum):
 
 
 class ObservabilityConfig(BaseSettings):
-    service_name: str = Field(default="backend", alias="SERVICE_NAME")
+    # The OTEL_* and SENTRY_* names are the standard ones, which AutoDeploy sets.
+    service_name: str = Field(
+        default="backend",
+        alias="SERVICE_NAME",
+        validation_alias=AliasChoices("SERVICE_NAME", "OTEL_SERVICE_NAME"),
+    )
     log_level: LogLevel = Field(default=LogLevel.INFO, alias="LOG_LEVEL")
     # JSON lines by default (Alloy parses them); true switches to a readable console for local runs.
     log_console: bool = Field(default=False, alias="LOG_CONSOLE")
 
     # Grafana Tempo / OpenTelemetry. Traces are exported over OTLP gRPC when
     # an endpoint is set, e.g. "http://tempo:4317".
-    otlp_endpoint: str | None = Field(default=None, alias="OTLP_ENDPOINT")
+    otlp_endpoint: str | None = Field(
+        default=None,
+        alias="OTLP_ENDPOINT",
+        validation_alias=AliasChoices("OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_ENDPOINT"),
+    )
     otlp_insecure: bool = Field(default=True, alias="OTLP_INSECURE")
     # Share of root traces kept (children follow the parent). 1.0 costs ~8% CPU
     # under load; use ~0.1 in prod.
@@ -151,6 +170,8 @@ class ObservabilityConfig(BaseSettings):
 
     # Sentry. Disabled when the DSN is empty.
     sentry_dsn: str | None = Field(default=None, alias="SENTRY_DSN")
+    # Empty: ENV.
+    sentry_environment: str | None = Field(default=None, alias="SENTRY_ENVIRONMENT")
     sentry_traces_sample_rate: float = Field(
         default=0.0, alias="SENTRY_TRACES_SAMPLE_RATE"
     )
@@ -186,6 +207,12 @@ class Config(BaseSettings):
     observability: ObservabilityConfig = Field(
         alias="OBSERVABILITY", default_factory=ObservabilityConfig
     )
+
+    @model_validator(mode="after")
+    def _celery_uses_the_cache_redis(self) -> Self:
+        self.celery.broker_url = self.celery.broker_url or self.cache.redis_url
+        self.celery.backend_url = self.celery.backend_url or self.cache.redis_url
+        return self
 
     @model_validator(mode="after")
     def _require_strong_secrets_in_prod(self) -> Self:

@@ -18,7 +18,7 @@ def configure_sentry(config: ObservabilityConfig, environment: Environment) -> b
 
     sentry_sdk.init(
         dsn=config.sentry_dsn,
-        environment=environment.value,
+        environment=config.sentry_environment or environment.value,
         release=config.sentry_release,
         traces_sample_rate=config.sentry_traces_sample_rate,
         include_local_variables=False,  # frame locals often hold secrets

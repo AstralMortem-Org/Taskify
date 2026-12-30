@@ -17,15 +17,16 @@ _LIFETIME = 15 * 60
 
 
 class RedisEventPublisher(IEventPublisher):
-    def __init__(self, client: aioredis.Redis):
+    def __init__(self, client: aioredis.Redis, key_prefix: str = ""):
         self._client = client
+        self._channel = key_prefix + _CHANNEL
 
     async def publish(self, topics: Iterable[str]) -> None:
         message = "\n".join(topics)
         if not message:
             return
         try:
-            await self._client.publish(_CHANNEL, message)
+            await self._client.publish(self._channel, message)
         except (RedisError, OSError) as exc:
             logger.warning("events.publish_failed", error=str(exc))
 
@@ -46,8 +47,9 @@ class EventHub:
     """Passes events from Redis on to the browsers connected to this process. All of
     them share one Redis connection."""
 
-    def __init__(self, client: aioredis.Redis):
+    def __init__(self, client: aioredis.Redis, key_prefix: str = ""):
         self._client = client
+        self._channel = key_prefix + _CHANNEL
         self._subscribers: set[_Subscriber] = set()
         self._listener: asyncio.Task[None] | None = None
         self._ready = asyncio.Event()
@@ -96,7 +98,7 @@ class EventHub:
         while True:
             try:
                 async with self._client.pubsub(ignore_subscribe_messages=True) as redis:
-                    await redis.subscribe(_CHANNEL)
+                    await redis.subscribe(self._channel)
                     if self._ready.is_set():
                         self._tell_everybody()  # something may have been missed
                     self._ready.set()

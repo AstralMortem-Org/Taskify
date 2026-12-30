@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.resources import OTELResourceDetector, Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk.trace.sampling import ParentBasedTraceIdRatio
@@ -23,8 +23,14 @@ def _provider() -> TracerProvider | None:
     return provider if isinstance(provider, TracerProvider) else None
 
 
-def configure_tracing(config: ObservabilityConfig, environment: Environment) -> bool:
-    """Install the global tracer provider. Returns True when tracing is active."""
+def configure_tracing(
+    config: ObservabilityConfig, environment: Environment, *, export: bool = True
+) -> bool:
+    """Install the global tracer provider. Returns True when tracing is active.
+
+    A process that forks passes ``export=False``, and its children call
+    ``start_trace_export``: the exporter's gRPC channel does not survive a fork.
+    """
     global _configured
     if _configured:
         return _provider() is not None
@@ -38,18 +44,26 @@ def configure_tracing(config: ObservabilityConfig, environment: Environment) -> 
             "service.name": config.service_name,
             "deployment.environment": environment.value,
         }
-    )
+    ).merge(OTELResourceDetector().detect())  # OTEL_RESOURCE_ATTRIBUTES wins
     provider = TracerProvider(
         resource=resource,
         sampler=ParentBasedTraceIdRatio(config.trace_sample_ratio),
     )
+    trace.set_tracer_provider(provider)
+    if export:
+        start_trace_export(config)
+    return True
+
+
+def start_trace_export(config: ObservabilityConfig) -> None:
+    provider = _provider()
+    if provider is None:
+        return
     exporter = OTLPSpanExporter(
         endpoint=config.otlp_endpoint,
         insecure=config.otlp_insecure,
     )
     provider.add_span_processor(BatchSpanProcessor(exporter))
-    trace.set_tracer_provider(provider)
-    return True
 
 
 def instrument_fastapi(app: FastAPI) -> None:
@@ -104,4 +118,5 @@ __all__ = [
     "instrument_fastapi",
     "instrument_sqlalchemy",
     "shutdown_tracing",
+    "start_trace_export",
 ]

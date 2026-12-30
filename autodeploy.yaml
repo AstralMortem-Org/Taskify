@@ -1,0 +1,69 @@
+# The whole project on AutoDeploy (docs/autodeploy-yaml.md there): New project > GitHub.
+# It asks for two values:
+#   JWT__SECRET_KEY     press Generate
+#   APP__FRONTEND_URL   the address of `web`, e.g. https://taskify.example.com, no slash at the end
+# Optional settings (EMAIL__*, OAUTH__*, STORAGE__*, see backend/env.example) are added in the
+# Variables tab of api and worker; applying this file again keeps them.
+#
+# Not set here because AutoDeploy injects it: SENTRY_* (errors) and OTEL_* (traces).
+
+services:
+  db: postgres
+  cache: redis
+
+applications:
+  api:
+    build_context: backend
+    dockerfile_path: .build/Dockerfile
+    watch_paths: [backend/**]
+    # A failed migration keeps the old version live. So does rolling back past a migration:
+    # the old image does not know the newer revision.
+    start_command: alembic upgrade head && exec gunicorn
+    port: 8000
+    health_path: /ready
+    health_timeout: 300 # includes the migrations
+    metrics_port: 8000
+    memory_mb: 768
+    services: &services
+      - name: db
+        variable: DATABASE__URL
+        scheme: postgresql+asyncpg
+      - name: cache # also CACHE__REDIS_KEY_PREFIX; Celery uses the same one
+        variable: CACHE__REDIS_URL
+    variables:
+      ENV: prod
+      # Two workers with 10 connections each, twice during a deployment, and the Celery
+      # worker: below the 50 that AutoDeploy allows a database.
+      WEB_CONCURRENCY: 2
+      FORWARDED_ALLOW_IPS: "*" # only Traefik and web reach this container
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+      OBSERVABILITY__TRACE_SAMPLE_RATIO: 0.1
+      OBSERVABILITY__PYROSCOPE_SERVER_ADDRESS: http://alloy:4040
+    secrets: &secrets [JWT__SECRET_KEY, APP__FRONTEND_URL]
+
+  worker:
+    build_context: backend
+    dockerfile_path: .build/Dockerfile
+    watch_paths: [backend/**]
+    # Waits until api has migrated the database; gives up, and restarts, after 5 minutes.
+    start_command: >-
+      timeout 300 sh -c 'until alembic current --check-heads; do sleep 3; done'
+      && exec celery -A worker:worker worker -B -s /tmp/celerybeat-schedule -l info -c 1
+    metrics_port: 9100
+    memory_mb: 512
+    services: *services
+    variables:
+      ENV: prod
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+      OBSERVABILITY__TRACE_SAMPLE_RATIO: 0.1
+      OBSERVABILITY__PYROSCOPE_SERVER_ADDRESS: http://alloy:4040
+    secrets: *secrets
+
+  # The address people open. Its nginx passes /api/ on to `api`, so that name is fixed.
+  web:
+    build_context: frontend
+    dockerfile_path: .build/Dockerfile
+    watch_paths: [frontend/**]
+    port: 80
+    health_path: /
+    memory_mb: 64

@@ -35,6 +35,7 @@ from .tracing import (
     instrument_clients,
     instrument_sqlalchemy,
     shutdown_tracing,
+    start_trace_export,
 )
 from .tracing import (
     instrument_fastapi as _trace_instrument_fastapi,
@@ -72,7 +73,7 @@ def setup_worker_observability(config: Config) -> None:
     obs = config.observability
     configure_logging(obs)
     configure_sentry(obs, config.environment)
-    configure_tracing(obs, config.environment)
+    configure_tracing(obs, config.environment, export=False)
     instrument_celery()
     instrument_clients()
     register_celery_request_context()
@@ -82,6 +83,7 @@ def setup_worker_observability(config: Config) -> None:
 
 def setup_worker_process_observability(config: Config) -> None:
     """Per-child setup for prefork Celery workers (threads don't survive fork)."""
+    start_trace_export(config.observability)
     configure_profiling(config.observability, config.environment)
 
 
@@ -98,5 +100,6 @@ __all__ = [
     "setup_worker_observability",
     "setup_worker_process_observability",
     "shutdown_tracing",
+    "start_trace_export",
     "teardown_worker_process_observability",
 ]
