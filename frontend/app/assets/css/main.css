@@ -2,12 +2,13 @@
 @import "@nuxt/ui";
 
 @theme static {
-  --font-sans: 'Public Sans', sans-serif;
+  /* Has Cyrillic letters, for Ukrainian */
+  --font-sans: 'Inter', sans-serif;
 
-  /* Behind the cards of the app */
-  --color-page: var(--ui-bg-elevated);
+  /* The sidebar, and behind the forms of the pages without one */
+  --color-page: var(--ui-bg-muted);
   /* A column of a board */
-  --color-column: #DBEAFE;
+  --color-column: var(--ui-bg-elevated);
 
   /* Two series of a chart, told apart by colour-blind readers too, in light and dark */
   --color-series-1: #155DFC;
@@ -16,17 +17,20 @@
 
 /* Unlayered, to win over the values Nuxt UI injects at runtime. */
 :root:not(.dark) {
-  /* 500 is too light under white button text */
-  --ui-primary: var(--ui-color-primary-600);
-  --ui-warning: var(--ui-color-warning-700);
+  /* Readable under white button text, and as text on a tint of themselves */
+  --ui-primary: var(--ui-color-primary-700);
+  --ui-secondary: var(--ui-color-secondary-700);
+  --ui-error: var(--ui-color-error-700);
+  --ui-warning: var(--ui-color-warning-800);
   --ui-text-dimmed: var(--ui-color-neutral-500);
   --ui-text-muted: var(--ui-color-neutral-600);
 }
 
 .dark {
   color-scheme: dark;
+  --ui-text-dimmed: var(--ui-color-neutral-400);
   --color-page: var(--ui-color-neutral-950);
-  --color-column: #1E293B;
+  --color-column: var(--ui-color-neutral-950);
 }
 
 /* The background of a board, see paint(). Any colour is toned to the theme, */

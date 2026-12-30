@@ -40,7 +40,7 @@ A client-rendered SPA (`ssr: false`), built with `pnpm generate` and served by n
 | `app/composables/useApi.ts` | `$fetch` to the backend with the bearer token; refreshes once on 401 and retries |
 | `app/utils/api.ts` | `apiErrorMessage()` turns backend error bodies into a toast message |
 | `app/middleware/auth.ts`, `guest.ts` | `definePageMeta({ middleware: 'auth' })` for private pages, `'guest'` for login/register |
-| `app/layouts/default.vue`, `auth.vue` | App shell (top bar, board navigation) and the centered auth card; `simple.vue` is for public boards |
+| `app/layouts/default.vue`, `auth.vue` | App shell (sidebar, top bar) and the auth form beside a short introduction; `simple.vue` is for public boards |
 | `app/composables/useWorkspaces.ts` | The workspaces, and `useBoardGroups()`: boards by workspace |
 | `app/composables/useBoards.ts` | The boards in the navigation and on the home page |
 | `app/composables/useBoard.ts` | The open board: members, columns, cards and their order |
@@ -52,7 +52,7 @@ A client-rendered SPA (`ssr: false`), built with `pnpm generate` and served by n
 | `app/utils/i18n.ts`, `i18n/locales/` | `t()` and the texts, in English and Ukrainian. Another language: its file, a line in `nuxt.config.ts` and one in `uiLocales`. Emails are in English |
 | `app/components/` | `board/` (view, column, task, members, labels), `task/` (parts of the card dialog), `nav/`, `profile/`, `workspace/` and shared pieces |
 | `app/types/api.ts` | Response types, kept by hand next to the backend schemas they mirror |
-| `app/pages/` | `/`, `/my-work`, `/boards/:id`, `/workspaces/:id`, `/workspaces/:id/time`, `/invite`, `/public/:hash`, `/welcome`, `/auth/{login,signup,profile,forgot-password,forgot-password/verify,verify-email,github,google}` |
+| `app/pages/` | `/`, `/my-work`, `/automation` (AI assistants, and the way to the rules of each board), `/boards/:id`, `/workspaces/:id`, `/workspaces/:id/time`, `/invite`, `/public/:hash`, `/welcome`, `/auth/{login,signup,profile,forgot-password,forgot-password/verify,verify-email,github,google}` |
 
 Emails (password reset, email confirmation, invitations) are only logged until `EMAIL__SMTP_HOST` is set;
 the Celery worker then delivers them. Their links start with `APP__FRONTEND_URL`.
@@ -66,9 +66,9 @@ Avatars and board background images need object storage (`STORAGE__*`).
 Card descriptions are Markdown. What the cards of a board show is set for everybody under Card look in the board header.
 
 Scripts use the API with a key from the profile page (`Authorization: Bearer tsk_…`). AI assistants connect over MCP to
-`<origin>/api/v1/mcp` with such a key, once its owner has turned "AI assistants (MCP)" on in the profile; the tools are
+`<origin>/api/v1/mcp` with such a key, once its owner has allowed it under "AI and automation"; the tools are
 in `backend/src/boards/presentation/mcp_tools.py`. Boards connect to GitHub and
-to webhooks under Automation in the board header; GitHub has to be able to reach `<origin>/api/v1/github/…`, and the
+to webhooks on the Automation tab of the board; GitHub has to be able to reach `<origin>/api/v1/github/…`, and the
 Celery worker sends the webhooks. Their secrets are derived from `JWT__SECRET_KEY`: after changing it, set them up again.
 Imports are up to 20 MB, so the proxy in front of the API must let requests of that size through.
 

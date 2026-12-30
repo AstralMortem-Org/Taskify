@@ -38,7 +38,7 @@ const overdue = computed(() => !!due.value && !props.card.is_completed && due.va
   <div
     role="button"
     tabindex="0"
-    class="flex cursor-pointer flex-col gap-1 rounded-lg bg-default p-2 text-sm text-default outline-primary hover:ring hover:ring-accented focus-visible:outline-2"
+    class="flex cursor-pointer flex-col gap-1.5 rounded-lg bg-default p-3 text-sm text-default shadow-xs ring ring-default outline-primary hover:shadow-sm hover:ring-accented focus-visible:outline-2"
     @click="open"
     @keydown.enter.self.prevent="open"
     @keydown.space.self.prevent="open"

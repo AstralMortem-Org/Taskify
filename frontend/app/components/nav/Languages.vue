@@ -8,8 +8,6 @@ const languages = useLanguages()
       icon="i-lucide-languages"
       color="neutral"
       variant="ghost"
-      size="xl"
-      class="text-white hover:text-default"
       :aria-label="t('common.language')"
     />
   </UDropdownMenu>

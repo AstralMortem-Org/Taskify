@@ -4,7 +4,8 @@ import type { ApiToken, ApiTokenAccess, NewApiToken } from '~/types/api'
 const api = useApi()
 const attempt = useErrorToast()
 const keys = ref<ApiToken[]>()
-const made = ref<NewApiToken>()
+// The key just created: its secret is shown only now.
+const made = defineModel<NewApiToken>('made')
 const now = Date.now()
 
 const accesses: { value: ApiTokenAccess, label: string }[] = [
@@ -25,11 +26,12 @@ onMounted(() => attempt(async () => {
 
 function add() {
   return attempt(async () => {
-    made.value = await api<NewApiToken>('/auth/me/tokens', {
+    const key = await api<NewApiToken>('/auth/me/tokens', {
       method: 'POST',
       body: { name: state.name, access: state.access, expires_in_days: state.days || null }
     })
-    keys.value?.push(made.value)
+    made.value = key
+    keys.value?.push(key)
     state.name = ''
   })
 }

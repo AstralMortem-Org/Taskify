@@ -42,6 +42,7 @@ function copyLink() {
       <UAvatarGroup
         :max="3"
         size="sm"
+        :ui="{ base: 'me-0' }"
       >
         <UserAvatar
           v-for="person in board.people"

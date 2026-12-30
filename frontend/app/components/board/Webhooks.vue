@@ -27,7 +27,7 @@ function describeState(webhook: Webhook) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 pt-2">
+  <div class="flex flex-col gap-4 text-sm">
     <i18n-t
       keypath="webhooks.about"
       tag="p"

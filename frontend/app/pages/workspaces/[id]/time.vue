@@ -54,47 +54,45 @@ const otherCards = computed(() => (chosen.value?.total ?? 0) - (report.value?.ca
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <UCard>
-      <div class="flex flex-wrap items-center gap-3">
-        <div class="mr-auto min-w-0">
-          <h1 class="text-2xl font-bold">
-            {{ t('time.title') }}
-          </h1>
-          <p class="truncate text-sm text-muted">
-            {{ workspace?.name }}
-          </p>
-        </div>
-        <USelect
-          :model-value="kind"
-          :items="kinds"
-          :aria-label="t('time.period')"
-          class="w-28"
-          @update:model-value="setKind"
-        />
-        <div class="flex items-center gap-1">
-          <UButton
-            icon="i-lucide-chevron-left"
-            color="neutral"
-            variant="ghost"
-            :aria-label="t('time.previous')"
-            @click="step--"
-          />
-          <span
-            class="min-w-40 text-center font-medium"
-            aria-live="polite"
-          >{{ period.title }}</span>
-          <UButton
-            icon="i-lucide-chevron-right"
-            color="neutral"
-            variant="ghost"
-            :disabled="step >= 0"
-            :aria-label="t('time.next')"
-            @click="step++"
-          />
-        </div>
+  <div class="mx-auto flex max-w-6xl flex-col gap-4">
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="mr-auto min-w-0">
+        <h1 class="text-2xl font-semibold tracking-tight">
+          {{ t('time.title') }}
+        </h1>
+        <p class="truncate text-sm text-muted">
+          {{ workspace?.name }}
+        </p>
       </div>
-    </UCard>
+      <USelect
+        :model-value="kind"
+        :items="kinds"
+        :aria-label="t('time.period')"
+        class="w-28"
+        @update:model-value="setKind"
+      />
+      <div class="flex items-center gap-1">
+        <UButton
+          icon="i-lucide-chevron-left"
+          color="neutral"
+          variant="ghost"
+          :aria-label="t('time.previous')"
+          @click="step--"
+        />
+        <span
+          class="min-w-40 text-center font-medium"
+          aria-live="polite"
+        >{{ period.title }}</span>
+        <UButton
+          icon="i-lucide-chevron-right"
+          color="neutral"
+          variant="ghost"
+          :disabled="step >= 0"
+          :aria-label="t('time.next')"
+          @click="step++"
+        />
+      </div>
+    </div>
 
     <USkeleton
       v-if="!report || !workspace"

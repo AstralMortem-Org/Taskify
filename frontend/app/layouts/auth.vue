@@ -1,27 +1,50 @@
+<script setup lang="ts">
+const points = [
+  { icon: 'i-lucide-square-kanban', title: t('intro.plan'), text: t('intro.planText') },
+  { icon: 'i-lucide-workflow', title: t('intro.rules'), text: t('intro.rulesText') },
+  { icon: 'i-lucide-sparkles', title: t('intro.ai'), text: t('intro.aiText') }
+]
+</script>
+
 <template>
-  <div class="relative flex min-h-screen flex-col overflow-hidden bg-page">
-    <img
-      src="/img/left_banner.svg"
-      alt=""
-      class="absolute top-1/5 left-[-12%] hidden md:block dark:opacity-50"
-    >
-    <img
-      src="/img/right_banner.svg"
-      alt=""
-      class="absolute top-1/5 right-[-12%] hidden md:block dark:opacity-50"
-    >
+  <div class="flex min-h-screen flex-col bg-page">
     <NavTopBar />
-    <main class="relative flex justify-center px-4 py-8">
-      <UCard class="w-full max-w-sm">
-        <div class="flex flex-col gap-5 p-4">
-          <img
-            src="/img/logo_primary.svg"
-            alt=""
-            class="mx-auto size-14"
+    <div class="grid flex-1 lg:grid-cols-2">
+      <main class="flex items-start justify-center px-4 py-8 lg:items-center">
+        <UCard class="w-full max-w-md">
+          <div class="flex flex-col gap-5 sm:p-3">
+            <slot />
+          </div>
+        </UCard>
+      </main>
+      <aside
+        :aria-label="t('intro.about')"
+        class="hidden flex-col justify-center gap-10 border-l border-default bg-default px-12 py-8 lg:flex xl:px-20"
+      >
+        <p class="max-w-lg text-4xl font-semibold tracking-tight text-balance text-highlighted">
+          {{ t('intro.title') }}
+        </p>
+        <ul class="flex max-w-lg flex-col gap-7">
+          <li
+            v-for="point in points"
+            :key="point.icon"
+            class="flex gap-4"
           >
-          <slot />
-        </div>
-      </UCard>
-    </main>
+            <UIcon
+              :name="point.icon"
+              class="mt-0.5 size-6 shrink-0 text-primary"
+            />
+            <div>
+              <p class="font-semibold text-highlighted">
+                {{ point.title }}
+              </p>
+              <p class="text-muted">
+                {{ point.text }}
+              </p>
+            </div>
+          </li>
+        </ul>
+      </aside>
+    </div>
   </div>
 </template>

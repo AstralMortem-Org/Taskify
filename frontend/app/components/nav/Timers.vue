@@ -20,8 +20,6 @@ const running = computed(() => timers.value.some(timer => timer.is_running))
         icon="i-lucide-timer"
         color="neutral"
         variant="ghost"
-        size="xl"
-        class="text-white hover:text-default"
         :aria-label="running ? t('time.mineRunning') : t('time.mine')"
       />
     </UChip>

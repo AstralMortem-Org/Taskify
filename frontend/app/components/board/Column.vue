@@ -44,7 +44,7 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
 
 <template>
   <section
-    class="flex w-full shrink-0 flex-col gap-4 rounded-xl bg-column p-3 md:w-64"
+    class="flex w-full shrink-0 flex-col gap-3 rounded-xl bg-column p-3 md:w-72"
     :aria-label="list.title"
   >
     <div class="flex items-center justify-between gap-2">
@@ -58,7 +58,7 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
       <h2
         v-else
         data-handle
-        class="flex-1 truncate font-bold"
+        class="flex-1 truncate font-semibold"
         :class="{ 'cursor-grab': !readonly }"
         :title="list.title"
         @dblclick="renaming = !readonly"
@@ -66,12 +66,11 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
         {{ list.title }}
       </h2>
       <UBadge
-        v-if="list.card_limit"
-        :label="`${list.cards.length}/${list.card_limit}`"
+        :label="list.card_limit ? `${list.cards.length}/${list.card_limit}` : String(list.cards.length)"
         :color="isOver ? 'error' : 'neutral'"
         variant="subtle"
         size="sm"
-        :aria-label="t('column.limitOf', { count: list.cards.length, limit: list.card_limit })"
+        :aria-label="list.card_limit ? t('column.limitOf', { count: list.cards.length, limit: list.card_limit }) : t('column.cards', { count: list.cards.length })"
       />
       <UDropdownMenu
         v-if="!readonly"
@@ -108,7 +107,7 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
       :disabled="readonly"
       :delay="150"
       :delay-on-touch-only="true"
-      class="-m-1 flex md:max-h-[calc(100dvh-24rem)] md:min-h-24 min-h-4 flex-col gap-2 overflow-y-auto p-1"
+      class="-m-1 flex md:max-h-[calc(100dvh-20rem)] md:min-h-24 min-h-4 flex-col gap-2 overflow-y-auto p-1"
       @start="startMove"
       @end="endMove"
       @change="onChange"
@@ -135,8 +134,10 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
         v-else
         :label="t('board.addCard')"
         icon="i-lucide-plus"
-        variant="soft"
+        color="neutral"
+        variant="ghost"
         block
+        class="justify-start"
         @click="adding = true"
       />
     </template>

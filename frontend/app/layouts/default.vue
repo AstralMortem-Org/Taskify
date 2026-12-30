@@ -1,47 +1,41 @@
 <script setup lang="ts">
-const menuOpen = ref(false)
-const route = useRoute()
 useLive()
-watch(() => route.path, () => {
-  menuOpen.value = false
-})
+// The group is made to grow with the page: the window scrolls, so the router keeps the position.
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col bg-page">
-    <NavTopBar>
-      <template #left>
-        <USlideover
-          v-model:open="menuOpen"
-          side="left"
-          :title="t('nav.menu')"
-        >
-          <UButton
-            icon="i-lucide-menu"
-            color="neutral"
-            variant="ghost"
-            size="xl"
-            :aria-label="t('nav.openMenu')"
-            class="lg:hidden"
-          />
-          <template #body>
-            <NavBoards />
-          </template>
-        </USlideover>
+  <UDashboardGroup
+    unit="rem"
+    class="relative inset-auto min-h-svh overflow-visible"
+  >
+    <UDashboardSidebar
+      id="main"
+      collapsible
+      :default-size="16"
+      class="sticky top-0 h-svh min-w-0 bg-page data-[collapsed=true]:invisible data-[collapsed=true]:border-0"
+      :ui="{ header: 'h-14', body: 'px-3', footer: 'border-t border-default px-3' }"
+    >
+      <template #header>
+        <NavLogo />
       </template>
-      <template #right>
+      <NavBoards />
+      <template #footer>
+        <NavUser />
+      </template>
+    </UDashboardSidebar>
+    <div class="flex min-w-0 flex-1 flex-col">
+      <header class="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-1.5 border-b border-default bg-default px-3 sm:px-6">
+        <UDashboardSidebarToggle />
+        <UDashboardSidebarCollapse />
         <NavSearch />
-        <NavTimers />
-        <NavNotifications />
-      </template>
-    </NavTopBar>
-    <div class="flex w-full flex-1 items-start gap-4 p-3 sm:p-4">
-      <UCard class="sticky top-20 hidden max-h-[calc(100dvh-6rem)] w-64 shrink-0 overflow-y-auto lg:block">
-        <NavBoards />
-      </UCard>
-      <main class="min-w-0 flex-1">
+        <div class="ml-auto flex items-center gap-1.5">
+          <NavTimers />
+          <NavNotifications />
+        </div>
+      </header>
+      <main class="min-w-0 flex-1 p-4 sm:p-6">
         <slot />
       </main>
     </div>
-  </div>
+  </UDashboardGroup>
 </template>

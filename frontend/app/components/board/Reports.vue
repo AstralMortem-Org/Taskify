@@ -42,7 +42,7 @@ watch([board, days], ([, period]) => attempt(async () => {
     v-if="velocity && cycles"
     class="flex flex-col gap-4 text-default"
   >
-    <UCard class="rounded-xl bg-default ring ring-default">
+    <UCard>
       <div class="mb-4 flex flex-wrap items-center gap-3">
         <h2 class="mr-auto text-lg font-bold">
           {{ t('reports.burndown') }}
@@ -76,7 +76,7 @@ watch([board, days], ([, period]) => attempt(async () => {
         {{ t('reports.noSprint') }}
       </p>
     </UCard>
-    <UCard class="rounded-xl bg-default ring ring-default">
+    <UCard>
       <h2 class="mb-4 text-lg font-bold">
         {{ t('reports.velocity') }}
       </h2>
@@ -92,7 +92,7 @@ watch([board, days], ([, period]) => attempt(async () => {
         {{ t('reports.noVelocity') }}
       </p>
     </UCard>
-    <UCard class="rounded-xl bg-default ring ring-default">
+    <UCard>
       <div class="mb-4 flex flex-wrap items-center gap-3">
         <h2 class="mr-auto text-lg font-bold">
           {{ t('reports.cycleTime') }}

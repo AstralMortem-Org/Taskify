@@ -65,3 +65,17 @@ export function cardLink(card: FoundCard) {
 export function sumEstimates(cards: { estimate?: number | null }[]) {
   return cards.reduce((sum, card) => sum + (card.estimate ?? 0), 0)
 }
+
+// Cards by how soon they are due; without the empty sections.
+export function dueSections(cards: FoundCard[]) {
+  const now = Date.now()
+  const week = now + 7 * 24 * 60 * 60 * 1000
+  const due = (card: FoundCard) => card.due_date ? new Date(card.due_date).getTime() : Infinity
+  const between = (from: number, to: number) => cards.filter(card => due(card) >= from && due(card) < to)
+  return [
+    { key: 'overdue', cards: between(-Infinity, now) },
+    { key: 'week', cards: between(now, week) },
+    { key: 'later', cards: between(week, Infinity) },
+    { key: 'undated', cards: cards.filter(card => !card.due_date) }
+  ].filter(section => section.cards.length)
+}

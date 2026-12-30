@@ -4,7 +4,7 @@ defineProps<{ error: string }>()
 </script>
 
 <template>
-  <UCard>
+  <div>
     <UEmpty
       v-if="error"
       variant="naked"
@@ -28,5 +28,5 @@ defineProps<{ error: string }>()
         />
       </div>
     </div>
-  </UCard>
+  </div>
 </template>

@@ -3,7 +3,7 @@ import draggable from 'vuedraggable'
 import type { BoardDetail, BoardList, Card, PublicBoard } from '~/types/api'
 
 const props = defineProps<{ board: PublicBoard | BoardDetail, readonly?: boolean }>()
-const { aside, plan, filter, people, addList, saveListPosition, startMove, endMove, loadAside } = useBoard()
+const { aside, plan, filter, people, canManage, addList, saveListPosition, startMove, endMove, loadAside } = useBoard()
 const attempt = useErrorToast()
 const toast = useToast()
 const route = useRoute()
@@ -15,7 +15,10 @@ function onChange(event: { moved?: { element: BoardList } }) {
 }
 
 const isMember = computed(() => 'people' in props.board)
-const view = computed(() => isMember.value ? String(route.query.view ?? '') : '')
+const view = computed(() => {
+  const asked = isMember.value ? String(route.query.view ?? '') : ''
+  return asked === 'automation' && !canManage.value ? '' : asked
+})
 // These show cards that are not on the board as well.
 const isPlanning = computed(() => ['backlog', 'timeline'].includes(view.value))
 const sprint = computed(() => 'sprints' in props.board ? props.board.sprints.find(sprint => sprint.status === 'active') : undefined)
@@ -23,8 +26,9 @@ const views = computed(() => [
   { label: t('board.one'), icon: 'i-lucide-square-kanban', view: undefined },
   { label: t('board.backlog'), icon: 'i-lucide-list-ordered', view: 'backlog' },
   { label: t('board.timeline'), icon: 'i-lucide-chart-gantt', view: 'timeline' },
-  { label: t('board.reports'), icon: 'i-lucide-chart-line', view: 'reports' }
-].map(({ view, ...item }) => ({ ...item, to: { query: { view } }, active: route.query.view === view })))
+  { label: t('board.reports'), icon: 'i-lucide-chart-line', view: 'reports' },
+  ...(canManage.value ? [{ label: t('automation.title'), icon: 'i-lucide-workflow', view: 'automation' }] : [])
+].map(({ view: name, ...item }) => ({ ...item, to: { query: { view: name } }, active: view.value === (name ?? '') })))
 
 // The address names the open card (?card=42), so that it can be shared.
 const opened = computed(() => {
@@ -71,7 +75,7 @@ const cards = computed(() => isPlanning.value ? plan.value : props.board.lists.f
 </script>
 
 <template>
-  <UCard>
+  <div>
     <UPageHeader>
       <template #title>
         {{ board.title }}
@@ -101,25 +105,24 @@ const cards = computed(() => isPlanning.value ? plan.value : props.board.lists.f
           <BoardCardLook />
           <BoardLabels />
         </template>
-        <BoardIntegrations v-if="'right' in board && board.right === 'manage'" />
         <BoardArchive />
         <BoardMembers />
       </template>
     </UPageHeader>
     <div
       v-if="isMember"
-      class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3"
+      class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-default"
     >
       <UNavigationMenu
         :items="views"
         :aria-label="t('board.views')"
-        highlight-color="primary"
-        class="-mx-2 max-w-full overflow-x-auto"
-        :ui="{ linkLeadingIcon: 'hidden sm:block' }"
+        highlight
+        class="-mx-2.5 max-w-full overflow-x-auto"
+        :ui="{ item: 'shrink-0', linkLeadingIcon: 'hidden sm:block' }"
       />
       <div
         v-if="sprint && !view"
-        class="flex min-w-0 grow basis-full flex-wrap items-center sm:basis-0 sm:justify-end gap-x-3 gap-y-1 text-sm"
+        class="flex min-w-0 grow basis-full flex-wrap items-center pb-2 sm:basis-0 sm:justify-end gap-x-3 gap-y-1 text-sm"
       >
         <span class="font-semibold">{{ sprint.name }}</span>
         <span
@@ -135,7 +138,7 @@ const cards = computed(() => isPlanning.value ? plan.value : props.board.lists.f
       </div>
     </div>
     <BoardFilters
-      v-if="isMember && view !== 'reports'"
+      v-if="isMember && !['reports', 'automation'].includes(view)"
       :cards="cards"
       :matches="matches!"
       class="mb-4"
@@ -146,6 +149,7 @@ const cards = computed(() => isPlanning.value ? plan.value : props.board.lists.f
       :matches="matches!"
     />
     <LazyBoardReports v-else-if="view === 'reports'" />
+    <LazyBoardAutomation v-else-if="view === 'automation'" />
     <BoardCanvas
       v-else
       :board="board"
@@ -199,7 +203,7 @@ const cards = computed(() => isPlanning.value ? plan.value : props.board.lists.f
           v-if="!readonly"
           #footer
         >
-          <div class="w-full shrink-0 md:w-64">
+          <div class="w-full shrink-0 md:w-72">
             <div
               v-if="adding"
               class="rounded-xl bg-column p-3"
@@ -236,5 +240,5 @@ const cards = computed(() => isPlanning.value ? plan.value : props.board.lists.f
       :board-key="board.key"
       :readonly="readonly"
     />
-  </UCard>
+  </div>
 </template>

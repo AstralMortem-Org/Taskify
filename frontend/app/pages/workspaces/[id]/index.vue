@@ -88,7 +88,7 @@ async function removeWorkspace() {
 </script>
 
 <template>
-  <UCard class="max-w-4xl">
+  <div class="mx-auto max-w-4xl">
     <UEmpty
       v-if="error"
       variant="naked"
@@ -281,5 +281,5 @@ async function removeWorkspace() {
         </section>
       </template>
     </div>
-  </UCard>
+  </div>
 </template>

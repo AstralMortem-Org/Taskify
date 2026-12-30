@@ -5,13 +5,12 @@ useSeoMeta({ title: t('nav.profile') })
 const security = [
   { label: t('profile.changePassword'), slot: 'password' as const },
   { label: t('profile.accounts'), slot: 'oauth' as const },
-  { label: t('profile.apiKeys'), slot: 'keys' as const },
-  { label: t('profile.mcp'), slot: 'mcp' as const }
+  { label: t('profile.apiKeys'), slot: 'keys' as const }
 ]
 </script>
 
 <template>
-  <UCard class="max-w-4xl">
+  <div class="mx-auto max-w-3xl">
     <UPageHeader :title="t('nav.profile')" />
     <div class="flex flex-col gap-6">
       <ProfileVerifyEmail />
@@ -34,10 +33,7 @@ const security = [
         <template #keys>
           <ProfileApiKeys class="px-1 pb-4" />
         </template>
-        <template #mcp>
-          <ProfileMcp class="px-1 pb-4" />
-        </template>
       </UAccordion>
     </div>
-  </UCard>
+  </div>
 </template>

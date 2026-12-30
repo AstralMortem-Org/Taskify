@@ -59,8 +59,7 @@
     "otherText": "Try again in a moment."
   },
   "nav": {
-    "menu": "Menu",
-    "openMenu": "Open menu",
+    "home": "Home",
     "profile": "Profile",
     "logOut": "Log out",
     "boards": "Boards",
@@ -72,11 +71,22 @@
     "myWorkspace": "My workspace"
   },
   "home": {
+    "hello": "Hello, {name}",
+    "open": "All open",
+    "all": "See all",
+    "aiOff": "Put an AI assistant to work",
+    "aiOffText": "Let Claude or another assistant read your boards, create cards and move them for you.",
+    "aiOn": "AI assistants are allowed",
+    "aiOnText": "See how to connect one and what to ask it.",
+    "rules": "Automate the routine",
+    "rulesText": "Rules move, assign and complete cards by themselves.",
     "loading": "Loading boards",
     "createFirst": "Create the first board to start organizing tasks.",
     "willAppear": "Boards open to this workspace appear here."
   },
   "search": {
+    "prompt": "Search or go to…",
+    "goTo": "Go to",
     "title": "Search",
     "description": "Find cards and boards",
     "placeholder": "Search by words or a key such as ROAD-42",
@@ -179,7 +189,6 @@
     "changePassword": "Change password",
     "accounts": "Connected accounts",
     "apiKeys": "API keys",
-    "mcp": "AI assistants (MCP)",
     "passwordChanged": "Password changed",
     "tokenSent": "A reset token is on its way to your email.",
     "saved": "Profile updated",
@@ -302,6 +311,7 @@
     "openText": "Otherwise only you, its admins and people you add can open it."
   },
   "column": {
+    "cards": "Cards: {count}",
     "settings": "Column settings",
     "moveBack": "Move back",
     "moveForward": "Move forward",
@@ -714,13 +724,46 @@
     "velocityBar": "{name}: {planned} planned, {completed} completed",
     "average": "Average completed: {average}"
   },
+  "ai": {
+    "title": "AI and automation",
+    "about": "Connect the AI assistant you already use, and it can work with your boards as you do.",
+    "stepKey": "1. Create a key for the assistant",
+    "stepConnect": "2. Connect the assistant",
+    "keyIncluded": "Your new key is already in the command. Other assistants need the address and the header Authorization: Bearer with the key.",
+    "prompts": "What you can ask it",
+    "promptDay": "“What is overdue on my boards, and what should I do first?”",
+    "promptNotes": "“Turn these meeting notes into cards in the To do column.”",
+    "promptSprint": "“Sum up the current sprint: what is done, and what is at risk?”",
+    "promptBlocked": "“Which cards are blocked? Leave a comment on each with the next step.”",
+    "boards": "Rules on your boards",
+    "boardsText": "Rules, GitHub and webhooks are set up for each board you manage.",
+    "noBoards": "You do not manage any board yet."
+  },
+  "intro": {
+    "about": "About Taskify",
+    "title": "Your team plans the work. Taskify handles the routine.",
+    "plan": "Everything in one place",
+    "planText": "Boards, sprints, a timeline, reports and time tracking.",
+    "rules": "Rules that work for you",
+    "rulesText": "Cards move, get assigned and close by themselves, also from GitHub.",
+    "ai": "Ready for AI assistants",
+    "aiText": "Connect Claude or another assistant and let it work with your boards."
+  },
   "automation": {
+    "aiTitle": "Need more than rules?",
+    "aiText": "An AI assistant can plan, sum up and update this board when you ask it to.",
+    "aiAction": "Connect an assistant",
     "title": "Automation",
-    "description": "What happens by itself, and what else hears of it.",
     "rules": "Rules",
     "webhooks": "Webhooks"
   },
   "rules": {
+    "recipes": "Start from a recipe",
+    "recipeReview": "Move a card when its pull request opens",
+    "recipeMerged": "Complete a card when its pull request is merged",
+    "recipeAssign": "Assign whatever enters a column",
+    "recipeDone": "Move completed cards to a column",
+    "new": "New rule",
     "card_created": "a card is added",
     "card_moved": "a card is moved to",
     "card_completed": "a card is completed",

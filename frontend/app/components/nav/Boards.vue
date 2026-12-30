@@ -1,21 +1,13 @@
 <script setup lang="ts">
-import type { DropdownMenuItem } from '@nuxt/ui'
-
-const { user, logout } = useAuth()
 const { load } = useBoards()
 const groups = useBoardGroups()
 const attempt = useErrorToast()
-const languages = useLanguages()
-const themes = useThemes()
 
-const items = computed<DropdownMenuItem[][]>(() => [
-  [
-    { label: t('nav.profile'), icon: 'i-lucide-user', to: '/auth/profile' },
-    { label: t('common.language'), icon: 'i-lucide-languages', children: languages.value },
-    { label: t('common.theme'), icon: 'i-lucide-sun-moon', children: themes.value }
-  ],
-  [{ label: t('nav.logOut'), icon: 'i-lucide-log-out', color: 'error', onSelect: () => logout() }]
-])
+const pages = [
+  { label: t('nav.home'), icon: 'i-lucide-house', to: '/' },
+  { label: t('myWork.title'), icon: 'i-lucide-circle-user', to: '/my-work' },
+  { label: t('ai.title'), icon: 'i-lucide-sparkles', to: '/automation' }
+]
 
 onMounted(() => attempt(load))
 </script>
@@ -25,40 +17,22 @@ onMounted(() => attempt(load))
     :aria-label="t('nav.boards')"
     class="flex flex-col gap-4"
   >
-    <UDropdownMenu
-      v-if="user"
-      :items="items"
-      :content="{ align: 'start' }"
-    >
-      <UButton
-        color="neutral"
-        variant="ghost"
-        block
-        trailing-icon="i-lucide-chevrons-up-down"
-        class="justify-start p-2 text-left"
+    <ul class="flex flex-col gap-0.5">
+      <li
+        v-for="page in pages"
+        :key="page.to"
       >
-        <UUser
-          :name="personName(user)"
-          :description="user.email"
-          :avatar="{ src: avatarSrc(user), alt: personName(user) }"
-          size="lg"
-          class="min-w-0 flex-1"
-          :ui="{ wrapper: 'min-w-0', name: 'truncate', description: 'truncate font-normal' }"
+        <UButton
+          v-bind="page"
+          color="neutral"
+          variant="ghost"
+          active-variant="soft"
+          active-color="primary"
+          block
+          class="justify-start"
         />
-      </UButton>
-    </UDropdownMenu>
-
-    <UButton
-      :label="t('myWork.title')"
-      icon="i-lucide-circle-user"
-      color="neutral"
-      variant="ghost"
-      active-variant="soft"
-      active-color="primary"
-      to="/my-work"
-      block
-      class="justify-start"
-    />
+      </li>
+    </ul>
 
     <UCollapsible
       v-for="group in groups"
@@ -69,14 +43,14 @@ onMounted(() => attempt(load))
         :label="group.name"
         color="neutral"
         variant="ghost"
-        size="lg"
+        size="sm"
         block
         trailing-icon="i-lucide-chevron-down"
-        class="group font-bold"
+        class="group font-semibold text-muted"
         :ui="{ label: 'flex-1 truncate text-left', trailingIcon: 'transition-transform group-data-[state=open]:rotate-180' }"
       />
       <template #content>
-        <ul class="flex flex-col gap-1 pt-1">
+        <ul class="flex flex-col gap-0.5 pt-1">
           <li
             v-for="board in group.boards"
             :key="board.id"
@@ -112,6 +86,7 @@ onMounted(() => attempt(load))
               <UButton
                 :label="t('nav.addBoard')"
                 icon="i-lucide-plus"
+                color="neutral"
                 variant="ghost"
                 block
                 class="justify-start"

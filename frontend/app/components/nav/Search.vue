@@ -34,6 +34,15 @@ watch(term, (text, _, onCleanup) => {
 
 const groups = computed(() => [
   {
+    id: 'pages',
+    label: t('search.goTo'),
+    items: [
+      { label: t('nav.home'), icon: 'i-lucide-house', to: '/' },
+      { label: t('myWork.title'), icon: 'i-lucide-circle-user', to: '/my-work' },
+      { label: t('ai.title'), icon: 'i-lucide-sparkles', to: '/automation' }
+    ]
+  },
+  {
     id: 'cards',
     label: t('search.cards'),
     ignoreFilter: true, // the server has done it
@@ -67,11 +76,16 @@ function close() {
     <UButton
       icon="i-lucide-search"
       color="neutral"
-      variant="ghost"
-      size="xl"
-      class="text-white hover:text-default"
+      variant="outline"
+      class="text-muted sm:w-72"
       :aria-label="t('search.title')"
-    />
+    >
+      <span class="hidden flex-1 text-left font-normal sm:inline">{{ t('search.prompt') }}</span>
+      <span class="hidden items-center gap-0.5 sm:flex">
+        <UKbd value="meta" />
+        <UKbd value="K" />
+      </span>
+    </UButton>
     <template #content>
       <UCommandPalette
         v-model:search-term="term"

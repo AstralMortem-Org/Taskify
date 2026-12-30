@@ -39,6 +39,20 @@ const state = reactive({
 watch(() => state.action, () => {
   state.value = undefined
 })
+// Starting points. What only the board knows, such as the column, is left to choose.
+const recipes: { icon: string, title: string, trigger: AutomationFields['trigger'], action: AutomationFields['action'] }[] = [
+  { icon: 'i-lucide-git-pull-request', title: t('rules.recipeReview'), trigger: 'pull_request_opened', action: 'move' },
+  { icon: 'i-lucide-git-merge', title: t('rules.recipeMerged'), trigger: 'pull_request_merged', action: 'complete' },
+  { icon: 'i-lucide-user-plus', title: t('rules.recipeAssign'), trigger: 'card_moved', action: 'assign' },
+  { icon: 'i-lucide-circle-check', title: t('rules.recipeDone'), trigger: 'card_completed', action: 'move' }
+]
+const form = useTemplateRef('form')
+
+function start({ trigger, action }: typeof recipes[number]) {
+  Object.assign(state, { trigger, action, trigger_list_id: undefined, value: undefined })
+  form.value?.focus()
+}
+
 const isReady = computed(() => (state.trigger !== 'card_moved' || state.trigger_list_id) && (state.action === 'complete' || state.value))
 
 function labelOf(items: { value: string, label: string }[], value: string | null) {
@@ -70,16 +84,20 @@ function remove(rule: Automation) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 pt-2">
+  <div class="flex flex-col gap-4">
     <ul
       v-if="automations.length"
-      class="flex flex-col gap-1"
+      class="flex flex-col gap-2"
     >
       <li
         v-for="rule in automations"
         :key="rule.id"
-        class="flex items-center gap-2"
+        class="flex items-center gap-3 rounded-lg p-2 ring ring-default"
       >
+        <UIcon
+          name="i-lucide-workflow"
+          class="size-5 shrink-0 text-secondary"
+        />
         <span class="min-w-0 flex-1 wrap-anywhere">{{ describe(rule) }}</span>
         <UButton
           icon="i-lucide-trash-2"
@@ -97,8 +115,29 @@ function remove(rule: Automation) {
     >
       {{ t('rules.empty') }}
     </p>
+    <section :aria-label="t('rules.recipes')">
+      <h3 class="mb-2 text-sm font-medium text-muted">
+        {{ t('rules.recipes') }}
+      </h3>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <UButton
+          v-for="recipe in recipes"
+          :key="recipe.title"
+          :label="recipe.title"
+          :icon="recipe.icon"
+          color="neutral"
+          variant="outline"
+          class="justify-start text-left"
+          :ui="{ leadingIcon: 'text-secondary', label: 'whitespace-normal' }"
+          @click="start(recipe)"
+        />
+      </div>
+    </section>
     <form
-      class="flex flex-col gap-3 border-t border-default pt-4"
+      ref="form"
+      tabindex="-1"
+      :aria-label="t('rules.new')"
+      class="flex flex-col gap-3 rounded-lg bg-muted p-3 outline-primary focus:outline-2"
       @submit.prevent="add"
     >
       <div class="flex flex-wrap items-center gap-2">

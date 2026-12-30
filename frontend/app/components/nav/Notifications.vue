@@ -23,7 +23,7 @@ async function follow(notification: Notification) {
     <UChip
       :text="unread > 99 ? '99+' : unread"
       :show="unread > 0"
-      size="3xl"
+      size="2xl"
       color="error"
       inset
       v-bind="$attrs"
@@ -32,8 +32,6 @@ async function follow(notification: Notification) {
         icon="i-lucide-bell"
         color="neutral"
         variant="ghost"
-        size="xl"
-        class="text-white hover:text-default"
         :aria-label="unread ? t('notifications.unreadCount', { count: unread }) : t('notifications.title')"
       />
     </UChip>
