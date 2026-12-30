@@ -4,7 +4,8 @@ useSeoMeta({ title: 'Profile' })
 
 const security = [
   { label: 'Change password', slot: 'password' as const },
-  { label: 'Connected accounts', slot: 'oauth' as const }
+  { label: 'Connected accounts', slot: 'oauth' as const },
+  { label: 'API tokens', slot: 'tokens' as const }
 ]
 </script>
 
@@ -27,6 +28,9 @@ const security = [
         </template>
         <template #oauth>
           <ProfileOAuthAccounts class="px-1 pb-4" />
+        </template>
+        <template #tokens>
+          <ProfileApiTokens class="px-1 pb-4" />
         </template>
       </UAccordion>
     </div>

@@ -12,12 +12,24 @@ const draft = ref('')
 const editing = ref<CardComment | null>(null)
 const edited = ref('')
 
+const box = useTemplateRef('box')
+let hasPicked = false
+
+// Picking somebody goes on with the text; closing the menu otherwise returns to its button.
+function focusBox(event: Event) {
+  if (!hasPicked) return
+  hasPicked = false
+  event.preventDefault()
+  box.value?.textareaRef?.focus()
+}
+
 const mentions = computed<DropdownMenuItem[]>(() => people.value
   .filter(person => person.id !== user.value?.id)
   .map(person => ({
     label: personName(person),
     avatar: { src: avatarSrc(person), alt: personName(person) },
     onSelect: () => {
+      hasPicked = true
       draft.value = `${draft.value.trimEnd()} @${person.username} `.trimStart()
     }
   })))
@@ -54,6 +66,7 @@ async function saveEdited() {
       @submit.prevent="add"
     >
       <UTextarea
+        ref="box"
         v-model="draft"
         placeholder="Write a comment"
         aria-label="New comment"
@@ -68,6 +81,7 @@ async function saveEdited() {
         <UDropdownMenu
           v-if="mentions.length"
           :items="mentions"
+          :content="{ onCloseAutoFocus: focusBox }"
         >
           <UButton
             icon="i-lucide-at-sign"

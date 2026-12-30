@@ -35,6 +35,7 @@ function describe({ kind, data }: Activity): string[] {
     case 'planned': return [`moved it from ${data.from} to ${data.to}`]
     case 'linked': return [`added a link: ${describeLink(data.link!, data.is_source!)} ${data.other}`]
     case 'unlinked': return [`removed a link: ${describeLink(data.link!, data.is_source!)} ${data.other}`]
+    case 'pull_request': return [`${data.state === 'open' ? 'opened' : data.state} the pull request ${data.title}`]
     case 'commented': return ['commented']
     case 'attached': return [`attached ${data.filename}`]
     case 'detached': return [`deleted the file ${data.filename}`]

@@ -434,6 +434,7 @@ const tabs = computed(() => [
             :card="card"
             :board-key="boardKey"
           />
+          <TaskDevelopment />
           <TaskAttachments :card="card" />
           <UTabs
             :items="tabs"

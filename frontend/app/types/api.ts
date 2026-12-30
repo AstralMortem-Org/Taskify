@@ -247,10 +247,60 @@ export interface FieldChange {
 export interface Activity {
   id: string
   actor_id: string
-  kind: 'created' | 'edited' | 'moved' | 'deleted' | 'commented' | 'attached' | 'detached' | 'archived' | 'restored' | 'planned' | 'linked' | 'unlinked'
-  data: { link?: LinkKind, is_source?: boolean, other?: string, list?: string, from?: string, to?: string, filename?: string, changes?: FieldChange[] }
+  kind: 'created' | 'edited' | 'moved' | 'deleted' | 'commented' | 'attached' | 'detached' | 'archived' | 'restored' | 'planned' | 'linked' | 'unlinked' | 'pull_request'
+  data: { title?: string, state?: PullRequestState, automated?: boolean, link?: LinkKind, is_source?: boolean, other?: string, list?: string, from?: string, to?: string, filename?: string, changes?: FieldChange[] }
   created_at: string
 }
+
+export type PullRequestState = 'open' | 'merged' | 'closed'
+
+export interface DevLink {
+  kind: 'pull_request' | 'commit'
+  url: string
+  title: string
+  // Commits have none.
+  state: PullRequestState | null
+}
+
+export interface AutomationFields {
+  trigger: 'card_created' | 'card_moved' | 'card_completed' | 'pull_request_opened' | 'pull_request_merged'
+  trigger_list_id: string | null
+  action: 'move' | 'assign' | 'add_label' | 'set_priority' | 'complete'
+  // Id of a list, person or label, or a priority.
+  value: string | null
+}
+
+export type Automation = AutomationFields & { id: string }
+
+export interface Webhook {
+  id: string
+  url: string
+  last_sent_at: string | null
+  last_error: string | null
+  // Only in the answer that makes it.
+  secret: string | null
+}
+
+export interface GitHubConnection {
+  id: string
+  // Only in the answer that makes it.
+  secret: string | null
+}
+
+export interface Integrations {
+  automations: Automation[]
+  webhooks: Webhook[]
+  github: GitHubConnection | null
+}
+
+export interface ApiToken {
+  id: string
+  name: string
+  created_at: string
+  last_used_at: string | null
+}
+
+export type NewApiToken = ApiToken & { token: string }
 
 export interface CardDetail extends Card {
   checklist: ChecklistItem[]
@@ -263,6 +313,8 @@ export interface CardDetail extends Card {
   parent: CardBrief | null
   children: CardBrief[]
   links: CardLink[]
+  // Newest first.
+  development: DevLink[]
   // Authors and actors, including people who have left the board.
   people: Person[]
 }

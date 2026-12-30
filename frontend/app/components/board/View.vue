@@ -109,6 +109,7 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
           variant="subtle"
         />
         <BoardLabels v-else />
+        <BoardIntegrations v-if="'right' in board && board.right === 'manage'" />
         <BoardArchive />
         <BoardMembers />
       </div>

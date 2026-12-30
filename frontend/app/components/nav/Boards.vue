@@ -118,6 +118,12 @@ onMounted(() => attempt(load))
       v-if="!groups"
       class="h-24"
     />
-    <WorkspaceForm v-else />
+    <div
+      v-else
+      class="flex flex-col gap-2"
+    >
+      <WorkspaceForm />
+      <BoardImport />
+    </div>
   </nav>
 </template>
