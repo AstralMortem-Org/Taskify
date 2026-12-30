@@ -44,6 +44,10 @@ onUnmounted(() => clearInterval(ticking))
       loading-auto
       @click="() => attempt(() => run(cardId, true))"
     />
+    <span
+      v-if="timer?.is_completed && !timer.is_running"
+      class="order-last w-full text-sm text-muted"
+    >{{ t('time.cardDone') }}</span>
     <TimerLogWork
       :card-id="cardId"
       :name="name"

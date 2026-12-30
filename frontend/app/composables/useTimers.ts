@@ -3,11 +3,12 @@ import type { CardTimer } from '~/types/api'
 // The user's own timers. The server keeps them, so they go on while Taskify is closed.
 export function useTimers() {
   const api = useApi()
-  const timers = useState<CardTimer[]>('timers', () => [])
+  const loaded = useState<CardTimer[] | null>('timers', () => null)
+  const timers = computed(() => loaded.value ?? [])
   const loadedAt = useState('timers-loaded-at', () => 0)
 
   async function load() {
-    timers.value = await api<CardTimer[]>('/timers')
+    loaded.value = await api<CardTimer[]>('/timers')
     loadedAt.value = Date.now()
   }
 
@@ -30,8 +31,8 @@ export function useTimers() {
     await load()
   }
 
-  async function logWork(cardId: string, minutes: number, note: string) {
-    await api(`/cards/${cardId}/worklogs`, { method: 'POST', body: { minutes, note, clear_timer: !!timerOf(cardId) } })
+  async function logWork(cardId: string, day: string, minutes: number, note: string) {
+    await api(`/cards/${cardId}/worklogs`, { method: 'POST', body: { day, minutes, note, clear_timer: !!timerOf(cardId) } })
     await load()
   }
 

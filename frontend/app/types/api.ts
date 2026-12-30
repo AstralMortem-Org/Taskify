@@ -42,6 +42,9 @@ export interface Workspace {
   name: string
   // Of the current user.
   role: WorkspaceRole
+  workday_minutes: number
+  // Whether members see the time of each other; admins always do.
+  members_see_time: boolean
 }
 
 export interface WorkspaceMember extends Person {
@@ -239,6 +242,8 @@ export interface CardComment {
 export interface Worklog {
   id: string
   author_id: string
+  // When it was done: 2026-12-30.
+  day: string
   minutes: number
   note: string
   created_at: string
@@ -254,6 +259,17 @@ export interface CardTimer {
   // When it was loaded.
   seconds: number
   is_running: boolean
+  // The card is.
+  is_completed: boolean
+}
+
+export interface TimeReport {
+  // Whether the current user may see the time of other people.
+  shows_others: boolean
+  people: Person[]
+  days: { user_id: string, day: string, minutes: number }[]
+  // Of the person asked about, only those the current user can open.
+  cards: { board_id: string, board_key: string, card_number: number, card_title: string, minutes: number }[]
 }
 
 export interface Attachment {

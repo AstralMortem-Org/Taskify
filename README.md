@@ -52,7 +52,7 @@ A client-rendered SPA (`ssr: false`), built with `pnpm generate` and served by n
 | `app/utils/i18n.ts`, `i18n/locales/` | `t()` and the texts, in English and Ukrainian. Another language: its file, a line in `nuxt.config.ts` and one in `uiLocales`. Emails are in English |
 | `app/components/` | `board/` (view, column, task, members, labels), `task/` (parts of the card dialog), `nav/`, `profile/`, `workspace/` and shared pieces |
 | `app/types/api.ts` | Response types, kept by hand next to the backend schemas they mirror |
-| `app/pages/` | `/`, `/my-work`, `/boards/:id`, `/workspaces/:id`, `/invite`, `/public/:hash`, `/welcome`, `/auth/{login,signup,profile,forgot-password,forgot-password/verify,verify-email,github,google}` |
+| `app/pages/` | `/`, `/my-work`, `/boards/:id`, `/workspaces/:id`, `/workspaces/:id/time`, `/invite`, `/public/:hash`, `/welcome`, `/auth/{login,signup,profile,forgot-password,forgot-password/verify,verify-email,github,google}` |
 
 Emails (password reset, email confirmation, invitations) are only logged until `EMAIL__SMTP_HOST` is set;
 the Celery worker then delivers them. Their links start with `APP__FRONTEND_URL`.

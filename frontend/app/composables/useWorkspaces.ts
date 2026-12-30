@@ -14,10 +14,18 @@ export function useWorkspaces() {
     return workspace
   }
 
-  async function rename(id: string, name: string) {
-    const renamed = await api<Workspace>(`/workspaces/${id}`, { method: 'PUT', body: { name } })
+  async function update(path: string, id: string, body: object) {
+    const updated = await api<Workspace>(path, { method: 'PUT', body })
     const listed = workspaces.value?.find(workspace => workspace.id === id)
-    if (listed) Object.assign(listed, renamed)
+    if (listed) Object.assign(listed, updated)
+  }
+
+  function rename(id: string, name: string) {
+    return update(`/workspaces/${id}`, id, { name })
+  }
+
+  function setTimeRules(id: string, rules: Pick<Workspace, 'workday_minutes' | 'members_see_time'>) {
+    return update(`/workspaces/${id}/time-rules`, id, rules)
   }
 
   async function remove(id: string) {
@@ -25,7 +33,7 @@ export function useWorkspaces() {
     workspaces.value = workspaces.value?.filter(workspace => workspace.id !== id) ?? null
   }
 
-  return { workspaces, load, create, rename, remove }
+  return { workspaces, load, create, rename, setTimeRules, remove }
 }
 
 export interface BoardGroup {

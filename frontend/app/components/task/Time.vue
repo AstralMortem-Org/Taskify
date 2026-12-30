@@ -49,7 +49,7 @@ function author(worklog: Worklog) {
         <div class="min-w-0 flex-1">
           <p class="flex flex-wrap items-baseline gap-x-2">
             <strong>{{ formatMinutes(worklog.minutes) }}</strong>
-            <span class="text-xs text-muted">{{ author(worklog) ? personName(author(worklog)!) : t('comments.somebody') }}, {{ formatMoment(worklog.created_at) }}</span>
+            <span class="text-xs text-muted">{{ author(worklog) ? personName(author(worklog)!) : t('comments.somebody') }}, {{ formatDay(worklog.day, { year: 'numeric' }) }}</span>
           </p>
           <p class="wrap-anywhere whitespace-pre-wrap">
             {{ worklog.note }}

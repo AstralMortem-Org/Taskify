@@ -8,7 +8,7 @@ const id = route.params.id as string
 const api = useApi()
 const { user } = useAuth()
 const { load: loadBoards } = useBoards()
-const { rename, remove } = useWorkspaces()
+const { rename, setTimeRules, remove } = useWorkspaces()
 const attempt = useErrorToast()
 const toast = useToast()
 
@@ -24,10 +24,14 @@ const roles: { label: string, value: WorkspaceRole, description: string }[] = [
 ]
 const invited = reactive({ email: '', role: 'member' as WorkspaceRole })
 const name = ref('')
+const workday = ref(8)
+const membersSeeTime = ref(false)
 
 async function load() {
   workspace.value = await api<WorkspaceDetail>(`/workspaces/${id}`)
   name.value = workspace.value.name
+  workday.value = workspace.value.workday_minutes / 60
+  membersSeeTime.value = workspace.value.members_see_time
 }
 
 onMounted(async () => {
@@ -44,6 +48,12 @@ async function saveName() {
   if (!await attempt(() => rename(id, name.value))) return
   workspace.value!.name = name.value.trim()
   toast.add({ title: t('workspace.renamed'), color: 'success' })
+}
+
+async function saveTimeRules() {
+  const rules = { workday_minutes: Math.round(workday.value * 60), members_see_time: membersSeeTime.value }
+  if (!await attempt(() => setTimeRules(id, rules))) return
+  toast.add({ title: t('time.rulesSaved'), color: 'success' })
 }
 
 async function setRole(person: Person, role: WorkspaceRole) {
@@ -225,6 +235,34 @@ async function removeWorkspace() {
               :label="t('common.rename')"
               variant="outline"
               :disabled="!name.trim() || name.trim() === workspace.name"
+            />
+          </form>
+          <form
+            class="flex flex-col items-start gap-4"
+            @submit.prevent="saveTimeRules"
+          >
+            <UFormField
+              :label="t('time.workday')"
+              :description="t('time.workdayText')"
+            >
+              <UInputNumber
+                v-model="workday"
+                :min="0.5"
+                :max="24"
+                :step="0.5"
+                required
+                class="w-36"
+              />
+            </UFormField>
+            <USwitch
+              v-model="membersSeeTime"
+              :label="t('time.membersSee')"
+              :description="t('time.membersSeeText')"
+            />
+            <UButton
+              type="submit"
+              :label="t('time.saveRules')"
+              variant="outline"
             />
           </form>
           <DeleteModal

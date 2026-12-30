@@ -132,6 +132,20 @@ onMounted(() => attempt(load))
               :to="`/workspaces/${group.workspace.id}`"
             />
           </li>
+          <li v-if="group.workspace">
+            <UButton
+              :label="t('time.title')"
+              :aria-label="t('time.titleOf', { name: group.name })"
+              icon="i-lucide-chart-column"
+              color="neutral"
+              variant="ghost"
+              active-variant="soft"
+              active-color="primary"
+              block
+              class="justify-start"
+              :to="`/workspaces/${group.workspace.id}/time`"
+            />
+          </li>
         </ul>
       </template>
     </UCollapsible>

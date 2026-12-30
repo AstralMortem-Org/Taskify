@@ -10,8 +10,8 @@ export function addDays(day: string, days: number) {
   return new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10)
 }
 
-export function formatDay(day: string) {
-  return new Date(day).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })
+export function formatDay(day: string, options?: Intl.DateTimeFormatOptions) {
+  return new Date(day).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC', ...options })
 }
 
 export function describeDaysLeft(endDay: string) {
@@ -24,6 +24,11 @@ export function formatMinutes(minutes: number) {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
   return [hours && t('time.h', { count: hours }), (rest || !hours) && t('time.m', { count: rest })].filter(Boolean).join(' ')
+}
+
+// 7:30
+export function formatHours(minutes: number) {
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
 }
 
 // 1:05:09
