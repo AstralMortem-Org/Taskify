@@ -45,6 +45,8 @@ A client-rendered SPA (`ssr: false`), built with `pnpm generate` and served by n
 | `app/composables/useBoards.ts` | The boards in the navigation and on the home page |
 | `app/composables/useBoard.ts` | The open board: members, columns, cards and their order |
 | `app/composables/useCard.ts` | What the open card dialog adds: checklist, comments, files, history |
+| `app/composables/useLive.ts` | Listens to the server and reloads the open board or the notifications when they change |
+| `app/composables/useNotifications.ts` | The bell in the top bar |
 | `app/composables/useErrorToast.ts` | Runs an action and shows a toast if it fails |
 | `app/components/` | `board/` (view, column, task, members, labels), `task/` (parts of the card dialog), `nav/`, `profile/`, `workspace/` and shared pieces |
 | `app/types/api.ts` | Response types, kept by hand next to the backend schemas they mirror |

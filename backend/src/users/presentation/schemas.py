@@ -90,6 +90,7 @@ class UpdateProfileRequest(Schema):
     email: EmailStr | None = None
     username: Username | None = None
     full_name: str | None = Field(default=None, max_length=255)
+    email_notifications: bool | None = None
 
     def to_dto(self, user_id: UserID) -> UpdateProfileCommand:
         return UpdateProfileCommand(
@@ -97,6 +98,7 @@ class UpdateProfileRequest(Schema):
             email=Email(self.email) if self.email is not None else None,
             username=self.username,
             full_name=self.full_name,
+            email_notifications=self.email_notifications,
         )
 
 
@@ -178,6 +180,7 @@ class UserResponse(Schema):
     role: UserRole
     is_active: bool
     email_verified: bool
+    email_notifications: bool
     oauth_accounts: list[OAuthAccountResponse]
 
     @classmethod
@@ -191,6 +194,7 @@ class UserResponse(Schema):
             role=dto.role,
             is_active=dto.is_active,
             email_verified=dto.email_verified,
+            email_notifications=dto.email_notifications,
             oauth_accounts=[
                 OAuthAccountResponse.from_dto(a) for a in dto.oauth_accounts
             ],

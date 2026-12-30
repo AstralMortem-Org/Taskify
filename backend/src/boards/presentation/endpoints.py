@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, UploadFile, status
+from fastapi.responses import StreamingResponse
 
 from boards.application.commands import (
     AddAttachmentCommand,
@@ -12,12 +13,14 @@ from boards.application.commands import (
     DeleteLabelCommand,
     DeleteListCommand,
     RemoveMemberCommand,
+    WatchCardCommand,
 )
 from boards.application.handlers.add_attachment import MAX_ATTACHMENT_BYTES
 from boards.application.queries import (
     GetAttachmentUrlQuery,
     GetBoardQuery,
     GetCardQuery,
+    GetEventTopicsQuery,
     GetPublicBoardQuery,
     ListBoardsQuery,
 )
@@ -31,6 +34,7 @@ from boards.domain.ids import (
     ListID,
 )
 from boards.presentation import providers, schemas
+from shared.presentation.http.wiring import ContainerDep
 from users.domain.ids import UserID
 from users.presentation.security import UIDDep
 
@@ -41,6 +45,7 @@ labels_router = APIRouter(prefix="/labels", tags=["Labels"])
 checklist_router = APIRouter(prefix="/checklist-items", tags=["Cards"])
 comments_router = APIRouter(prefix="/comments", tags=["Comments"])
 attachments_router = APIRouter(prefix="/attachments", tags=["Attachments"])
+events_router = APIRouter(prefix="/events", tags=["Events"])
 
 board_routers = (
     boards_router,
@@ -50,6 +55,7 @@ board_routers = (
     checklist_router,
     comments_router,
     attachments_router,
+    events_router,
 )
 
 
@@ -414,4 +420,43 @@ async def delete_attachment(
 ):
     await handler.handle(
         DeleteAttachmentCommand(user_id=uid, attachment_id=AttachmentID(attachment_id))
+    )
+
+
+@cards_router.put("/{card_id}/watch", status_code=status.HTTP_204_NO_CONTENT)
+async def watch_card(
+    card_id: uuid.UUID, uid: UIDDep, handler: providers.WatchCardCommandHandlerDep
+):
+    await handler.handle(
+        WatchCardCommand(user_id=uid, card_id=CardID(card_id), watch=True)
+    )
+
+
+@cards_router.delete("/{card_id}/watch", status_code=status.HTTP_204_NO_CONTENT)
+async def unwatch_card(
+    card_id: uuid.UUID, uid: UIDDep, handler: providers.WatchCardCommandHandlerDep
+):
+    await handler.handle(
+        WatchCardCommand(user_id=uid, card_id=CardID(card_id), watch=False)
+    )
+
+
+# Names what changed and nothing else: the browser then asks for it as usual, which
+# checks access again.
+@events_router.get("", response_class=StreamingResponse)
+async def listen(
+    uid: UIDDep,
+    container: ContainerDep,
+    handler: providers.GetEventTopicsQueryHandlerDep,
+    board_id: uuid.UUID | None = None,
+):
+    topics = await handler.handle(
+        GetEventTopicsQuery(
+            user_id=uid, board_id=BoardID(board_id) if board_id else None
+        )
+    )
+    return StreamingResponse(
+        container.events.stream(topics),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )

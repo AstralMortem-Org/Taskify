@@ -63,7 +63,7 @@ services:
       context: ..
       dockerfile: .build/Dockerfile
       target: dev
-    command: celery -A worker:worker worker -l info
+    command: celery -A worker:worker worker -B -s /tmp/celerybeat-schedule -l info
     env_file:
       - ../.env
     volumes:

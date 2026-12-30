@@ -8,7 +8,7 @@ file and the code disagree, the code is right and this file needs updating.
 ## 1. The system in one paragraph
 
 A FastAPI **JSON API**. Code is grouped **by module first** (`users`,
-`workspaces`, `boards`, `files`, `health`), then by clean-architecture layer inside each module. Every use case is a
+`workspaces`, `notifications`, `boards`, `files`, `health`), then by clean-architecture layer inside each module. Every use case is a
 **Command or Query** with a handler (`async def handle`) that orchestrates the
 domain through **Protocol ports**; infrastructure implements the ports.
 **PostgreSQL** (async SQLAlchemy + asyncpg) stores what the service owns,
@@ -39,6 +39,7 @@ src/
   shared/          kernel — imports no module
   users/           accounts, sessions, GitHub sign-in, profile (the reference module)
   workspaces/      teams: roles, invitations
+  notifications/   what people are told, in the app and by email
   boards/          boards, members, lists, cards
   files/           admin uploads to object storage
   health/          readiness probe module
@@ -60,7 +61,7 @@ presentation ──▶ infrastructure ──▶ application ──▶ domain
 
 **Between modules:** a module may import `shared.*`, another module's `domain`
 and `application` ports and DTOs, and `users.presentation.{security,providers,schemas}`
-(auth dependencies, the users UoW, the user summary) and the same of `workspaces` — never another module's infrastructure. `shared` imports no module. These are
+(auth dependencies, the users UoW, the user summary) and the same of `workspaces` and `notifications` — never another module's infrastructure. `shared` imports no module. These are
 enforced by `import-linter` (`[tool.importlinter]` in `pyproject.toml`, run by
 pre-commit and CI).
 
@@ -103,6 +104,23 @@ session of the boards UoW, so a check and the change it allows see the same data
 `Workspace` holds its members and refuses to lose its last admin. `Invitation` keeps only a
 hash of the token in the email, works once, for one address, for 7 days. The module knows
 nothing about boards; a foreign key stops the deletion of a workspace that still has some.
+
+### Telling people
+
+`boards/application/history.py` is the only place that writes an `Activity`. In the same
+transaction it stores a notification for everybody who watches the card and can still open
+its board, except the person who acted. Mentioned people and new assignees start watching.
+
+What is still unread after 10 minutes goes out as one email per person, only to confirmed
+addresses. Reminders for cards due within a day go out once per due date.
+
+### Live updates
+
+`access` announces the board of every loader that asks for more than the right to view, and
+the UoW publishes the announced topics to Redis after the commit. Each API process keeps one
+Redis subscription (`EventHub`) and passes topics on over `GET /events`. An event only names
+what changed; the browser then loads it as usual, which checks access again. Hidden tabs
+disconnect. Streams end on SIGTERM, or the server would wait for them on every deploy.
 
 ## 3. Request flow (HTTP)
 
@@ -150,7 +168,9 @@ nothing about boards; a foreign key stops the deletion of a workspace that still
 - **`request_id`** travels in task headers (`before_task_publish` →
   `task_prerun`), so worker log lines join the originating request's logs.
 
-There are no task modules yet; add them to `include=[...]` in `worker.py`.
+Task modules (`<module>/presentation/tasks.py`) are listed in `include=[...]` of `worker.py`,
+and `beat_schedule` there says how often they run. The worker runs the scheduler itself (`-B`);
+scheduled tasks claim their rows, so a second scheduler does no harm.
 
 ## 5. Process model and resources
 

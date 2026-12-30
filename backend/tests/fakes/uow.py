@@ -12,6 +12,7 @@ Seed data through the repositories' public ``seed`` helper — never touch ``._r
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
+from datetime import datetime
 from types import TracebackType
 from typing import Self
 
@@ -46,8 +47,15 @@ from boards.domain.repository import (
     ICommentRepository,
     ILabelRepository,
     IListRepository,
+    IWatcherRepository,
 )
+from notifications.application.ports.notifier import INotifier
+from notifications.application.ports.uow import INotificationUnitOfWork
+from notifications.domain.entities import Notification
+from notifications.domain.ids import NotificationID
+from notifications.domain.repository import INotificationRepository
 from shared.application.ports.uow import IUnitOfWork
+from shared.domain import clock
 from shared.domain.entities import IDEntity
 from users.application.ports.uow import IUserUnitOfWork
 from users.domain.entities import User
@@ -163,6 +171,7 @@ class FakeCardRepository(_FakeRepository[Card, CardID], ICardRepository):
     def __init__(self) -> None:
         super().__init__()
         self.counts: dict[CardID, CardCounts] = {}
+        self._reminded: dict[CardID, datetime | None] = {}
 
     async def get(self, id: CardID) -> Card | None:
         # A copy, as from a database: two readers must not share one entity.
@@ -171,6 +180,20 @@ class FakeCardRepository(_FakeRepository[Card, CardID], ICardRepository):
 
     async def get_locked(self, id: CardID) -> Card | None:
         return await self.get(id)
+
+    async def claim_due(
+        self, *, after: datetime, until: datetime, limit: int
+    ) -> list[Card]:
+        rows = [
+            card
+            for card in self._rows.values()
+            if card.due_date
+            and after < card.due_date <= until
+            and not card.is_completed
+            and self._reminded.get(card.id) != card.due_date
+        ][:limit]
+        self._reminded |= {card.id: card.due_date for card in rows}
+        return rows
 
     async def count_details(self, board_id: BoardID) -> dict[CardID, CardCounts]:
         return self.counts
@@ -185,6 +208,96 @@ class FakeCardRepository(_FakeRepository[Card, CardID], ICardRepository):
 
     async def save_positions(self, cards: Sequence[Card]) -> None:
         self.seed(*cards)
+
+
+class _FakeTransaction(IUnitOfWork):
+    def __init__(self) -> None:
+        self.entered = 0
+        self.commits = 0
+        self.flushes = 0
+        self.rollbacks = 0
+
+    async def __aenter__(self) -> Self:
+        self.entered += 1
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        if exc_type is not None:
+            await self.rollback()
+
+    async def commit(self) -> None:
+        self.commits += 1
+
+    async def flush(self) -> None:
+        self.flushes += 1
+
+    async def rollback(self) -> None:
+        self.rollbacks += 1
+
+
+class FakeWatcherRepository(IWatcherRepository):
+    def __init__(self) -> None:
+        self._rows: set[tuple[CardID, UserID]] = set()
+
+    async def add(self, card_id: CardID, user_ids: Iterable[UserID]) -> None:
+        self._rows |= {(card_id, user_id) for user_id in user_ids}
+
+    async def remove(self, card_id: CardID, user_id: UserID) -> None:
+        self._rows.discard((card_id, user_id))
+
+    async def list_by_card(self, card_id: CardID) -> set[UserID]:
+        return {user_id for card, user_id in self._rows if card == card_id}
+
+
+class FakeNotificationRepository(INotificationRepository, INotifier):
+    def __init__(self) -> None:
+        self.rows: list[Notification] = []
+        self._claimed: set[NotificationID] = set()
+
+    async def add(self, notifications: Sequence[Notification]) -> None:
+        self.rows.extend(notifications)
+
+    async def list_latest(self, user_id: UserID, limit: int) -> list[Notification]:
+        rows = [row for row in self.rows if row.user_id == user_id]
+        return sorted(rows, key=lambda row: row.created_at, reverse=True)[:limit]
+
+    async def count_unread(self, user_id: UserID) -> int:
+        return sum(row.user_id == user_id and not row.read_at for row in self.rows)
+
+    async def mark_read(
+        self, user_id: UserID, ids: Sequence[NotificationID] | None
+    ) -> None:
+        for row in self.rows:
+            if row.user_id == user_id and (ids is None or row.id in ids):
+                row.read_at = row.read_at or clock.now()
+
+    async def claim_for_email(
+        self, *, created_before: datetime, limit: int
+    ) -> list[Notification]:
+        rows = [
+            row
+            for row in self.rows
+            if not row.read_at
+            and row.id not in self._claimed
+            and row.created_at < created_before
+        ][:limit]
+        self._claimed |= {row.id for row in rows}
+        return rows
+
+
+class FakeNotificationUnitOfWork(_FakeTransaction, INotificationUnitOfWork):
+    def __init__(self) -> None:
+        super().__init__()
+        self._notifications = FakeNotificationRepository()
+
+    @property
+    def notifications(self) -> FakeNotificationRepository:
+        return self._notifications
 
 
 class FakeLabelRepository(_FakeRepository[Label, LabelID], ILabelRepository):
@@ -234,36 +347,6 @@ class FakeActivityRepository(
     async def list_by_card(self, card_id: CardID, limit: int) -> list[Activity]:
         rows = [row for row in self._rows.values() if row.card_id == card_id]
         return rows[::-1][:limit]
-
-
-class _FakeTransaction(IUnitOfWork):
-    def __init__(self) -> None:
-        self.entered = 0
-        self.commits = 0
-        self.flushes = 0
-        self.rollbacks = 0
-
-    async def __aenter__(self) -> Self:
-        self.entered += 1
-        return self
-
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_val: BaseException | None,
-        exc_tb: TracebackType | None,
-    ) -> None:
-        if exc_type is not None:
-            await self.rollback()
-
-    async def commit(self) -> None:
-        self.commits += 1
-
-    async def flush(self) -> None:
-        self.flushes += 1
-
-    async def rollback(self) -> None:
-        self.rollbacks += 1
 
 
 class FakeUnitOfWork(_FakeTransaction, IUserUnitOfWork):
@@ -360,6 +443,9 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
         self._lists = FakeListRepository()
         self._cards = FakeCardRepository()
         self._labels = FakeLabelRepository()
+        self._watchers = FakeWatcherRepository()
+        self._notifier = FakeNotificationRepository()
+        self.announced: set[str] = set()
         self._checklist = FakeChecklistRepository()
         self._comments = FakeCommentRepository()
         self._attachments = FakeAttachmentRepository(self._cards)
@@ -376,6 +462,17 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
     @property
     def cards(self) -> FakeCardRepository:
         return self._cards
+
+    @property
+    def watchers(self) -> FakeWatcherRepository:
+        return self._watchers
+
+    @property
+    def notifier(self) -> FakeNotificationRepository:
+        return self._notifier
+
+    def announce(self, *topics: str) -> None:
+        self.announced.update(topics)
 
     @property
     def labels(self) -> FakeLabelRepository:

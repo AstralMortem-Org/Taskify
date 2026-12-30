@@ -194,8 +194,8 @@ async def test_checklist_item_lifecycle(boards_uow, uow, card):
     assert await boards_uow.checklist.get(first.id) is None
 
 
-async def test_only_the_author_edits_a_comment(boards_uow, card):
-    comment = await AddCommentCommandHandler(boards_uow).handle(
+async def test_only_the_author_edits_a_comment(boards_uow, uow, card):
+    comment = await AddCommentCommandHandler(boards_uow, uow).handle(
         c.AddCommentCommand(MEMBER, card.id, "First")
     )
     edit = EditCommentCommandHandler(boards_uow)
@@ -208,8 +208,8 @@ async def test_only_the_author_edits_a_comment(boards_uow, card):
     assert edited.edited_at is not None
 
 
-async def test_comments_are_deleted_by_author_or_owner(boards_uow, card):
-    add = AddCommentCommandHandler(boards_uow)
+async def test_comments_are_deleted_by_author_or_owner(boards_uow, uow, card):
+    add = AddCommentCommandHandler(boards_uow, uow)
     delete = DeleteCommentCommandHandler(boards_uow)
     by_owner = await add.handle(c.AddCommentCommand(OWNER, card.id, "a"))
     by_member = await add.handle(c.AddCommentCommand(MEMBER, card.id, "b"))
@@ -225,7 +225,7 @@ async def test_comments_are_deleted_by_author_or_owner(boards_uow, card):
 
 async def test_card_shows_people_who_have_left_the_board(boards_uow, uow, card):
     uow.users.seed(f.make_user(id=MEMBER, email="m@example.com", username="m"))
-    await AddCommentCommandHandler(boards_uow).handle(
+    await AddCommentCommandHandler(boards_uow, uow).handle(
         c.AddCommentCommand(MEMBER, card.id, "Bye")
     )
     (await boards_uow.boards.get(f.BOARD_ID)).remove_member(MEMBER)

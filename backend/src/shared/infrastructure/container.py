@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from shared.infrastructure.config import Config, get_config
 from shared.infrastructure.db.conn import new_engine, new_session_maker
+from shared.infrastructure.events import EventHub
 from shared.infrastructure.observability import (
     instrument_runtime,
     instrument_sqlalchemy,
@@ -28,6 +29,7 @@ class Container:
     engine: AsyncEngine
     session_maker: async_sessionmaker[AsyncSession]
     redis_client: aioredis.Redis
+    events: EventHub
     # None when STORAGE__BUCKET is unset.
     s3_client: Any | None
     executor: ThreadPoolExecutor
@@ -127,6 +129,8 @@ async def create_container(*, for_worker: bool = False) -> AsyncIterator[Contain
         stack.push_async_callback(engine.dispose)
         httpx_client = await stack.enter_async_context(create_httpx_client(config))
         redis_client = await stack.enter_async_context(create_redis(config))
+        events = EventHub(redis_client)
+        stack.push_async_callback(events.aclose)
         s3_client = await create_s3_client(config, stack)
         yield Container(
             config=config,
@@ -134,6 +138,7 @@ async def create_container(*, for_worker: bool = False) -> AsyncIterator[Contain
             engine=engine,
             session_maker=session_maker,
             redis_client=redis_client,
+            events=events,
             s3_client=s3_client,
             executor=executor,
         )

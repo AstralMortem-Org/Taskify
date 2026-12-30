@@ -7,7 +7,8 @@ GlitchTip, Pyroscope) wired to the shared Grafana stack. Production runs under
 **gunicorn with uvicorn workers**.
 
 Modules: `users` (accounts, sessions, GitHub sign-in, profile, avatars),
-`workspaces` (teams, roles, invitations), `boards` (boards, members, columns, cards), `files` (admin uploads) and `health`
+`workspaces` (teams, roles, invitations), `boards` (boards, members, columns, cards),
+`notifications` (what people are told, in the app and by email), `files` (admin uploads) and `health`
 (liveness/readiness). Copy the shape of `users` for every new module.
 
 | Doc | What it covers |
@@ -68,7 +69,7 @@ curl -X POST localhost:8000/api/v1/auth/register -H 'content-type: application/j
 | `make dev` / `make prod` | Recreate `.venv` with / without dev dependencies |
 | `make run` | Dev server: `uvicorn main:app --reload` |
 | `make serve` | Prod server locally: `gunicorn` (reads `gunicorn.conf.py`) |
-| `make worker` | Celery worker (`worker:worker`) |
+| `make worker` | Celery worker (`worker:worker`) with the scheduler (`-B`) |
 | `make test` / `make coverage` | Tests / tests + coverage report (`htmlcov/`) |
 | `make lint` | ruff, format check, mypy, import-linter, env.example check |
 | `make ruff` | `ruff check --fix` |
@@ -114,7 +115,7 @@ backend/
     main.py  worker.py   # composition roots: FastAPI app, Celery app
     migrations/          # Alembic
     shared/              # kernel: bases, ports, config, container, db, observability, app factory
-    users/  workspaces/  boards/  files/  health/  # modules: domain / application / infrastructure / presentation
+    users/  workspaces/  notifications/  boards/  files/  health/  # modules: domain / application / infrastructure / presentation
   tests/                 # mirrors src/ + fakes/ and factories/
   scripts/               # check_env_example.py
   .build/                # Dockerfile (dev/prod targets), compose dev|test, alloy agent config
@@ -161,6 +162,10 @@ Details in [ARCHITECTURE.md](ARCHITECTURE.md).
 | PUT / DELETE | `/api/v1/checklist-items/{id}` | edit |
 | PUT / DELETE | `/api/v1/comments/{id}` | author / author or manage |
 | GET / DELETE | `/api/v1/attachments/{id}/url` · `/api/v1/attachments/{id}` | view / uploader or manage |
+| PUT / DELETE | `/api/v1/cards/{id}/watch` | view |
+| GET | `/api/v1/events?board_id=` (server-sent events) | Bearer; view |
+| GET | `/api/v1/notifications` | Bearer |
+| POST | `/api/v1/notifications/read` | Bearer |
 | PUT | `/api/v1/files/{key}` (multipart) | admin |
 
 Rights on a board, each including the one before it (`Board.right_of`):

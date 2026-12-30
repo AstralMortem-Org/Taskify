@@ -1,7 +1,10 @@
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import datetime
 
-from sqlalchemy import Select, and_, func, or_, select, update
+from sqlalchemy import Select, and_, delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from boards.domain.entities import (
     Activity,
@@ -34,6 +37,7 @@ from boards.domain.repository import (
     ICommentRepository,
     ILabelRepository,
     IListRepository,
+    IWatcherRepository,
 )
 from boards.infrastructure.orm import (
     ActivityORM,
@@ -42,6 +46,7 @@ from boards.infrastructure.orm import (
     BoardORM,
     CardLabelORM,
     CardORM,
+    CardWatcherORM,
     ChecklistItemORM,
     CommentORM,
     LabelORM,
@@ -264,6 +269,28 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
                 counts.setdefault(values.pop("card_id"), {}).update(values)
         return {CardID(id): CardCounts(**values) for id, values in counts.items()}
 
+    async def claim_due(
+        self, *, after: datetime, until: datetime, limit: int
+    ) -> list[Card]:
+        due = (
+            select(CardORM.id)
+            .where(
+                CardORM.due_date > after,
+                CardORM.due_date <= until,
+                CardORM.is_completed.is_(False),
+                CardORM.reminded_for.is_distinct_from(CardORM.due_date),
+            )
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        rows = await self._session.scalars(
+            update(CardORM)
+            .where(CardORM.id.in_(due.scalar_subquery()))
+            .values(reminded_for=CardORM.due_date, updated_at=CardORM.updated_at)
+            .returning(CardORM)
+        )
+        return [self.map_to_entity(row) for row in rows]
+
     async def list_by_board(self, board_id: BoardID) -> list[Card]:
         return await self._list(
             select(CardORM).where(CardORM.board_id == board_id.value)
@@ -290,6 +317,34 @@ class SACardRepository(BaseSARepository[Card, CardORM, CardID], ICardRepository)
                 for card in cards
             ],
         )
+
+
+class SAWatcherRepository(IWatcherRepository):
+    def __init__(self, session: AsyncSession):
+        self._session = session
+
+    async def add(self, card_id: CardID, user_ids: Iterable[UserID]) -> None:
+        rows = [{"card_id": card_id.value, "user_id": id.value} for id in user_ids]
+        if rows:
+            await self._session.execute(
+                insert(CardWatcherORM).values(rows).on_conflict_do_nothing()
+            )
+
+    async def remove(self, card_id: CardID, user_id: UserID) -> None:
+        await self._session.execute(
+            delete(CardWatcherORM).where(
+                CardWatcherORM.card_id == card_id.value,
+                CardWatcherORM.user_id == user_id.value,
+            )
+        )
+
+    async def list_by_card(self, card_id: CardID) -> set[UserID]:
+        rows = await self._session.scalars(
+            select(CardWatcherORM.user_id).where(
+                CardWatcherORM.card_id == card_id.value
+            )
+        )
+        return {UserID(id) for id in rows}
 
 
 class SALabelRepository(BaseSARepository[Label, LabelORM, LabelID], ILabelRepository):

@@ -198,7 +198,7 @@ async def test_strangers_see_nothing_inside_a_card(boards_uow, uow, storage, see
             ChecklistItemNotFound,
         ),
         (
-            AddCommentCommandHandler(boards_uow),
+            AddCommentCommandHandler(boards_uow, uow),
             c.AddCommentCommand(stranger, card.id, "T"),
             CardNotFound,
         ),

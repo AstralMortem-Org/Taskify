@@ -49,7 +49,7 @@ serve:
 	- uv run gunicorn
 
 worker:
-	- PYTHONPATH=src uv run celery -A worker:worker worker -l info
+	- PYTHONPATH=src uv run celery -A worker:worker worker -B -s /tmp/celerybeat-schedule -l info
 
 migrate-up:
 	- uv run alembic upgrade head

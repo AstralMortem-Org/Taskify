@@ -31,20 +31,25 @@ from boards.application.handlers.edit_label import EditLabelCommandHandler
 from boards.application.handlers.get_attachment_url import GetAttachmentUrlQueryHandler
 from boards.application.handlers.get_board import GetBoardQueryHandler
 from boards.application.handlers.get_card import GetCardQueryHandler
+from boards.application.handlers.get_event_topics import GetEventTopicsQueryHandler
 from boards.application.handlers.get_public_board import GetPublicBoardQueryHandler
 from boards.application.handlers.list_boards import ListBoardsQueryHandler
 from boards.application.handlers.move_board import MoveBoardCommandHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
 from boards.application.handlers.move_list import MoveListCommandHandler
+from boards.application.handlers.remind_due_cards import RemindDueCardsCommandHandler
 from boards.application.handlers.remove_member import RemoveMemberCommandHandler
 from boards.application.handlers.rename_list import RenameListCommandHandler
 from boards.application.handlers.set_board_visibility import (
     SetBoardVisibilityCommandHandler,
 )
+from boards.application.handlers.watch_card import WatchCardCommandHandler
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.infrastructure.uow import SABoardUnitOfWork
+from notifications.presentation.providers import notifier
 from shared.presentation.http.wiring import (
     ContainerDep,
+    EventPublisherDep,
     OptionalStorageDep,
     StorageDep,
 )
@@ -55,8 +60,8 @@ from workspaces.presentation.providers import workspace_roles
 # ============ ADAPTERS ======================================
 
 
-async def get_uow(container: ContainerDep):
-    return SABoardUnitOfWork(container.session_maker, workspace_roles)
+async def get_uow(container: ContainerDep, events: EventPublisherDep):
+    return SABoardUnitOfWork(container.session_maker, workspace_roles, notifier, events)
 
 
 UOWDep = Annotated[IBoardUnitOfWork, Depends(get_uow)]
@@ -271,8 +276,8 @@ DeleteChecklistItemCommandHandlerDep = Annotated[
 ]
 
 
-async def add_comment_command_handler(uow: UOWDep):
-    return AddCommentCommandHandler(uow)
+async def add_comment_command_handler(uow: UOWDep, users_uow: UsersUOWDep):
+    return AddCommentCommandHandler(uow, users_uow)
 
 
 AddCommentCommandHandlerDep = Annotated[
@@ -338,4 +343,31 @@ async def move_board_command_handler(uow: UOWDep):
 
 MoveBoardCommandHandlerDep = Annotated[
     MoveBoardCommandHandler, Depends(move_board_command_handler)
+]
+
+
+async def watch_card_command_handler(uow: UOWDep):
+    return WatchCardCommandHandler(uow)
+
+
+WatchCardCommandHandlerDep = Annotated[
+    WatchCardCommandHandler, Depends(watch_card_command_handler)
+]
+
+
+async def remind_due_cards_command_handler(uow: UOWDep):
+    return RemindDueCardsCommandHandler(uow)
+
+
+RemindDueCardsCommandHandlerDep = Annotated[
+    RemindDueCardsCommandHandler, Depends(remind_due_cards_command_handler)
+]
+
+
+async def get_event_topics_query_handler(uow: UOWDep):
+    return GetEventTopicsQueryHandler(uow)
+
+
+GetEventTopicsQueryHandlerDep = Annotated[
+    GetEventTopicsQueryHandler, Depends(get_event_topics_query_handler)
 ]

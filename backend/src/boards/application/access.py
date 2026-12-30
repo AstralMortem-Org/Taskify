@@ -39,6 +39,10 @@ from boards.domain.ids import (
 from users.domain.ids import UserID
 
 
+def board_topic(board_id: BoardID) -> str:
+    return f"board:{board_id}"
+
+
 async def right_on(uow: IBoardUnitOfWork, board: Board, user_id: UserID) -> BoardRight:
     role = await uow.workspace_roles.get(board.workspace_id, user_id)
     return board.right_of(user_id, role)
@@ -61,6 +65,8 @@ async def _allows(
     right = await right_on(uow, board, user_id)
     if right and right < need:
         _refuse(board, need)
+    if right >= need > BoardRight.VIEW:
+        uow.announce(board_topic(board.id))  # whoever may edit is about to
     return right >= need
 
 

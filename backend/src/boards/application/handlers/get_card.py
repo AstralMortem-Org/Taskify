@@ -32,6 +32,7 @@ class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
             checklist = await self._uow.checklist.list_by_card(card.id)
             comments = await self._uow.comments.list_by_card(card.id)
             attachments = await self._uow.attachments.list_by_card(card.id)
+            watchers = await self._uow.watchers.list_by_card(card.id)
             activity = await self._uow.activities.list_by_card(card.id, ACTIVITY_LIMIT)
         user_ids = (
             {comment.author_id for comment in comments}
@@ -52,5 +53,6 @@ class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
             comments=[CommentResultDTO.from_entity(item) for item in comments],
             attachments=[AttachmentResultDTO.from_entity(item) for item in attachments],
             activity=[ActivityResultDTO.from_entity(item) for item in activity],
+            is_watching=query.user_id in watchers,
             people=[UserSummaryResultDTO.from_entity(user) for user in people],
         )

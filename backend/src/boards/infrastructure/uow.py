@@ -13,7 +13,10 @@ from boards.infrastructure.repository import (
     SACommentRepository,
     SALabelRepository,
     SAListRepository,
+    SAWatcherRepository,
 )
+from notifications.application.ports.notifier import INotifier
+from shared.application.ports.events import IEventPublisher
 from shared.infrastructure.db.uow import SAUnitOfWork
 from workspaces.application.ports.roles import IWorkspaceRoles
 
@@ -23,9 +26,13 @@ class SABoardUnitOfWork(SAUnitOfWork, IBoardUnitOfWork):
         self,
         factory: async_sessionmaker[AsyncSession],
         workspace_roles: Callable[[AsyncSession], IWorkspaceRoles],
+        notifier: Callable[[AsyncSession], INotifier],
+        events: IEventPublisher,
     ):
         super().__init__(factory)
         self._roles_factory = workspace_roles
+        self._notifier_factory = notifier
+        self._events = events
 
     async def __aenter__(self) -> Self:
         await super().__aenter__()
@@ -38,8 +45,27 @@ class SABoardUnitOfWork(SAUnitOfWork, IBoardUnitOfWork):
         self._comments = SACommentRepository(self.session)
         self._attachments = SAAttachmentRepository(self.session)
         self._activities = SAActivityRepository(self.session)
+        self._watchers = SAWatcherRepository(self.session)
         self._workspace_roles = self._roles_factory(self.session)
+        self._notifier = self._notifier_factory(self.session)
+        self._topics: set[str] = set()
         return self
+
+    def announce(self, *topics: str) -> None:
+        self._topics.update(topics)
+
+    async def commit(self) -> None:
+        await super().commit()
+        topics, self._topics = self._topics, set()
+        await self._events.publish(topics)
+
+    @property
+    def watchers(self) -> SAWatcherRepository:
+        return self._watchers
+
+    @property
+    def notifier(self) -> INotifier:
+        return self._notifier
 
     @property
     def boards(self) -> SABoardRepository:

@@ -1,8 +1,7 @@
-from boards.application import access
+from boards.application import access, history
 from boards.application.commands import DeleteAttachmentCommand
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.application.stored_files import delete_files
-from boards.domain.entities import Activity
 from boards.domain.enums import ActivityKind
 from shared.application.handlers import CommandHandler
 from shared.application.ports.storage import IStorage
@@ -21,13 +20,13 @@ class DeleteAttachmentCommandHandler(CommandHandler[DeleteAttachmentCommand, Non
             if attachment.uploaded_by_id != cmd.user_id:
                 await access.require_manager(self._uow, board, cmd.user_id)
             await self._uow.attachments.delete(attachment)
-            await self._uow.activities.add(
-                Activity.record(
-                    card,
-                    cmd.user_id,
-                    ActivityKind.DETACHED,
-                    filename=attachment.filename,
-                )
+            await history.record(
+                self._uow,
+                card,
+                board,
+                cmd.user_id,
+                ActivityKind.DETACHED,
+                filename=attachment.filename,
             )
             await self._uow.commit()
         await delete_files(self._storage, [attachment])

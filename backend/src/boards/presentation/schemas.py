@@ -556,6 +556,7 @@ class CardDetailResponse(CardResponse):
     comments: list[CommentResponse]
     attachments: list[AttachmentResponse]
     activity: list[ActivityResponse]
+    is_watching: bool
     people: list[UserSummaryResponse]
 
     @classmethod
@@ -566,5 +567,6 @@ class CardDetailResponse(CardResponse):
             comments=[CommentResponse.from_dto(item) for item in dto.comments],
             attachments=[AttachmentResponse.from_dto(i) for i in dto.attachments],
             activity=[ActivityResponse.from_dto(item) for item in dto.activity],
+            is_watching=dto.is_watching,
             people=[UserSummaryResponse.from_dto(user) for user in dto.people],
         )

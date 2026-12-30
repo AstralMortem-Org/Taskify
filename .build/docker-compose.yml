@@ -49,7 +49,7 @@ services:
 
   worker:
     <<: *backend
-    command: celery -A worker:worker worker -l info -c ${CELERY_CONCURRENCY:-1}
+    command: celery -A worker:worker worker -B -s /tmp/celerybeat-schedule -l info -c ${CELERY_CONCURRENCY:-1}
     environment:
       <<: *backend-env
       OBSERVABILITY__SERVICE_NAME: ${APP_NAME}-worker

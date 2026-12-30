@@ -208,3 +208,15 @@ class AddAttachmentCommand(Command):
 class DeleteAttachmentCommand(Command):
     user_id: UserID
     attachment_id: AttachmentID
+
+
+@dataclass(slots=True, frozen=True)
+class WatchCardCommand(Command):
+    user_id: UserID
+    card_id: CardID
+    watch: bool
+
+
+@dataclass(slots=True, frozen=True)
+class RemindDueCardsCommand(Command):
+    pass

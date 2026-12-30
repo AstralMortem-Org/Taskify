@@ -1,5 +1,6 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 from boards.domain.entities import (
@@ -67,11 +68,26 @@ class ICardRepository(IRepository[Card, CardID], Protocol):
         """Only cards that have any comments, attachments or checklist items."""
         ...
 
+    async def claim_due(
+        self, *, after: datetime, until: datetime, limit: int
+    ) -> list[Card]:
+        """Open cards due in that time and not claimed for this due date before."""
+        ...
+
     async def list_by_board(self, board_id: BoardID) -> list[Card]: ...
     async def list_by_list(self, list_id: ListID) -> list[Card]: ...
     async def save_positions(self, cards: Sequence[Card]) -> None:
         """Persists both the position and the list of every card."""
         ...
+
+
+class IWatcherRepository(Protocol):
+    async def add(self, card_id: CardID, user_ids: Iterable[UserID]) -> None:
+        """Those who already watch the card stay as they are."""
+        ...
+
+    async def remove(self, card_id: CardID, user_id: UserID) -> None: ...
+    async def list_by_card(self, card_id: CardID) -> set[UserID]: ...
 
 
 class ILabelRepository(IRepository[Label, LabelID], Protocol):

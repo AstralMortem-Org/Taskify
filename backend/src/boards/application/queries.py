@@ -54,6 +54,12 @@ class GetPublicBoardQuery(Query):
 
 
 @dataclass(slots=True, frozen=True)
+class GetEventTopicsQuery(Query):
+    user_id: UserID
+    board_id: BoardID | None
+
+
+@dataclass(slots=True, frozen=True)
 class GetCardQuery(Query):
     user_id: UserID
     card_id: CardID
@@ -284,5 +290,6 @@ class CardDetailResultDTO(QueryResultDTO):
     comments: list[CommentResultDTO]
     attachments: list[AttachmentResultDTO]
     activity: list[ActivityResultDTO]
+    is_watching: bool  # the user who asked
     # Everybody named above, including people who have left the board.
     people: list[UserSummaryResultDTO]

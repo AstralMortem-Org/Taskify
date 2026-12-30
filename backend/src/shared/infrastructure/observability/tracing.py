@@ -59,7 +59,7 @@ def instrument_fastapi(app: FastAPI) -> None:
 
     FastAPIInstrumentor.instrument_app(
         app,
-        excluded_urls="health,ready,metrics",
+        excluded_urls="health,ready,metrics,events",
         exclude_spans=["receive", "send"],
     )
 

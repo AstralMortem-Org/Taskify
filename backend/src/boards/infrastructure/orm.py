@@ -105,11 +105,24 @@ class CardORM(BaseORM):
     priority: Mapped[str] = mapped_column(String(16))
     assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
+    # The due date people have been reminded of.
+    reminded_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     is_completed: Mapped[bool]
     version: Mapped[int] = mapped_column(Integer)
 
     labels: Mapped[list[CardLabelORM]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class CardWatcherORM(BaseORM):
+    __tablename__ = "card_watchers"
+
+    card_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("cards.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
 
 

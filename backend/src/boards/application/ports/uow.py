@@ -9,7 +9,9 @@ from boards.domain.repository import (
     ICommentRepository,
     ILabelRepository,
     IListRepository,
+    IWatcherRepository,
 )
+from notifications.application.ports.notifier import INotifier
 from shared.application.ports.uow import IUnitOfWork
 from workspaces.application.ports.roles import IWorkspaceRoles
 
@@ -31,5 +33,14 @@ class IBoardUnitOfWork(IUnitOfWork, Protocol):
     def attachments(self) -> IAttachmentRepository: ...
     @property
     def activities(self) -> IActivityRepository: ...
+    @property
+    def watchers(self) -> IWatcherRepository: ...
+    @property
+    def notifier(self) -> INotifier: ...
+
+    def announce(self, *topics: str) -> None:
+        """Tells open browsers about these once the commit has succeeded."""
+        ...
+
     @property
     def workspace_roles(self) -> IWorkspaceRoles: ...

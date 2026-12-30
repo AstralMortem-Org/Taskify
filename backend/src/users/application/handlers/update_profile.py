@@ -16,7 +16,10 @@ class UpdateProfileCommandHandler(CommandHandler[UpdateProfileCommand, UserResul
             user = await self._get_user(cmd.user_id)
             await self._check_not_taken(cmd)
             user.update_profile(
-                email=cmd.email, username=cmd.username, full_name=cmd.full_name
+                email=cmd.email,
+                username=cmd.username,
+                full_name=cmd.full_name,
+                email_notifications=cmd.email_notifications,
             )
             await self._uow.users.update(user)
             await self._uow.commit()

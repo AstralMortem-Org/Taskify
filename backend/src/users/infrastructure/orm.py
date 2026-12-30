@@ -33,6 +33,7 @@ class UserORM(BaseORM):
     role: Mapped[str] = mapped_column(String(32))
     is_active: Mapped[bool]
     email_verified: Mapped[bool]
+    email_notifications: Mapped[bool]
 
     oauth_accounts: Mapped[list[OAuthAccountORM]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", passive_deletes=True

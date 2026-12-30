@@ -49,7 +49,7 @@ def instrument_fastapi(app: FastAPI, config: ObservabilityConfig) -> None:
 
     Instrumentator(
         should_group_status_codes=True,
-        excluded_handlers=["/metrics", "/health"],
+        excluded_handlers=["/metrics", "/health", "/api/v1/events"],
     ).instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
 

@@ -1,8 +1,9 @@
-from boards.application import access
+from typing import Any
+
+from boards.application import access, history
 from boards.application.commands import MoveCardCommand
 from boards.application.exceptions import ListNotFound
 from boards.application.ports.uow import IBoardUnitOfWork
-from boards.domain.entities import Activity
 from boards.domain.enums import ActivityKind
 from boards.domain.ordering import place
 from shared.application.handlers import CommandHandler
@@ -23,14 +24,13 @@ class MoveCardCommandHandler(CommandHandler[MoveCardCommand, None]):
             card.move_to(target.id)
             await self._uow.cards.save_positions(place(siblings, card, cmd.position))
             if source is not None and source != target:
-                await self._uow.activities.add(
-                    Activity.record(
-                        card,
-                        cmd.user_id,
-                        ActivityKind.MOVED,
-                        **{"from": source.title, "to": target.title},
-                        from_list_id=str(source.id),
-                        to_list_id=str(target.id),
-                    )
+                moved: dict[str, Any] = {
+                    "from": source.title,
+                    "to": target.title,
+                    "from_list_id": str(source.id),
+                    "to_list_id": str(target.id),
+                }
+                await history.record(
+                    self._uow, card, board, cmd.user_id, ActivityKind.MOVED, **moved
                 )
             await self._uow.commit()

@@ -1,4 +1,6 @@
-from boards.application import access
+from collections.abc import Iterable
+
+from boards.application import access, history
 from boards.application.changes import describe_changes
 from boards.application.commands import EditCardCommand
 from boards.application.exceptions import (
@@ -8,9 +10,10 @@ from boards.application.exceptions import (
 )
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.application.queries import CardResultDTO
-from boards.domain.entities import Activity, Board, Card, Label
+from boards.domain.entities import Board, Card, Label
 from boards.domain.enums import ActivityKind
 from boards.domain.ids import LabelID
+from notifications.domain.enums import NotificationKind
 from shared.application.handlers import CommandHandler
 from users.domain.ids import UserID
 
@@ -35,16 +38,24 @@ class EditCardCommandHandler(CommandHandler[EditCardCommand, CardResultDTO]):
             if not changed:
                 return CardResultDTO.from_entity(card)
             await self._uow.cards.update(card)
-            await self._uow.activities.add(
-                Activity.record(
-                    card,
-                    cmd.user_id,
-                    ActivityKind.EDITED,
-                    changes=describe_changes(old, card.fields, changed, labels),
-                )
+            await history.record(
+                self._uow,
+                card,
+                board,
+                cmd.user_id,
+                ActivityKind.EDITED,
+                changes=describe_changes(old, card.fields, changed, labels),
+                addressed=self._newly_assigned(card, changed),
             )
             await self._uow.commit()
         return CardResultDTO.from_entity(card)
+
+    def _newly_assigned(
+        self, card: Card, changed: Iterable[str]
+    ) -> dict[UserID, NotificationKind]:
+        if card.assigned_to_id is None or "assigned_to_id" not in changed:
+            return {}
+        return {card.assigned_to_id: NotificationKind.ASSIGNED}
 
     async def _check_assignee(
         self, card: Card, board: Board, assignee: UserID | None

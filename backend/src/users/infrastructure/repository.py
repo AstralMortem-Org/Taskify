@@ -25,6 +25,7 @@ class SAUserRepository(BaseSARepository[User, UserORM, UserID], IUserRepository)
             role=UserRole(model.role),
             is_active=model.is_active,
             email_verified=model.email_verified,
+            email_notifications=model.email_notifications,
             oauth_accounts=[self._oauth_to_entity(a) for a in model.oauth_accounts],
         )
 
@@ -42,6 +43,7 @@ class SAUserRepository(BaseSARepository[User, UserORM, UserID], IUserRepository)
         model.role = entity.role.value
         model.is_active = entity.is_active
         model.email_verified = entity.email_verified
+        model.email_notifications = entity.email_notifications
 
         existing = {account.id: account for account in model.oauth_accounts}
         model.oauth_accounts = [

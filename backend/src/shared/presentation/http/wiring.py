@@ -7,11 +7,13 @@ from fastapi import Depends
 from shared.application.exceptions import ServiceUnavailable
 from shared.application.ports.cache import ICacheClient
 from shared.application.ports.email import IEmailSender
+from shared.application.ports.events import IEventPublisher
 from shared.application.ports.storage import IStorage
 from shared.infrastructure.cache import RedisCache
 from shared.infrastructure.config import Config
 from shared.infrastructure.container import Container, get_container
 from shared.infrastructure.email import ConsoleEmailSender, QueuedEmailSender
+from shared.infrastructure.events import RedisEventPublisher
 from shared.infrastructure.storage import S3Storage
 
 # ============= CORE ==========================================
@@ -32,6 +34,15 @@ async def get_cache(container: ContainerDep):
 
 
 CacheDep = Annotated[ICacheClient, Depends(get_cache)]
+
+# ============ EVENTS ========================================
+
+
+async def get_event_publisher(container: ContainerDep):
+    return RedisEventPublisher(container.redis_client)
+
+
+EventPublisherDep = Annotated[IEventPublisher, Depends(get_event_publisher)]
 
 # ============ EMAIL =========================================
 

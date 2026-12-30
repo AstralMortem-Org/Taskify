@@ -45,7 +45,11 @@ worker = Celery(
     "worker",
     broker=str(_config.broker_url),
     backend=str(_config.backend_url),
-    include=["shared.infrastructure.celery.tasks"],
+    include=[
+        "shared.infrastructure.celery.tasks",
+        "notifications.presentation.tasks",
+        "boards.presentation.tasks",
+    ],
 )
 
 worker.conf.update(
@@ -56,4 +60,10 @@ worker.conf.update(
     accept_content=["json"],
     task_acks_late=True,
     task_reject_on_worker_lost=True,
+    # Run by `celery beat`, or `worker -B`. Both claim their rows, so running twice at
+    # once is harmless.
+    beat_schedule={
+        "notification emails": {"task": "notifications.send_emails", "schedule": 60},
+        "due cards": {"task": "boards.remind_due_cards", "schedule": 300},
+    },
 )

@@ -31,6 +31,7 @@ class UpdateProfileCommand(Command):
     email: Email | None = None
     username: str | None = None
     full_name: str | None = None
+    email_notifications: bool | None = None
 
 
 @dataclass(slots=True, frozen=True)

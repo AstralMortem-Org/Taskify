@@ -60,6 +60,7 @@ class UserResultDTO(QueryResultDTO):
     role: UserRole
     is_active: bool
     email_verified: bool
+    email_notifications: bool
     oauth_accounts: list[OAuthAccountResultDTO]
 
     @classmethod
@@ -73,6 +74,7 @@ class UserResultDTO(QueryResultDTO):
             role=user.role,
             is_active=user.is_active,
             email_verified=user.email_verified,
+            email_notifications=user.email_notifications,
             oauth_accounts=[
                 OAuthAccountResultDTO.from_entity(a) for a in user.oauth_accounts
             ],

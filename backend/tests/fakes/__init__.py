@@ -16,6 +16,7 @@ from tests.fakes.token_denylist import FakeRefreshTokenDenylist
 from tests.fakes.tokens import FakeTokens
 from tests.fakes.uow import (
     FakeBoardUnitOfWork,
+    FakeNotificationUnitOfWork,
     FakeUnitOfWork,
     FakeUserRepository,
     FakeWorkspaceUnitOfWork,
@@ -27,6 +28,7 @@ __all__ = [
     "FakeEmailSender",
     "FakeHasher",
     "FakeHealthProbe",
+    "FakeNotificationUnitOfWork",
     "FakeOAuthClient",
     "FakeRefreshTokenDenylist",
     "FakeStorage",

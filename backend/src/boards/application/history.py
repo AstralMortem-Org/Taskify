@@ -1,0 +1,119 @@
+"""Writes down what happened to a card and tells the people it concerns."""
+
+from collections.abc import Mapping
+from typing import Any
+
+from boards.application import access
+from boards.application.ports.uow import IBoardUnitOfWork
+from boards.domain.entities import Activity, Board, Card
+from boards.domain.enums import ActivityKind
+from notifications.domain.entities import Notification
+from notifications.domain.enums import NotificationKind
+from users.domain.ids import UserID
+
+_WATCHED = {
+    ActivityKind.EDITED: NotificationKind.EDITED,
+    ActivityKind.MOVED: NotificationKind.MOVED,
+    ActivityKind.COMMENTED: NotificationKind.COMMENTED,
+    ActivityKind.ATTACHED: NotificationKind.ATTACHED,
+    ActivityKind.DELETED: NotificationKind.DELETED,
+}
+_EXCERPT = 200
+_FIELD_NAMES = {
+    "assigned_to_id": "assignee",
+    "due_date": "due date",
+    "label_ids": "labels",
+}
+
+
+async def record(
+    uow: IBoardUnitOfWork,
+    card: Card,
+    board: Board,
+    actor_id: UserID,
+    kind: ActivityKind,
+    *,
+    addressed: Mapping[UserID, NotificationKind] | None = None,
+    excerpt: str = "",
+    **data: Any,
+) -> None:
+    """``addressed`` are told in their own words, and watch the card from now on."""
+    await uow.activities.add(Activity.record(card, actor_id, kind, **data))
+    addressed = addressed or {}
+    await uow.watchers.add(card.id, addressed)
+    if kind not in _WATCHED:
+        return
+    told = {
+        **dict.fromkeys(await uow.watchers.list_by_card(card.id), _WATCHED[kind]),
+        **addressed,
+    }
+    told.pop(actor_id, None)
+    texts = {
+        reason: _text(reason, card, board, excerpt, data)
+        for reason in set(told.values())
+    }
+    await notify(uow, card, board, actor_id, told, texts)
+
+
+async def notify(
+    uow: IBoardUnitOfWork,
+    card: Card,
+    board: Board,
+    actor_id: UserID | None,
+    told: Mapping[UserID, NotificationKind],
+    texts: Mapping[NotificationKind, str],
+) -> None:
+    if not told:
+        return
+    # Somebody who watches a card may have lost access to its board.
+    people = await access.list_people(uow, board)
+    notifications = [
+        Notification.create(
+            user_id=user_id,
+            kind=kind,
+            actor_id=actor_id,
+            subject_id=card.id.value,
+            text=texts[kind],
+            link=f"/boards/{board.id}?card={card.number}",
+        )
+        for user_id, kind in told.items()
+        if user_id in people
+    ]
+    await uow.notifier.add(notifications)
+    uow.announce(*(user_topic(item.user_id) for item in notifications))
+
+
+def user_topic(user_id: UserID) -> str:
+    return f"user:{user_id}"
+
+
+def card_name(card: Card, board: Board) -> str:
+    return f"{board.key}-{card.number} {card.title}"
+
+
+def _text(
+    kind: NotificationKind, card: Card, board: Board, excerpt: str, data: dict[str, Any]
+) -> str:
+    name = card_name(card, board)
+    if len(excerpt) > _EXCERPT:
+        excerpt = f"{excerpt[:_EXCERPT]}…"
+    match kind:
+        case NotificationKind.MENTIONED:
+            return f"mentioned you in {name}: {excerpt}"
+        case NotificationKind.COMMENTED:
+            return f"commented on {name}: {excerpt}"
+        case NotificationKind.ASSIGNED:
+            return f"assigned {name} to you"
+        case NotificationKind.MOVED:
+            return f"moved {name} from {data['from']} to {data['to']}"
+        case NotificationKind.ATTACHED:
+            return f"attached {data['filename']} to {name}"
+        case NotificationKind.DELETED:
+            return f"deleted {name}"
+    fields = [change["field"] for change in data["changes"]]
+    if fields == ["is_completed"]:
+        return f"{'completed' if card.is_completed else 'reopened'} {name}"
+    names = [
+        _FIELD_NAMES.get(field, field) for field in fields if field != "is_completed"
+    ]
+    return f"changed the {', '.join(names)} of {name}"
