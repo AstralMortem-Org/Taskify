@@ -2,18 +2,29 @@ from dataclasses import dataclass
 from datetime import date
 
 from boards.domain.entities import CardFields, CardFilter
-from boards.domain.enums import BoardRole, CardType, LinkKind, ListCategory
+from boards.domain.enums import (
+    AutomatedAction,
+    BoardRole,
+    CardType,
+    ImportSource,
+    LinkKind,
+    ListCategory,
+    Trigger,
+)
 from boards.domain.ids import (
     AttachmentID,
+    AutomationID,
     BoardID,
     CardID,
     ChecklistItemID,
     CommentID,
+    GitHubConnectionID,
     LabelID,
     LinkID,
     ListID,
     SprintID,
     ViewID,
+    WebhookID,
 )
 from shared.application.commands import Command
 from users.domain.ids import UserID
@@ -313,3 +324,66 @@ class LinkCardsCommand(Command):
 class UnlinkCardsCommand(Command):
     user_id: UserID
     link_id: LinkID
+
+
+@dataclass(slots=True, frozen=True)
+class AddAutomationCommand(Command):
+    user_id: UserID
+    board_id: BoardID
+    trigger: Trigger
+    trigger_list_id: ListID | None
+    action: AutomatedAction
+    value: str | None
+
+
+@dataclass(slots=True, frozen=True)
+class DeleteAutomationCommand(Command):
+    user_id: UserID
+    automation_id: AutomationID
+
+
+@dataclass(slots=True, frozen=True)
+class AddWebhookCommand(Command):
+    user_id: UserID
+    board_id: BoardID
+    url: str
+
+
+@dataclass(slots=True, frozen=True)
+class DeleteWebhookCommand(Command):
+    user_id: UserID
+    webhook_id: WebhookID
+
+
+@dataclass(slots=True, frozen=True)
+class DeliverWebhooksCommand(Command):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
+class ConnectGitHubCommand(Command):
+    user_id: UserID
+    board_id: BoardID
+
+
+@dataclass(slots=True, frozen=True)
+class DisconnectGitHubCommand(Command):
+    user_id: UserID
+    board_id: BoardID
+
+
+@dataclass(slots=True, frozen=True)
+class ReceiveGitHubEventCommand(Command):
+    connection_id: GitHubConnectionID
+    event: str
+    signature: str
+    body: bytes
+
+
+@dataclass(slots=True, frozen=True)
+class ImportBoardCommand(Command):
+    user_id: UserID
+    workspace_id: WorkspaceID | None
+    source: ImportSource
+    title: str | None  # None: as in the file
+    data: bytes

@@ -64,6 +64,7 @@ worker.conf.update(
     # once is harmless.
     beat_schedule={
         "notification emails": {"task": "notifications.send_emails", "schedule": 60},
+        "webhooks": {"task": "boards.deliver_webhooks", "schedule": 10},
         "due cards": {"task": "boards.remind_due_cards", "schedule": 300},
     },
 )

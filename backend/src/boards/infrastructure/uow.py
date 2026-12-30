@@ -7,16 +7,20 @@ from boards.application.ports.uow import IBoardUnitOfWork
 from boards.infrastructure.repository import (
     SAActivityRepository,
     SAAttachmentRepository,
+    SAAutomationRepository,
     SABoardRepository,
     SACardRepository,
     SAChecklistRepository,
     SACommentRepository,
+    SADevLinkRepository,
+    SAGitHubConnectionRepository,
     SALabelRepository,
     SALinkRepository,
     SAListRepository,
     SASprintRepository,
     SAViewRepository,
     SAWatcherRepository,
+    SAWebhookRepository,
 )
 from notifications.application.ports.notifier import INotifier
 from shared.application.ports.events import IEventPublisher
@@ -50,6 +54,10 @@ class SABoardUnitOfWork(SAUnitOfWork, IBoardUnitOfWork):
         self._activities = SAActivityRepository(self.session)
         self._sprints = SASprintRepository(self.session)
         self._links = SALinkRepository(self.session)
+        self._dev_links = SADevLinkRepository(self.session)
+        self._github = SAGitHubConnectionRepository(self.session)
+        self._automations = SAAutomationRepository(self.session)
+        self._webhooks = SAWebhookRepository(self.session)
         self._views = SAViewRepository(self.session)
         self._watchers = SAWatcherRepository(self.session)
         self._workspace_roles = self._roles_factory(self.session)
@@ -72,6 +80,22 @@ class SABoardUnitOfWork(SAUnitOfWork, IBoardUnitOfWork):
     @property
     def links(self) -> SALinkRepository:
         return self._links
+
+    @property
+    def dev_links(self) -> SADevLinkRepository:
+        return self._dev_links
+
+    @property
+    def github(self) -> SAGitHubConnectionRepository:
+        return self._github
+
+    @property
+    def automations(self) -> SAAutomationRepository:
+        return self._automations
+
+    @property
+    def webhooks(self) -> SAWebhookRepository:
+        return self._webhooks
 
     @property
     def views(self) -> SAViewRepository:

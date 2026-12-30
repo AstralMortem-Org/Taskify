@@ -67,6 +67,7 @@ class ActivityKind(StrEnum):
     PLANNED = "planned"
     LINKED = "linked"
     UNLINKED = "unlinked"
+    PULL_REQUEST = "pull_request"
     COMMENTED = "commented"
     ATTACHED = "attached"
     DETACHED = "detached"
@@ -76,3 +77,35 @@ class DueFilter(StrEnum):
     OVERDUE = "overdue"
     WEEK = "week"  # within seven days
     NONE = "none"
+
+
+class DevLinkKind(StrEnum):
+    PULL_REQUEST = "pull_request"
+    COMMIT = "commit"
+
+
+class PullRequestState(StrEnum):
+    OPEN = "open"
+    MERGED = "merged"
+    CLOSED = "closed"
+
+
+class Trigger(StrEnum):
+    CARD_CREATED = "card_created"
+    CARD_MOVED = "card_moved"  # to one list
+    CARD_COMPLETED = "card_completed"
+    PULL_REQUEST_OPENED = "pull_request_opened"
+    PULL_REQUEST_MERGED = "pull_request_merged"
+
+
+class AutomatedAction(StrEnum):
+    MOVE = "move"
+    ASSIGN = "assign"
+    ADD_LABEL = "add_label"
+    SET_PRIORITY = "set_priority"
+    COMPLETE = "complete"
+
+
+class ImportSource(StrEnum):
+    TRELLO = "trello"  # JSON
+    JIRA = "jira"  # CSV

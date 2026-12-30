@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from boards.domain.entities import (
     Activity,
     Attachment,
+    Automation,
     Board,
     BoardList,
     Card,
@@ -16,29 +17,37 @@ from boards.domain.entities import (
     Label,
     SavedView,
     Sprint,
+    Webhook,
 )
 from boards.domain.enums import (
     ActivityKind,
+    AutomatedAction,
     BoardRight,
     BoardRole,
     CardPriority,
     CardType,
+    DevLinkKind,
     LinkKind,
     ListCategory,
+    PullRequestState,
     SprintStatus,
+    Trigger,
 )
 from boards.domain.ids import (
     ActivityID,
     AttachmentID,
+    AutomationID,
     BoardID,
     CardID,
     ChecklistItemID,
     CommentID,
+    GitHubConnectionID,
     LabelID,
     LinkID,
     ListID,
     SprintID,
     ViewID,
+    WebhookID,
 )
 from boards.domain.reports import Totals
 from boards.domain.repository import CardCounts, FoundCard
@@ -374,6 +383,7 @@ class CardDetailResultDTO(QueryResultDTO):
     parent: CardBriefResultDTO | None
     children: list[CardBriefResultDTO]
     links: list[CardLinkResultDTO]
+    development: list[DevLinkResultDTO]
     # Everybody named above, including people who have left the board.
     people: list[UserSummaryResultDTO]
 
@@ -480,3 +490,70 @@ class CardCycleResultDTO(QueryResultDTO):
     card: CardBriefResultDTO
     started_at: datetime
     completed_at: datetime
+
+
+@dataclass(slots=True, frozen=True)
+class DevLinkResultDTO(QueryResultDTO):
+    kind: DevLinkKind
+    url: str
+    title: str
+    state: PullRequestState | None
+
+
+@dataclass(slots=True, frozen=True)
+class AutomationResultDTO(QueryResultDTO):
+    id: AutomationID
+    trigger: Trigger
+    trigger_list_id: ListID | None
+    action: AutomatedAction
+    value: str | None
+
+    @classmethod
+    def from_entity(cls, entity: Automation) -> AutomationResultDTO:
+        return cls(
+            id=entity.id,
+            trigger=entity.trigger,
+            trigger_list_id=entity.trigger_list_id,
+            action=entity.action,
+            value=entity.value,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class WebhookResultDTO(QueryResultDTO):
+    id: WebhookID
+    url: str
+    last_sent_at: datetime | None
+    last_error: str | None
+    secret: str | None = None  # told only when it is made
+
+    @classmethod
+    def from_entity(
+        cls, entity: Webhook, secret: str | None = None
+    ) -> WebhookResultDTO:
+        return cls(
+            id=entity.id,
+            url=entity.url,
+            last_sent_at=entity.last_sent_at,
+            last_error=entity.last_error,
+            secret=secret,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class GitHubConnectionResultDTO(QueryResultDTO):
+    id: GitHubConnectionID
+    secret: str | None = None  # told only when it is made
+
+
+@dataclass(slots=True, frozen=True)
+class GetIntegrationsQuery(Query):
+    user_id: UserID
+    board_id: BoardID
+
+
+@dataclass(slots=True, frozen=True)
+class IntegrationsResultDTO(QueryResultDTO):
+    automations: list[AutomationResultDTO]
+    webhooks: list[WebhookResultDTO]
+    github: GitHubConnectionResultDTO | None

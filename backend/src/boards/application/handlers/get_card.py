@@ -9,6 +9,7 @@ from boards.application.queries import (
     CardResultDTO,
     ChecklistItemResultDTO,
     CommentResultDTO,
+    DevLinkResultDTO,
     GetCardQuery,
 )
 from boards.domain.enums import BoardRight, LinkKind
@@ -47,6 +48,7 @@ class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
                     }
                 )
             }
+            development = await self._uow.dev_links.list_by_card(card.id)
             activity = await self._uow.activities.list_by_card(card.id, ACTIVITY_LIMIT)
         user_ids = (
             {comment.author_id for comment in comments}
@@ -87,6 +89,12 @@ class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
                     ],
                 )
                 for link in links
+            ],
+            development=[
+                DevLinkResultDTO(
+                    kind=link.kind, url=link.url, title=link.title, state=link.state
+                )
+                for link in development
             ],
             is_watching=query.user_id in watchers,
             people=[UserSummaryResultDTO.from_entity(user) for user in people],

@@ -10,6 +10,7 @@ from shared.application.exceptions import (
 
 
 class UserErrorCode(StrEnum):
+    API_TOKEN_NOT_FOUND = auto()
     INVALID_TOKEN = auto()
     EXPIRED_TOKEN = auto()
     INVALID_CREDENTIALS = auto()
@@ -74,3 +75,7 @@ class EmailNotVerified(Conflict):
     """An account uses this address, but nobody has shown that it is theirs."""
 
     code: StrEnum = UserErrorCode.EMAIL_NOT_VERIFIED
+
+
+class ApiTokenNotFound(NotFound):
+    code: StrEnum = UserErrorCode.API_TOKEN_NOT_FOUND

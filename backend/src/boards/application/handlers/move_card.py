@@ -1,11 +1,11 @@
 from typing import Any
 
-from boards.application import access, history
+from boards.application import access, automation, history
 from boards.application.commands import MoveCardCommand
 from boards.application.exceptions import ListNotFound
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.application.queries import CardResultDTO
-from boards.domain.enums import ActivityKind
+from boards.domain.enums import ActivityKind, Trigger
 from boards.domain.ordering import place
 from shared.application.handlers import CommandHandler
 
@@ -41,5 +41,17 @@ class MoveCardCommandHandler(CommandHandler[MoveCardCommand, CardResultDTO]):
                 await history.record(
                     self._uow, card, board, cmd.user_id, ActivityKind.MOVED, **moved
                 )
+                await automation.run(
+                    self._uow,
+                    card,
+                    board,
+                    cmd.user_id,
+                    Trigger.CARD_MOVED,
+                    target.id,
+                )
+                if moved.get("completed"):
+                    await automation.run(
+                        self._uow, card, board, cmd.user_id, Trigger.CARD_COMPLETED
+                    )
             await self._uow.commit()
         return CardResultDTO.from_entity(card)

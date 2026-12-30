@@ -5,6 +5,8 @@ from fastapi import APIRouter, Query, UploadFile, status
 from fastapi.responses import RedirectResponse
 
 from users.application.commands import (
+    CreateApiTokenCommand,
+    DeleteApiTokenCommand,
     RequestEmailVerificationCommand,
     UnlinkOAuthCommand,
     UploadAvatarCommand,
@@ -14,12 +16,13 @@ from users.application.queries import (
     GetAvatarUrlQuery,
     GetCurrentUserQuery,
     GetOAuthUrlQuery,
+    ListApiTokensQuery,
     SearchUsersQuery,
 )
 from users.domain.enums import OAuthProvider
-from users.domain.ids import OAuthAccountID, UserID
+from users.domain.ids import ApiTokenID, OAuthAccountID, UserID
 from users.presentation import providers, schemas
-from users.presentation.security import UIDDep
+from users.presentation.security import SessionUIDDep, UIDDep
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 users_router = APIRouter(prefix="/users", tags=["Users"])
@@ -60,7 +63,7 @@ async def me(uid: UIDDep, handler: providers.GetCurrentUserQueryHandlerDep):
 @router.patch("/me", response_model=schemas.UserResponse)
 async def update_me(
     body: schemas.UpdateProfileRequest,
-    uid: UIDDep,
+    uid: SessionUIDDep,
     handler: providers.UpdateProfileCommandHandlerDep,
 ):
     result = await handler.handle(body.to_dto(uid))
@@ -70,7 +73,7 @@ async def update_me(
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(
     body: schemas.ChangePasswordRequest,
-    uid: UIDDep,
+    uid: SessionUIDDep,
     handler: providers.ChangePasswordCommandHandlerDep,
 ):
     await handler.handle(body.to_dto(uid))
@@ -102,7 +105,7 @@ async def confirm_password_reset(
 
 @router.post("/email-verification/request", status_code=status.HTTP_204_NO_CONTENT)
 async def request_email_verification(
-    uid: UIDDep, handler: providers.RequestEmailVerificationCommandHandlerDep
+    uid: SessionUIDDep, handler: providers.RequestEmailVerificationCommandHandlerDep
 ):
     await handler.handle(RequestEmailVerificationCommand(user_id=uid))
 
@@ -116,7 +119,9 @@ async def confirm_email(
 
 @router.put("/me/avatar", response_model=schemas.UserResponse)
 async def upload_avatar(
-    file: UploadFile, uid: UIDDep, handler: providers.UploadAvatarCommandHandlerDep
+    file: UploadFile,
+    uid: SessionUIDDep,
+    handler: providers.UploadAvatarCommandHandlerDep,
 ):
     result = await handler.handle(
         UploadAvatarCommand(
@@ -149,7 +154,7 @@ async def oauth_callback(
 @router.delete("/oauth/accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unlink_oauth(
     account_id: uuid.UUID,
-    uid: UIDDep,
+    uid: SessionUIDDep,
     handler: providers.UnlinkOAuthCommandHandlerDep,
 ):
     await handler.handle(
@@ -174,3 +179,36 @@ async def get_avatar(
 ):
     url = await handler.handle(GetAvatarUrlQuery(user_id=UserID(user_id)))
     return RedirectResponse(url, headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.get("/me/tokens", response_model=list[schemas.ApiTokenResponse])
+async def list_api_tokens(
+    uid: SessionUIDDep, handler: providers.ListApiTokensQueryHandlerDep
+):
+    result = await handler.handle(ListApiTokensQuery(user_id=uid))
+    return [schemas.ApiTokenResponse.from_dto(token) for token in result]
+
+
+@router.post(
+    "/me/tokens",
+    response_model=schemas.NewApiTokenResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_api_token(
+    body: schemas.CreateApiTokenRequest,
+    uid: SessionUIDDep,
+    handler: providers.CreateApiTokenCommandHandlerDep,
+):
+    result = await handler.handle(CreateApiTokenCommand(user_id=uid, name=body.name))
+    return schemas.NewApiTokenResponse.from_new(result)
+
+
+@router.delete("/me/tokens/{token_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_api_token(
+    token_id: uuid.UUID,
+    uid: SessionUIDDep,
+    handler: providers.DeleteApiTokenCommandHandlerDep,
+):
+    await handler.handle(
+        DeleteApiTokenCommand(user_id=uid, token_id=ApiTokenID(token_id))
+    )

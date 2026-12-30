@@ -1,6 +1,6 @@
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select, update
@@ -11,6 +11,7 @@ from sqlalchemy.orm import aliased
 from boards.domain.entities import (
     Activity,
     Attachment,
+    Automation,
     Board,
     BoardList,
     Card,
@@ -18,52 +19,69 @@ from boards.domain.entities import (
     CardLink,
     ChecklistItem,
     Comment,
+    DevLink,
+    GitHubConnection,
     Label,
     SavedView,
     Sprint,
+    Webhook,
 )
 from boards.domain.enums import (
     ActivityKind,
+    AutomatedAction,
     BoardRole,
     CardPriority,
     CardType,
+    DevLinkKind,
     DueFilter,
     LinkKind,
     ListCategory,
+    PullRequestState,
     SprintStatus,
+    Trigger,
 )
 from boards.domain.ids import (
     ActivityID,
     AttachmentID,
+    AutomationID,
     BoardID,
     CardID,
     ChecklistItemID,
     CommentID,
+    DevLinkID,
+    GitHubConnectionID,
     LabelID,
     LinkID,
     ListID,
     SprintID,
     ViewID,
+    WebhookID,
 )
 from boards.domain.repository import (
     CardCounts,
+    Delivery,
     FoundCard,
     IActivityRepository,
     IAttachmentRepository,
+    IAutomationRepository,
     IBoardRepository,
     ICardRepository,
     IChecklistRepository,
     ICommentRepository,
+    IDevLinkRepository,
+    IGitHubConnectionRepository,
     ILabelRepository,
     ILinkRepository,
     IListRepository,
     ISprintRepository,
     IViewRepository,
     IWatcherRepository,
+    IWebhookRepository,
 )
 from boards.infrastructure.orm import (
     ActivityORM,
     AttachmentORM,
+    AutomationORM,
     BoardMemberORM,
     BoardORM,
     CardLabelORM,
@@ -72,11 +90,16 @@ from boards.infrastructure.orm import (
     CardWatcherORM,
     ChecklistItemORM,
     CommentORM,
+    DevLinkORM,
+    GitHubConnectionORM,
     LabelORM,
     ListORM,
     SavedViewORM,
     SprintORM,
+    WebhookDeliveryORM,
+    WebhookORM,
 )
+from shared.domain import clock
 from shared.infrastructure.db.repository import BaseSARepository
 from users.domain.ids import UserID
 from workspaces.domain.enums import WorkspaceRole
@@ -145,20 +168,20 @@ class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardReposi
             members.append(member)
         model.members = members
 
-    async def take_card_number(self, board_id: BoardID) -> int:
+    async def take_card_number(self, board_id: BoardID, count: int = 1) -> int:
         following = await self._session.scalar(
             update(BoardORM)
             .where(BoardORM.id == board_id.value)
             # Not an edit of the board: it must not climb the list of boards.
             .values(
-                next_card_number=BoardORM.next_card_number + 1,
+                next_card_number=BoardORM.next_card_number + count,
                 updated_at=BoardORM.updated_at,
             )
             .returning(BoardORM.next_card_number)
             .execution_options(synchronize_session=False)
         )
         assert following is not None  # callers have just loaded the board
-        return following - 1
+        return following - count
 
     async def lock(self, board_id: BoardID) -> None:
         # The weaker lock lets others add cards, which refer to the board.
@@ -894,3 +917,194 @@ class SAActivityRepository(
             select(ActivityORM).where(*conditions).order_by(ActivityORM.created_at)
         )
         return [self.map_to_entity(row) for row in rows]
+
+
+class SADevLinkRepository(
+    BaseSARepository[DevLink, DevLinkORM, DevLinkID], IDevLinkRepository
+):
+    orm_model = DevLinkORM
+
+    def map_to_entity(self, model: DevLinkORM) -> DevLink:
+        return DevLink(
+            id=DevLinkID(model.id),
+            card_id=CardID(model.card_id),
+            kind=DevLinkKind(model.kind),
+            url=model.url,
+            title=model.title,
+            state=PullRequestState(model.state) if model.state else None,
+        )
+
+    def map_to_model(self, entity: DevLink) -> DevLinkORM:
+        model = DevLinkORM(
+            id=entity.id.value,
+            card_id=entity.card_id.value,
+            kind=entity.kind,
+            url=entity.url,
+        )
+        self.update_model(model, entity)
+        return model
+
+    def update_model(self, model: DevLinkORM, entity: DevLink) -> None:
+        model.title = entity.title
+        model.state = entity.state
+
+    async def list_by_card(self, card_id: CardID) -> list[DevLink]:
+        rows = await self._session.scalars(
+            select(DevLinkORM)
+            .where(DevLinkORM.card_id == card_id.value)
+            .order_by(DevLinkORM.created_at.desc())
+        )
+        return [self.map_to_entity(row) for row in rows]
+
+
+class SAGitHubConnectionRepository(
+    BaseSARepository[GitHubConnection, GitHubConnectionORM, GitHubConnectionID],
+    IGitHubConnectionRepository,
+):
+    orm_model = GitHubConnectionORM
+
+    def map_to_entity(self, model: GitHubConnectionORM) -> GitHubConnection:
+        return GitHubConnection(
+            id=GitHubConnectionID(model.id),
+            board_id=BoardID(model.board_id),
+            created_by_id=UserID(model.created_by_id),
+        )
+
+    def map_to_model(self, entity: GitHubConnection) -> GitHubConnectionORM:
+        return GitHubConnectionORM(
+            id=entity.id.value,
+            board_id=entity.board_id.value,
+            created_by_id=entity.created_by_id.value,
+        )
+
+    async def get_by_board(self, board_id: BoardID) -> GitHubConnection | None:
+        model = await self._session.scalar(
+            select(GitHubConnectionORM).where(
+                GitHubConnectionORM.board_id == board_id.value
+            )
+        )
+        return self.map_to_entity(model) if model else None
+
+
+class SAAutomationRepository(
+    BaseSARepository[Automation, AutomationORM, AutomationID], IAutomationRepository
+):
+    orm_model = AutomationORM
+
+    def map_to_entity(self, model: AutomationORM) -> Automation:
+        return Automation(
+            id=AutomationID(model.id),
+            board_id=BoardID(model.board_id),
+            trigger=Trigger(model.trigger),
+            trigger_list_id=(
+                ListID(model.trigger_list_id) if model.trigger_list_id else None
+            ),
+            action=AutomatedAction(model.action),
+            value=model.value,
+        )
+
+    def map_to_model(self, entity: Automation) -> AutomationORM:
+        return AutomationORM(
+            id=entity.id.value,
+            board_id=entity.board_id.value,
+            trigger=entity.trigger,
+            trigger_list_id=(
+                entity.trigger_list_id.value if entity.trigger_list_id else None
+            ),
+            action=entity.action,
+            value=entity.value,
+        )
+
+    async def list_by_board(self, board_id: BoardID) -> list[Automation]:
+        rows = await self._session.scalars(
+            select(AutomationORM)
+            .where(AutomationORM.board_id == board_id.value)
+            .order_by(AutomationORM.created_at)
+        )
+        return [self.map_to_entity(row) for row in rows]
+
+
+# How long to wait after each failed try; the last one gives up.
+_WAITS = [timedelta(minutes=minutes) for minutes in (1, 5, 30, 120, 120)]
+
+
+class SAWebhookRepository(
+    BaseSARepository[Webhook, WebhookORM, WebhookID], IWebhookRepository
+):
+    orm_model = WebhookORM
+
+    def map_to_entity(self, model: WebhookORM) -> Webhook:
+        return Webhook(
+            id=WebhookID(model.id),
+            board_id=BoardID(model.board_id),
+            url=model.url,
+            last_sent_at=model.last_sent_at,
+            last_status=model.last_status,
+            last_error=model.last_error,
+        )
+
+    def map_to_model(self, entity: Webhook) -> WebhookORM:
+        return WebhookORM(
+            id=entity.id.value, board_id=entity.board_id.value, url=entity.url
+        )
+
+    async def list_by_board(self, board_id: BoardID) -> list[Webhook]:
+        rows = await self._session.scalars(
+            select(WebhookORM)
+            .where(WebhookORM.board_id == board_id.value)
+            .order_by(WebhookORM.created_at)
+        )
+        return [self.map_to_entity(row) for row in rows]
+
+    async def enqueue(self, board_id: BoardID, payload: dict[str, Any]) -> None:
+        for webhook in await self.list_by_board(board_id):
+            self._session.add(
+                WebhookDeliveryORM(
+                    webhook_id=webhook.id.value, payload=payload, due_at=clock.now()
+                )
+            )
+
+    async def claim(self, limit: int) -> list[Delivery]:
+        now = clock.now()
+        # Left behind by a worker that died during the last try.
+        await self._session.execute(
+            delete(WebhookDeliveryORM).where(
+                WebhookDeliveryORM.tries >= len(_WAITS),
+                WebhookDeliveryORM.due_at <= now,
+            )
+        )
+        rows = await self._session.execute(
+            select(WebhookDeliveryORM, WebhookORM.url)
+            .join(WebhookORM, WebhookORM.id == WebhookDeliveryORM.webhook_id)
+            .where(WebhookDeliveryORM.due_at <= now)
+            .order_by(WebhookDeliveryORM.due_at)
+            .limit(limit)
+            .with_for_update(skip_locked=True, of=WebhookDeliveryORM)
+        )
+        claimed = []
+        for model, url in rows:
+            model.due_at = now + _WAITS[model.tries]
+            model.tries += 1
+            claimed.append(
+                Delivery(
+                    id=model.id,
+                    webhook_id=WebhookID(model.webhook_id),
+                    url=url,
+                    payload=model.payload,
+                    is_last_try=model.tries >= len(_WAITS),
+                )
+            )
+        return claimed
+
+    async def settle(
+        self, delivery: Delivery, *, status: int | None, error: str | None
+    ) -> None:
+        await self._session.execute(
+            update(WebhookORM)
+            .where(WebhookORM.id == delivery.webhook_id.value)
+            .values(last_sent_at=clock.now(), last_status=status, last_error=error)
+        )
+        if error is None or delivery.is_last_try:
+            await self._session.execute(
+                delete(WebhookDeliveryORM).where(WebhookDeliveryORM.id == delivery.id)
+            )

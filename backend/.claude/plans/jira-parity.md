@@ -1,7 +1,7 @@
 ---
 title: Jira parity for small teams
 slug: jira-parity
-status: in-progress
+status: shipped
 related-business: []
 related-architecture: [domain-first-modules, unit-of-work-transactions, fastapi-di-outside-http, token-revocation-cutoff]
 ---
@@ -110,7 +110,8 @@ API tokens, outgoing webhooks, GitHub PR and commit linking, automations, Trello
 ## Architecture approach
 - `boards` keeps the board, list, card aggregates and gains labels, checklists, comments,
   attachments and activity: they share its transaction and access rules.
-- New modules: `workspaces` (2), `notifications` (3), `integrations` (7). Each has its own UoW and error map.
+- New modules: `workspaces` (2), `notifications` (3). Each has its own UoW and error map.
+- Automations, webhooks, GitHub links and import (7) live in `boards`: they write in its transaction. API tokens live in `users`.
 - Activity is recorded by handlers from the difference between the card before and after.
   Notifications, reports, webhooks and automations all read it, so it comes first.
 - Reads for reports and search are repository methods returning DTO rows, not loaded aggregates.

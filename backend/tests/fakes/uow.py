@@ -10,6 +10,7 @@ Mirrors the transactional contract of ``SAUnitOfWork`` without a database:
 Seed data through the repositories' public ``seed`` helper — never touch ``._rows``.
 """
 
+import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
@@ -20,45 +21,58 @@ from boards.application.ports.uow import IBoardUnitOfWork
 from boards.domain.entities import (
     Activity,
     Attachment,
+    Automation,
     Board,
     BoardList,
     Card,
     CardLink,
     ChecklistItem,
     Comment,
+    DevLink,
+    GitHubConnection,
     Label,
     SavedView,
     Sprint,
+    Webhook,
 )
 from boards.domain.enums import CardType, SprintStatus
 from boards.domain.ids import (
     ActivityID,
     AttachmentID,
+    AutomationID,
     BoardID,
     CardID,
     ChecklistItemID,
     CommentID,
+    DevLinkID,
+    GitHubConnectionID,
     LabelID,
     LinkID,
     ListID,
     SprintID,
     ViewID,
+    WebhookID,
 )
 from boards.domain.repository import (
     CardCounts,
+    Delivery,
     FoundCard,
     IActivityRepository,
     IAttachmentRepository,
+    IAutomationRepository,
     IBoardRepository,
     ICardRepository,
     IChecklistRepository,
     ICommentRepository,
+    IDevLinkRepository,
+    IGitHubConnectionRepository,
     ILabelRepository,
     ILinkRepository,
     IListRepository,
     ISprintRepository,
     IViewRepository,
     IWatcherRepository,
+    IWebhookRepository,
 )
 from notifications.application.ports.notifier import INotifier
 from notifications.application.ports.uow import INotificationUnitOfWork
@@ -69,10 +83,10 @@ from shared.application.ports.uow import IUnitOfWork
 from shared.domain import clock
 from shared.domain.entities import IDEntity
 from users.application.ports.uow import IUserUnitOfWork
-from users.domain.entities import User
+from users.domain.entities import ApiToken, User
 from users.domain.enums import OAuthProvider
-from users.domain.ids import UserID
-from users.domain.repository import IUserRepository
+from users.domain.ids import ApiTokenID, UserID
+from users.domain.repository import IApiTokenRepository, IUserRepository
 from users.domain.value_objects import Email
 from workspaces.application.exceptions import WorkspaceNotEmpty
 from workspaces.application.ports.roles import IWorkspaceRoles
@@ -145,9 +159,10 @@ class FakeBoardRepository(_FakeRepository[Board, BoardID], IBoardRepository):
         super().__init__()
         self._taken: dict[BoardID, int] = {}
 
-    async def take_card_number(self, board_id: BoardID) -> int:
-        self._taken[board_id] = self._taken.get(board_id, 0) + 1
-        return self._taken[board_id]
+    async def take_card_number(self, board_id: BoardID, count: int = 1) -> int:
+        first = self._taken.get(board_id, 0) + 1
+        self._taken[board_id] = first + count - 1
+        return first
 
     async def lock(self, board_id: BoardID) -> None: ...
 
@@ -352,6 +367,51 @@ class FakeViewRepository(_FakeRepository[SavedView, ViewID], IViewRepository):
         return [row for row in self._rows.values() if row.board_id == board_id]
 
 
+class FakeDevLinkRepository(_FakeRepository[DevLink, DevLinkID], IDevLinkRepository):
+    async def list_by_card(self, card_id: CardID) -> list[DevLink]:
+        return [replace(r) for r in self._rows.values() if r.card_id == card_id][::-1]
+
+
+class FakeGitHubConnectionRepository(
+    _FakeRepository[GitHubConnection, GitHubConnectionID], IGitHubConnectionRepository
+):
+    async def get_by_board(self, board_id: BoardID) -> GitHubConnection | None:
+        rows = (row for row in self._rows.values() if row.board_id == board_id)
+        return next(rows, None)
+
+
+class FakeAutomationRepository(
+    _FakeRepository[Automation, AutomationID], IAutomationRepository
+):
+    async def list_by_board(self, board_id: BoardID) -> list[Automation]:
+        return [row for row in self._rows.values() if row.board_id == board_id]
+
+
+class FakeWebhookRepository(_FakeRepository[Webhook, WebhookID], IWebhookRepository):
+    def __init__(self) -> None:
+        super().__init__()
+        self.waiting: list[Delivery] = []
+        self.settled: list[tuple[Delivery, str | None]] = []
+
+    async def list_by_board(self, board_id: BoardID) -> list[Webhook]:
+        return [row for row in self._rows.values() if row.board_id == board_id]
+
+    async def enqueue(self, board_id: BoardID, payload: dict[str, Any]) -> None:
+        self.waiting += [
+            Delivery(uuid.uuid4(), webhook.id, webhook.url, payload, False)
+            for webhook in await self.list_by_board(board_id)
+        ]
+
+    async def claim(self, limit: int) -> list[Delivery]:
+        claimed, self.waiting = self.waiting[:limit], self.waiting[limit:]
+        return claimed
+
+    async def settle(
+        self, delivery: Delivery, *, status: int | None, error: str | None
+    ) -> None:
+        self.settled.append((delivery, error))
+
+
 class FakeWatcherRepository(IWatcherRepository):
     def __init__(self) -> None:
         self._rows: set[tuple[CardID, UserID]] = set()
@@ -472,14 +532,34 @@ class FakeActivityRepository(
         ]
 
 
+class FakeApiTokenRepository(
+    _FakeRepository[ApiToken, ApiTokenID], IApiTokenRepository
+):
+    async def use(self, token_hash: str) -> UserID | None:
+        found = (t.user_id for t in self._rows.values() if t.token_hash == token_hash)
+        return next(found, None)
+
+    async def list_by_user(self, user_id: UserID) -> list[ApiToken]:
+        return [token for token in self._rows.values() if token.user_id == user_id]
+
+    async def delete_by_user(self, user_id: UserID) -> None:
+        for token in await self.list_by_user(user_id):
+            await self.delete(token)
+
+
 class FakeUnitOfWork(_FakeTransaction, IUserUnitOfWork):
     def __init__(self) -> None:
         super().__init__()
         self._users = FakeUserRepository()
+        self._api_tokens = FakeApiTokenRepository()
 
     @property
     def users(self) -> FakeUserRepository:
         return self._users
+
+    @property
+    def api_tokens(self) -> FakeApiTokenRepository:
+        return self._api_tokens
 
 
 class FakeWorkspaceRepository(
@@ -568,6 +648,10 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
         self._links = FakeLinkRepository()
         self._cards = FakeCardRepository(self._sprints)
         self._labels = FakeLabelRepository()
+        self._dev_links = FakeDevLinkRepository()
+        self._github = FakeGitHubConnectionRepository()
+        self._automations = FakeAutomationRepository()
+        self._webhooks = FakeWebhookRepository()
         self._views = FakeViewRepository()
         self._watchers = FakeWatcherRepository()
         self._notifier = FakeNotificationRepository()
@@ -596,6 +680,22 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
     @property
     def links(self) -> FakeLinkRepository:
         return self._links
+
+    @property
+    def dev_links(self) -> FakeDevLinkRepository:
+        return self._dev_links
+
+    @property
+    def github(self) -> FakeGitHubConnectionRepository:
+        return self._github
+
+    @property
+    def automations(self) -> FakeAutomationRepository:
+        return self._automations
+
+    @property
+    def webhooks(self) -> FakeWebhookRepository:
+        return self._webhooks
 
     @property
     def views(self) -> FakeViewRepository:

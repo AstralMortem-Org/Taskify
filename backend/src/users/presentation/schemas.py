@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Annotated
 
@@ -19,6 +20,7 @@ from users.application.commands import (
     UpdateProfileCommand,
 )
 from users.application.queries import (
+    ApiTokenResultDTO,
     OAuthAccountResultDTO,
     OAuthUrlResultDTO,
     UserResultDTO,
@@ -226,3 +228,33 @@ class ConfirmEmailRequest(Schema):
 
     def to_dto(self) -> ConfirmEmailCommand:
         return ConfirmEmailCommand(token=self.token)
+
+
+class CreateApiTokenRequest(Schema):
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
+    ]
+
+
+class ApiTokenResponse(Schema):
+    id: uuid.UUID
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None
+
+    @classmethod
+    def from_dto(cls, dto: ApiTokenResultDTO) -> ApiTokenResponse:
+        return cls(
+            id=dto.id.value,
+            name=dto.name,
+            created_at=dto.created_at,
+            last_used_at=dto.last_used_at,
+        )
+
+
+class NewApiTokenResponse(ApiTokenResponse):
+    token: str  # shown this once
+
+    @classmethod
+    def from_new(cls, dto: ApiTokenResultDTO) -> NewApiTokenResponse:
+        return cls(**ApiTokenResponse.from_dto(dto).model_dump(), token=dto.token or "")

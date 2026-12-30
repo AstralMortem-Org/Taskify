@@ -2,12 +2,14 @@ import uuid
 from datetime import date, datetime
 from typing import Annotated, Any, Literal, Self, cast
 
-from pydantic import Field, NaiveDatetime, StringConstraints, model_validator
+from pydantic import Field, HttpUrl, NaiveDatetime, StringConstraints, model_validator
 
 from boards.application.commands import (
+    AddAutomationCommand,
     AddChecklistItemCommand,
     AddCommentCommand,
     AddMemberCommand,
+    AddWebhookCommand,
     CreateBoardCommand,
     CreateCardCommand,
     CreateLabelCommand,
@@ -30,6 +32,7 @@ from boards.application.commands import (
 from boards.application.queries import (
     ActivityResultDTO,
     AttachmentResultDTO,
+    AutomationResultDTO,
     BoardDetailResultDTO,
     BoardPersonResultDTO,
     BoardResultDTO,
@@ -41,7 +44,10 @@ from boards.application.queries import (
     CardResultDTO,
     ChecklistItemResultDTO,
     CommentResultDTO,
+    DevLinkResultDTO,
     FoundCardResultDTO,
+    GitHubConnectionResultDTO,
+    IntegrationsResultDTO,
     LabelResultDTO,
     ListedBoardResultDTO,
     ListResultDTO,
@@ -49,18 +55,23 @@ from boards.application.queries import (
     SprintResultDTO,
     SprintVelocityResultDTO,
     ViewResultDTO,
+    WebhookResultDTO,
 )
 from boards.domain.entities import CardFields, CardFilter
 from boards.domain.enums import (
     ActivityKind,
+    AutomatedAction,
     BoardRight,
     BoardRole,
     CardPriority,
     CardType,
+    DevLinkKind,
     DueFilter,
     LinkKind,
     ListCategory,
+    PullRequestState,
     SprintStatus,
+    Trigger,
 )
 from boards.domain.ids import (
     BoardID,
@@ -826,6 +837,7 @@ class CardDetailResponse(CardResponse):
     parent: CardBriefResponse | None
     children: list[CardBriefResponse]
     links: list[CardLinkResponse]
+    development: list[DevLinkResponse]
     people: list[UserSummaryResponse]
 
     @classmethod
@@ -840,6 +852,7 @@ class CardDetailResponse(CardResponse):
             parent=CardBriefResponse.from_dto(dto.parent) if dto.parent else None,
             children=[CardBriefResponse.from_dto(card) for card in dto.children],
             links=[CardLinkResponse.from_dto(link) for link in dto.links],
+            development=[DevLinkResponse.from_dto(link) for link in dto.development],
             people=[UserSummaryResponse.from_dto(user) for user in dto.people],
         )
 
@@ -907,4 +920,104 @@ class CardCycleResponse(Schema):
             card=CardBriefResponse.from_dto(dto.card),
             started_at=dto.started_at,
             completed_at=dto.completed_at,
+        )
+
+
+class DevLinkResponse(Schema):
+    kind: DevLinkKind
+    url: str
+    title: str
+    state: PullRequestState | None
+
+    @classmethod
+    def from_dto(cls, dto: DevLinkResultDTO) -> DevLinkResponse:
+        return cls(kind=dto.kind, url=dto.url, title=dto.title, state=dto.state)
+
+
+class AutomationRequest(Schema):
+    trigger: Trigger
+    trigger_list_id: uuid.UUID | None = None
+    action: AutomatedAction
+    value: str | None = Field(default=None, max_length=36)
+
+    def to_dto(self, user_id: UserID, board_id: uuid.UUID) -> AddAutomationCommand:
+        return AddAutomationCommand(
+            user_id=user_id,
+            board_id=BoardID(board_id),
+            trigger=self.trigger,
+            trigger_list_id=(
+                ListID(self.trigger_list_id) if self.trigger_list_id else None
+            ),
+            action=self.action,
+            value=self.value,
+        )
+
+
+class AutomationResponse(Schema):
+    id: uuid.UUID
+    trigger: Trigger
+    trigger_list_id: uuid.UUID | None
+    action: AutomatedAction
+    value: str | None
+
+    @classmethod
+    def from_dto(cls, dto: AutomationResultDTO) -> AutomationResponse:
+        return cls(
+            id=dto.id.value,
+            trigger=dto.trigger,
+            trigger_list_id=dto.trigger_list_id.value if dto.trigger_list_id else None,
+            action=dto.action,
+            value=dto.value,
+        )
+
+
+class WebhookRequest(Schema):
+    url: Annotated[HttpUrl, Field(max_length=2000)]
+
+    def to_dto(self, user_id: UserID, board_id: uuid.UUID) -> AddWebhookCommand:
+        return AddWebhookCommand(
+            user_id=user_id, board_id=BoardID(board_id), url=str(self.url)
+        )
+
+
+class WebhookResponse(Schema):
+    id: uuid.UUID
+    url: str
+    last_sent_at: datetime | None
+    last_error: str | None
+    secret: str | None  # only in the answer that makes it
+
+    @classmethod
+    def from_dto(cls, dto: WebhookResultDTO) -> WebhookResponse:
+        return cls(
+            id=dto.id.value,
+            url=dto.url,
+            last_sent_at=dto.last_sent_at,
+            last_error=dto.last_error,
+            secret=dto.secret,
+        )
+
+
+class GitHubConnectionResponse(Schema):
+    id: uuid.UUID
+    secret: str | None  # only in the answer that makes it
+
+    @classmethod
+    def from_dto(cls, dto: GitHubConnectionResultDTO) -> GitHubConnectionResponse:
+        return cls(id=dto.id.value, secret=dto.secret)
+
+
+class IntegrationsResponse(Schema):
+    automations: list[AutomationResponse]
+    webhooks: list[WebhookResponse]
+    github: GitHubConnectionResponse | None
+
+    @classmethod
+    def from_dto(cls, dto: IntegrationsResultDTO) -> IntegrationsResponse:
+        return cls(
+            automations=[AutomationResponse.from_dto(i) for i in dto.automations],
+            webhooks=[WebhookResponse.from_dto(item) for item in dto.webhooks],
+            github=(
+                GitHubConnectionResponse.from_dto(dto.github) if dto.github else None
+            ),
         )

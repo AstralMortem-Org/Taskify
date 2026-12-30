@@ -1,9 +1,12 @@
 import hashlib
+import secrets
 from dataclasses import dataclass, field
+from datetime import datetime
 
+from shared.domain import clock
 from shared.domain.entities import IDEntity
 from users.domain.enums import OAuthProvider, UserRole
-from users.domain.ids import OAuthAccountID, UserID
+from users.domain.ids import ApiTokenID, OAuthAccountID, UserID
 from users.domain.value_objects import Email, HashedPassword, OAuthIdentity
 
 
@@ -102,3 +105,34 @@ class User(IDEntity[UserID]):
         removed = len(kept) < len(self.oauth_accounts)
         self.oauth_accounts = kept
         return removed
+
+
+API_TOKEN_PREFIX = "tsk_"  # tells them from session tokens, and helps leak scanners
+
+
+@dataclass(slots=True, eq=False)
+class ApiToken(IDEntity[ApiTokenID]):
+    """Lets a script act as the user, except on the account itself."""
+
+    user_id: UserID
+    name: str
+    token_hash: str
+    created_at: datetime
+    last_used_at: datetime | None = None
+
+    @classmethod
+    def issue(cls, *, user_id: UserID, name: str) -> tuple[ApiToken, str]:
+        """Returns the token too: only its hash is kept."""
+        token = API_TOKEN_PREFIX + secrets.token_urlsafe(32)
+        issued = cls(
+            id=ApiTokenID(),
+            user_id=user_id,
+            name=name,
+            token_hash=cls.hash_token(token),
+            created_at=clock.now(),
+        )
+        return issued, token
+
+    @staticmethod
+    def hash_token(token: str) -> str:
+        return hashlib.sha256(token.encode()).hexdigest()

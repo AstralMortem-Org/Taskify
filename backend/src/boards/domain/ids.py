@@ -56,3 +56,23 @@ class SprintID(UuidVO):
 @dataclass(slots=True, frozen=True)
 class LinkID(UuidVO):
     pass
+
+
+@dataclass(slots=True, frozen=True)
+class DevLinkID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
+class WebhookID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
+class GitHubConnectionID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
+class AutomationID(UuidVO):
+    pass

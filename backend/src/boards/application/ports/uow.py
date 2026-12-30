@@ -3,16 +3,20 @@ from typing import Protocol
 from boards.domain.repository import (
     IActivityRepository,
     IAttachmentRepository,
+    IAutomationRepository,
     IBoardRepository,
     ICardRepository,
     IChecklistRepository,
     ICommentRepository,
+    IDevLinkRepository,
+    IGitHubConnectionRepository,
     ILabelRepository,
     ILinkRepository,
     IListRepository,
     ISprintRepository,
     IViewRepository,
     IWatcherRepository,
+    IWebhookRepository,
 )
 from notifications.application.ports.notifier import INotifier
 from shared.application.ports.uow import IUnitOfWork
@@ -40,6 +44,14 @@ class IBoardUnitOfWork(IUnitOfWork, Protocol):
     def sprints(self) -> ISprintRepository: ...
     @property
     def links(self) -> ILinkRepository: ...
+    @property
+    def dev_links(self) -> IDevLinkRepository: ...
+    @property
+    def github(self) -> IGitHubConnectionRepository: ...
+    @property
+    def automations(self) -> IAutomationRepository: ...
+    @property
+    def webhooks(self) -> IWebhookRepository: ...
     @property
     def views(self) -> IViewRepository: ...
     @property

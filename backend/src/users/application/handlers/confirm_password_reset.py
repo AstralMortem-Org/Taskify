@@ -35,6 +35,8 @@ class ConfirmPasswordResetCommandHandler(
             user = await self._get_user(payload.user_id)
             user.change_password(await self._hasher.hash(cmd.new_password))
             await self._uow.users.update(user)
+            # Whoever got into the account may have left a way back in.
+            await self._uow.api_tokens.delete_by_user(user.id)
             await self._uow.commit()
         # Whoever else is signed in may be the reason for the reset.
         await self._denylist.revoke_user_tokens_before(

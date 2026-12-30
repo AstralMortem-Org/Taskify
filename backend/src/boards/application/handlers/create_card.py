@@ -1,11 +1,11 @@
-from boards.application import access, history
+from boards.application import access, automation, history
 from boards.application.commands import CreateCardCommand
 from boards.application.exceptions import WrongSprintStatus
 from boards.application.hierarchy import get_parent
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.application.queries import CardResultDTO
 from boards.domain.entities import Board, Card
-from boards.domain.enums import ActivityKind, CardType, SprintStatus
+from boards.domain.enums import ActivityKind, CardType, SprintStatus, Trigger
 from boards.domain.ids import SprintID
 from boards.domain.ordering import next_position
 from shared.application.handlers import CommandHandler
@@ -52,6 +52,9 @@ class CreateCardCommandHandler(CommandHandler[CreateCardCommand, CardResultDTO])
                 list_id=str(board_list.id),
                 completed=card.is_completed,
                 sprint_id=str(sprint_id) if sprint_id else None,
+            )
+            await automation.run(
+                self._uow, card, board, cmd.user_id, Trigger.CARD_CREATED
             )
             await self._uow.commit()
         return CardResultDTO.from_entity(card)

@@ -1,6 +1,6 @@
 from collections.abc import Iterable
 
-from boards.application import access, history
+from boards.application import access, automation, history
 from boards.application.changes import describe_changes
 from boards.application.commands import EditCardCommand
 from boards.application.exceptions import (
@@ -13,7 +13,7 @@ from boards.application.hierarchy import get_parent
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.application.queries import CardResultDTO
 from boards.domain.entities import Board, Card, CardFields, Label
-from boards.domain.enums import ActivityKind
+from boards.domain.enums import ActivityKind, Trigger
 from boards.domain.ids import LabelID
 from notifications.domain.enums import NotificationKind
 from shared.application.handlers import CommandHandler
@@ -51,6 +51,10 @@ class EditCardCommandHandler(CommandHandler[EditCardCommand, CardResultDTO]):
                 changes=describe_changes(old, card.fields, changed, labels, parents),
                 addressed=self._newly_assigned(card, changed),
             )
+            if "is_completed" in changed and card.is_completed:
+                await automation.run(
+                    self._uow, card, board, cmd.user_id, Trigger.CARD_COMPLETED
+                )
             await self._uow.commit()
         return CardResultDTO.from_entity(card)
 

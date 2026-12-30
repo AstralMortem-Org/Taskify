@@ -5,6 +5,7 @@ from shared.application.exceptions import (
     Conflict,
     Forbidden,
     NotFound,
+    Unauthorized,
 )
 
 
@@ -19,6 +20,14 @@ class BoardErrorCode(StrEnum):
     CARD_CHANGED = auto()
     CARD_ARCHIVED = auto()
     VIEW_NOT_FOUND = auto()
+    AUTOMATION_NOT_FOUND = auto()
+    INVALID_AUTOMATION = auto()
+    WEBHOOK_NOT_FOUND = auto()
+    WEBHOOK_ADDRESS_REFUSED = auto()
+    TOO_MANY_INTEGRATIONS = auto()
+    INVALID_SIGNATURE = auto()
+    IMPORT_UNREADABLE = auto()
+    IMPORT_TOO_LARGE = auto()
     INVALID_PARENT = auto()
     SPRINT_NOT_FOUND = auto()
     ANOTHER_SPRINT_ACTIVE = auto()
@@ -142,3 +151,39 @@ class LinkExists(Conflict):
 
 class LinkMakesCycle(ApplicationError):
     code: StrEnum = BoardErrorCode.LINK_MAKES_CYCLE
+
+
+class AutomationNotFound(NotFound):
+    code: StrEnum = BoardErrorCode.AUTOMATION_NOT_FOUND
+
+
+class InvalidAutomation(ApplicationError):
+    """It names something that is not on the board, or lacks a value."""
+
+    code: StrEnum = BoardErrorCode.INVALID_AUTOMATION
+
+
+class WebhookNotFound(NotFound):
+    code: StrEnum = BoardErrorCode.WEBHOOK_NOT_FOUND
+
+
+class WebhookAddressRefused(ApplicationError):
+    """It does not resolve, or leads to a private network."""
+
+    code: StrEnum = BoardErrorCode.WEBHOOK_ADDRESS_REFUSED
+
+
+class TooManyIntegrations(Conflict):
+    code: StrEnum = BoardErrorCode.TOO_MANY_INTEGRATIONS
+
+
+class InvalidSignature(Unauthorized):
+    code: StrEnum = BoardErrorCode.INVALID_SIGNATURE
+
+
+class ImportUnreadable(ApplicationError):
+    code: StrEnum = BoardErrorCode.IMPORT_UNREADABLE
+
+
+class ImportTooLarge(ApplicationError):
+    code: StrEnum = BoardErrorCode.IMPORT_TOO_LARGE

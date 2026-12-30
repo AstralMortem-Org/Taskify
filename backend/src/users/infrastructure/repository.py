@@ -1,14 +1,16 @@
 from collections.abc import Iterable
+from datetime import timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 
+from shared.domain import clock
 from shared.infrastructure.db.repository import BaseSARepository
-from users.domain.entities import OAuthAccount, User
+from users.domain.entities import ApiToken, OAuthAccount, User
 from users.domain.enums import OAuthProvider, UserRole
-from users.domain.ids import OAuthAccountID, UserID
-from users.domain.repository import IUserRepository
+from users.domain.ids import ApiTokenID, OAuthAccountID, UserID
+from users.domain.repository import IApiTokenRepository, IUserRepository
 from users.domain.value_objects import Email, HashedPassword, OAuthIdentity
-from users.infrastructure.orm import OAuthAccountORM, UserORM
+from users.infrastructure.orm import ApiTokenORM, OAuthAccountORM, UserORM
 
 
 class SAUserRepository(BaseSARepository[User, UserORM, UserID], IUserRepository):
@@ -126,3 +128,61 @@ class SAUserRepository(BaseSARepository[User, UserORM, UserID], IUserRepository)
     async def _first(self, condition) -> User | None:
         model = await self._session.scalar(select(UserORM).where(condition).limit(1))
         return self.map_to_entity(model) if model is not None else None
+
+
+class SAApiTokenRepository(
+    BaseSARepository[ApiToken, ApiTokenORM, ApiTokenID], IApiTokenRepository
+):
+    orm_model = ApiTokenORM
+
+    def map_to_entity(self, model: ApiTokenORM) -> ApiToken:
+        return ApiToken(
+            id=ApiTokenID(model.id),
+            user_id=UserID(model.user_id),
+            name=model.name,
+            token_hash=model.token_hash,
+            created_at=model.created_at,
+            last_used_at=model.last_used_at,
+        )
+
+    def map_to_model(self, entity: ApiToken) -> ApiTokenORM:
+        return ApiTokenORM(
+            id=entity.id.value,
+            user_id=entity.user_id.value,
+            name=entity.name,
+            token_hash=entity.token_hash,
+            created_at=entity.created_at,
+        )
+
+    async def use(self, token_hash: str) -> UserID | None:
+        row = (
+            await self._session.execute(
+                select(ApiTokenORM.id, ApiTokenORM.user_id, ApiTokenORM.last_used_at)
+                .join(UserORM, UserORM.id == ApiTokenORM.user_id)
+                .where(ApiTokenORM.token_hash == token_hash, UserORM.is_active)
+            )
+        ).first()
+        if row is None:
+            return None
+        now = clock.now()
+        # Not a write per request: the minute is close enough.
+        if not row.last_used_at or now - row.last_used_at > timedelta(minutes=1):
+            await self._session.execute(
+                update(ApiTokenORM)
+                .where(ApiTokenORM.id == row.id)
+                .values(last_used_at=now)
+            )
+        return UserID(row.user_id)
+
+    async def list_by_user(self, user_id: UserID) -> list[ApiToken]:
+        rows = await self._session.scalars(
+            select(ApiTokenORM)
+            .where(ApiTokenORM.user_id == user_id.value)
+            .order_by(ApiTokenORM.created_at)
+        )
+        return [self.map_to_entity(row) for row in rows]
+
+    async def delete_by_user(self, user_id: UserID) -> None:
+        await self._session.execute(
+            delete(ApiTokenORM).where(ApiTokenORM.user_id == user_id.value)
+        )

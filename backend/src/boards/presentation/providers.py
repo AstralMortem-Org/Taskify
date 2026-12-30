@@ -3,19 +3,23 @@ from typing import Annotated
 from fastapi import Depends
 
 from boards.application.handlers.add_attachment import AddAttachmentCommandHandler
+from boards.application.handlers.add_automation import AddAutomationCommandHandler
 from boards.application.handlers.add_checklist_item import (
     AddChecklistItemCommandHandler,
 )
 from boards.application.handlers.add_comment import AddCommentCommandHandler
 from boards.application.handlers.add_member import AddMemberCommandHandler
+from boards.application.handlers.add_webhook import AddWebhookCommandHandler
 from boards.application.handlers.archive_card import ArchiveCardCommandHandler
 from boards.application.handlers.complete_sprint import CompleteSprintCommandHandler
+from boards.application.handlers.connect_github import ConnectGitHubCommandHandler
 from boards.application.handlers.create_board import CreateBoardCommandHandler
 from boards.application.handlers.create_card import CreateCardCommandHandler
 from boards.application.handlers.create_label import CreateLabelCommandHandler
 from boards.application.handlers.create_list import CreateListCommandHandler
 from boards.application.handlers.create_sprint import CreateSprintCommandHandler
 from boards.application.handlers.delete_attachment import DeleteAttachmentCommandHandler
+from boards.application.handlers.delete_automation import DeleteAutomationCommandHandler
 from boards.application.handlers.delete_board import DeleteBoardCommandHandler
 from boards.application.handlers.delete_card import DeleteCardCommandHandler
 from boards.application.handlers.delete_checklist_item import (
@@ -26,6 +30,9 @@ from boards.application.handlers.delete_label import DeleteLabelCommandHandler
 from boards.application.handlers.delete_list import DeleteListCommandHandler
 from boards.application.handlers.delete_sprint import DeleteSprintCommandHandler
 from boards.application.handlers.delete_view import DeleteViewCommandHandler
+from boards.application.handlers.delete_webhook import DeleteWebhookCommandHandler
+from boards.application.handlers.deliver_webhooks import DeliverWebhooksCommandHandler
+from boards.application.handlers.disconnect_github import DisconnectGitHubCommandHandler
 from boards.application.handlers.edit_board import EditBoardCommandHandler
 from boards.application.handlers.edit_card import EditCardCommandHandler
 from boards.application.handlers.edit_checklist_item import (
@@ -42,8 +49,10 @@ from boards.application.handlers.get_card import GetCardQueryHandler
 from boards.application.handlers.get_card_by_number import GetCardByNumberQueryHandler
 from boards.application.handlers.get_cycle_time import GetCycleTimeQueryHandler
 from boards.application.handlers.get_event_topics import GetEventTopicsQueryHandler
+from boards.application.handlers.get_integrations import GetIntegrationsQueryHandler
 from boards.application.handlers.get_public_board import GetPublicBoardQueryHandler
 from boards.application.handlers.get_velocity import GetVelocityQueryHandler
+from boards.application.handlers.import_board import ImportBoardCommandHandler
 from boards.application.handlers.link_cards import LinkCardsCommandHandler
 from boards.application.handlers.list_archived_cards import (
     ListArchivedCardsQueryHandler,
@@ -54,6 +63,9 @@ from boards.application.handlers.move_board import MoveBoardCommandHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
 from boards.application.handlers.move_list import MoveListCommandHandler
 from boards.application.handlers.plan_card import PlanCardCommandHandler
+from boards.application.handlers.receive_github_event import (
+    ReceiveGitHubEventCommandHandler,
+)
 from boards.application.handlers.remind_due_cards import RemindDueCardsCommandHandler
 from boards.application.handlers.remove_member import RemoveMemberCommandHandler
 from boards.application.handlers.save_view import SaveViewCommandHandler
@@ -64,8 +76,12 @@ from boards.application.handlers.set_board_visibility import (
 from boards.application.handlers.start_sprint import StartSprintCommandHandler
 from boards.application.handlers.unlink_cards import UnlinkCardsCommandHandler
 from boards.application.handlers.watch_card import WatchCardCommandHandler
+from boards.application.ports.secrets import ISecrets
 from boards.application.ports.uow import IBoardUnitOfWork
+from boards.application.ports.webhook_sender import IWebhookSender
+from boards.infrastructure.secrets import DerivedSecrets
 from boards.infrastructure.uow import SABoardUnitOfWork
+from boards.infrastructure.webhook_sender import PinnedWebhookSender
 from notifications.presentation.providers import notifier
 from shared.presentation.http.wiring import (
     ContainerDep,
@@ -552,4 +568,112 @@ async def get_cycle_time_query_handler(uow: UOWDep):
 
 GetCycleTimeQueryHandlerDep = Annotated[
     GetCycleTimeQueryHandler, Depends(get_cycle_time_query_handler)
+]
+
+
+async def get_secrets(container: ContainerDep):
+    return DerivedSecrets(container.config.jwt.secret_key.get_secret_value())
+
+
+SecretsDep = Annotated[ISecrets, Depends(get_secrets)]
+
+
+async def get_webhook_sender():
+    return PinnedWebhookSender()
+
+
+WebhookSenderDep = Annotated[IWebhookSender, Depends(get_webhook_sender)]
+
+
+async def add_automation_handler(uow: UOWDep):
+    return AddAutomationCommandHandler(uow)
+
+
+AddAutomationCommandHandlerDep = Annotated[
+    AddAutomationCommandHandler, Depends(add_automation_handler)
+]
+
+
+async def delete_automation_handler(uow: UOWDep):
+    return DeleteAutomationCommandHandler(uow)
+
+
+DeleteAutomationCommandHandlerDep = Annotated[
+    DeleteAutomationCommandHandler, Depends(delete_automation_handler)
+]
+
+
+async def add_webhook_handler(
+    uow: UOWDep, secrets: SecretsDep, sender: WebhookSenderDep
+):
+    return AddWebhookCommandHandler(uow, secrets, sender)
+
+
+AddWebhookCommandHandlerDep = Annotated[
+    AddWebhookCommandHandler, Depends(add_webhook_handler)
+]
+
+
+async def delete_webhook_handler(uow: UOWDep):
+    return DeleteWebhookCommandHandler(uow)
+
+
+DeleteWebhookCommandHandlerDep = Annotated[
+    DeleteWebhookCommandHandler, Depends(delete_webhook_handler)
+]
+
+
+async def deliver_webhooks_handler(
+    uow: UOWDep, secrets: SecretsDep, sender: WebhookSenderDep
+):
+    return DeliverWebhooksCommandHandler(uow, secrets, sender)
+
+
+DeliverWebhooksCommandHandlerDep = Annotated[
+    DeliverWebhooksCommandHandler, Depends(deliver_webhooks_handler)
+]
+
+
+async def connect_github_handler(uow: UOWDep, secrets: SecretsDep):
+    return ConnectGitHubCommandHandler(uow, secrets)
+
+
+ConnectGitHubCommandHandlerDep = Annotated[
+    ConnectGitHubCommandHandler, Depends(connect_github_handler)
+]
+
+
+async def disconnect_github_handler(uow: UOWDep):
+    return DisconnectGitHubCommandHandler(uow)
+
+
+DisconnectGitHubCommandHandlerDep = Annotated[
+    DisconnectGitHubCommandHandler, Depends(disconnect_github_handler)
+]
+
+
+async def receive_github_event_handler(uow: UOWDep, secrets: SecretsDep):
+    return ReceiveGitHubEventCommandHandler(uow, secrets)
+
+
+ReceiveGitHubEventCommandHandlerDep = Annotated[
+    ReceiveGitHubEventCommandHandler, Depends(receive_github_event_handler)
+]
+
+
+async def import_board_handler(uow: UOWDep, workspaces_uow: WorkspacesUOWDep):
+    return ImportBoardCommandHandler(uow, workspaces_uow)
+
+
+ImportBoardCommandHandlerDep = Annotated[
+    ImportBoardCommandHandler, Depends(import_board_handler)
+]
+
+
+async def get_integrations_handler(uow: UOWDep):
+    return GetIntegrationsQueryHandler(uow)
+
+
+GetIntegrationsQueryHandlerDep = Annotated[
+    GetIntegrationsQueryHandler, Depends(get_integrations_handler)
 ]

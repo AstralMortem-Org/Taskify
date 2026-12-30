@@ -18,9 +18,12 @@ from users.application.handlers.confirm_email import ConfirmEmailCommandHandler
 from users.application.handlers.confirm_password_reset import (
     ConfirmPasswordResetCommandHandler,
 )
+from users.application.handlers.create_api_token import CreateApiTokenCommandHandler
+from users.application.handlers.delete_api_token import DeleteApiTokenCommandHandler
 from users.application.handlers.get_avatar_url import GetAvatarUrlQueryHandler
 from users.application.handlers.get_current_user import GetCurrentUserQueryHandler
 from users.application.handlers.get_oauth_url import GetOAuthUrlQueryHandler
+from users.application.handlers.list_api_tokens import ListApiTokensQueryHandler
 from users.application.handlers.login import LoginCommandHandler
 from users.application.handlers.logout import LogoutCommandHandler
 from users.application.handlers.refresh import RefreshTokensCommandHandler
@@ -37,6 +40,7 @@ from users.application.handlers.update_profile import (
     UpdateProfileCommandHandler,
 )
 from users.application.handlers.upload_avatar import UploadAvatarCommandHandler
+from users.application.handlers.use_api_token import UseApiTokenCommandHandler
 from users.application.ports.hasher import IHasher
 from users.application.ports.oauth import IOAuthClient
 from users.application.ports.token_denylist import IRefreshTokenDenylist
@@ -272,4 +276,40 @@ async def confirm_email_command_handler(uow: UOWDep, tokens: TokensDep):
 
 ConfirmEmailCommandHandlerDep = Annotated[
     ConfirmEmailCommandHandler, Depends(confirm_email_command_handler)
+]
+
+
+async def create_api_token_handler(uow: UOWDep):
+    return CreateApiTokenCommandHandler(uow)
+
+
+CreateApiTokenCommandHandlerDep = Annotated[
+    CreateApiTokenCommandHandler, Depends(create_api_token_handler)
+]
+
+
+async def delete_api_token_handler(uow: UOWDep):
+    return DeleteApiTokenCommandHandler(uow)
+
+
+DeleteApiTokenCommandHandlerDep = Annotated[
+    DeleteApiTokenCommandHandler, Depends(delete_api_token_handler)
+]
+
+
+async def use_api_token_handler(uow: UOWDep):
+    return UseApiTokenCommandHandler(uow)
+
+
+UseApiTokenCommandHandlerDep = Annotated[
+    UseApiTokenCommandHandler, Depends(use_api_token_handler)
+]
+
+
+async def list_api_tokens_handler(uow: UOWDep):
+    return ListApiTokensQueryHandler(uow)
+
+
+ListApiTokensQueryHandlerDep = Annotated[
+    ListApiTokensQueryHandler, Depends(list_api_tokens_handler)
 ]

@@ -2,15 +2,17 @@ import uuid
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Path, Query, UploadFile, status
+from fastapi import APIRouter, Form, Header, Path, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 
 from boards.application.commands import (
     AddAttachmentCommand,
     ArchiveCardCommand,
     CompleteSprintCommand,
+    ConnectGitHubCommand,
     CreateSprintCommand,
     DeleteAttachmentCommand,
+    DeleteAutomationCommand,
     DeleteBoardCommand,
     DeleteCardCommand,
     DeleteChecklistItemCommand,
@@ -19,12 +21,18 @@ from boards.application.commands import (
     DeleteListCommand,
     DeleteSprintCommand,
     DeleteViewCommand,
+    DeleteWebhookCommand,
+    DisconnectGitHubCommand,
+    ImportBoardCommand,
+    ReceiveGitHubEventCommand,
     RemoveMemberCommand,
     StartSprintCommand,
     UnlinkCardsCommand,
     WatchCardCommand,
 )
+from boards.application.exceptions import ImportTooLarge
 from boards.application.handlers.add_attachment import MAX_ATTACHMENT_BYTES
+from boards.application.handlers.import_board import MAX_IMPORT_BYTES
 from boards.application.queries import (
     GetAttachmentUrlQuery,
     GetBoardQuery,
@@ -33,6 +41,7 @@ from boards.application.queries import (
     GetCardQuery,
     GetCycleTimeQuery,
     GetEventTopicsQuery,
+    GetIntegrationsQuery,
     GetPublicBoardQuery,
     GetVelocityQuery,
     ListArchivedCardsQuery,
@@ -40,22 +49,27 @@ from boards.application.queries import (
     ListCardsToPlanQuery,
     SearchCardsQuery,
 )
+from boards.domain.enums import ImportSource
 from boards.domain.ids import (
     AttachmentID,
+    AutomationID,
     BoardID,
     CardID,
     ChecklistItemID,
     CommentID,
+    GitHubConnectionID,
     LabelID,
     LinkID,
     ListID,
     SprintID,
     ViewID,
+    WebhookID,
 )
 from boards.presentation import providers, schemas
 from shared.presentation.http.wiring import ContainerDep
 from users.domain.ids import UserID
 from users.presentation.security import UIDDep
+from workspaces.domain.ids import WorkspaceID
 
 boards_router = APIRouter(prefix="/boards", tags=["Boards"])
 lists_router = APIRouter(prefix="/lists", tags=["Lists"])
@@ -67,6 +81,9 @@ attachments_router = APIRouter(prefix="/attachments", tags=["Attachments"])
 views_router = APIRouter(prefix="/views", tags=["Boards"])
 sprints_router = APIRouter(prefix="/sprints", tags=["Sprints"])
 links_router = APIRouter(prefix="/links", tags=["Cards"])
+automations_router = APIRouter(prefix="/automations", tags=["Integrations"])
+webhooks_router = APIRouter(prefix="/webhooks", tags=["Integrations"])
+github_router = APIRouter(prefix="/github", tags=["Integrations"])
 events_router = APIRouter(prefix="/events", tags=["Events"])
 
 board_routers = (
@@ -80,6 +97,9 @@ board_routers = (
     views_router,
     sprints_router,
     links_router,
+    automations_router,
+    webhooks_router,
+    github_router,
     events_router,
 )
 
@@ -702,3 +722,142 @@ async def get_cycle_time(
         GetCycleTimeQuery(user_id=uid, board_id=BoardID(board_id), days=days)
     )
     return [schemas.CardCycleResponse.from_dto(item) for item in result]
+
+
+@boards_router.post(
+    "/import",
+    response_model=schemas.BoardResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def import_board(
+    file: UploadFile,
+    source: Annotated[ImportSource, Form()],
+    uid: UIDDep,
+    handler: providers.ImportBoardCommandHandlerDep,
+    workspace_id: Annotated[uuid.UUID | None, Form()] = None,
+    title: Annotated[schemas.Title | None, Form()] = None,
+):
+    result = await handler.handle(
+        ImportBoardCommand(
+            user_id=uid,
+            workspace_id=WorkspaceID(workspace_id) if workspace_id else None,
+            source=source,
+            title=title,
+            data=await file.read(MAX_IMPORT_BYTES + 1),
+        )
+    )
+    return schemas.BoardResponse.from_dto(result)
+
+
+@boards_router.get(
+    "/{board_id}/integrations", response_model=schemas.IntegrationsResponse
+)
+async def get_integrations(
+    board_id: uuid.UUID, uid: UIDDep, handler: providers.GetIntegrationsQueryHandlerDep
+):
+    result = await handler.handle(
+        GetIntegrationsQuery(user_id=uid, board_id=BoardID(board_id))
+    )
+    return schemas.IntegrationsResponse.from_dto(result)
+
+
+@boards_router.post(
+    "/{board_id}/automations",
+    response_model=schemas.AutomationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_automation(
+    board_id: uuid.UUID,
+    body: schemas.AutomationRequest,
+    uid: UIDDep,
+    handler: providers.AddAutomationCommandHandlerDep,
+):
+    result = await handler.handle(body.to_dto(uid, board_id))
+    return schemas.AutomationResponse.from_dto(result)
+
+
+@automations_router.delete("/{automation_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_automation(
+    automation_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.DeleteAutomationCommandHandlerDep,
+):
+    await handler.handle(
+        DeleteAutomationCommand(user_id=uid, automation_id=AutomationID(automation_id))
+    )
+
+
+@boards_router.post(
+    "/{board_id}/webhooks",
+    response_model=schemas.WebhookResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_webhook(
+    board_id: uuid.UUID,
+    body: schemas.WebhookRequest,
+    uid: UIDDep,
+    handler: providers.AddWebhookCommandHandlerDep,
+):
+    result = await handler.handle(body.to_dto(uid, board_id))
+    return schemas.WebhookResponse.from_dto(result)
+
+
+@webhooks_router.delete("/{webhook_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_webhook(
+    webhook_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.DeleteWebhookCommandHandlerDep,
+):
+    await handler.handle(
+        DeleteWebhookCommand(user_id=uid, webhook_id=WebhookID(webhook_id))
+    )
+
+
+@boards_router.put(
+    "/{board_id}/github", response_model=schemas.GitHubConnectionResponse
+)
+async def connect_github(
+    board_id: uuid.UUID, uid: UIDDep, handler: providers.ConnectGitHubCommandHandlerDep
+):
+    result = await handler.handle(
+        ConnectGitHubCommand(user_id=uid, board_id=BoardID(board_id))
+    )
+    return schemas.GitHubConnectionResponse.from_dto(result)
+
+
+@boards_router.delete("/{board_id}/github", status_code=status.HTTP_204_NO_CONTENT)
+async def disconnect_github(
+    board_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.DisconnectGitHubCommandHandlerDep,
+):
+    await handler.handle(
+        DisconnectGitHubCommand(user_id=uid, board_id=BoardID(board_id))
+    )
+
+
+MAX_EVENT_BYTES = 5 * 1024 * 1024
+
+
+# Anybody can call this; the signature tells GitHub from others.
+@github_router.post("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def receive_github_event(
+    connection_id: uuid.UUID,
+    request: Request,
+    handler: providers.ReceiveGitHubEventCommandHandlerDep,
+    x_github_event: Annotated[str, Header()] = "",
+    x_hub_signature_256: Annotated[str, Header()] = "",
+):
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_EVENT_BYTES:
+            raise ImportTooLarge({"max_bytes": MAX_EVENT_BYTES})
+    await handler.handle(
+        ReceiveGitHubEventCommand(
+            connection_id=GitHubConnectionID(connection_id),
+            event=x_github_event,
+            signature=x_hub_signature_256,
+            body=bytes(body),
+        )
+    )

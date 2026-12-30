@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from shared.application.commands import Command, CommandResultDTO
 from users.domain.enums import OAuthProvider
-from users.domain.ids import OAuthAccountID, UserID
+from users.domain.ids import ApiTokenID, OAuthAccountID, UserID
 from users.domain.value_objects import Email
 
 
@@ -91,4 +91,21 @@ class RequestEmailVerificationCommand(Command):
 
 @dataclass(slots=True, frozen=True)
 class ConfirmEmailCommand(Command):
+    token: str
+
+
+@dataclass(slots=True, frozen=True)
+class CreateApiTokenCommand(Command):
+    user_id: UserID
+    name: str
+
+
+@dataclass(slots=True, frozen=True)
+class DeleteApiTokenCommand(Command):
+    user_id: UserID
+    token_id: ApiTokenID
+
+
+@dataclass(slots=True, frozen=True)
+class UseApiTokenCommand(Command):
     token: str

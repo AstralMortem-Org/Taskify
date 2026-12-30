@@ -11,3 +11,8 @@ class UserID(UuidVO):
 @dataclass(slots=True, frozen=True)
 class OAuthAccountID(UuidVO):
     pass
+
+
+@dataclass(slots=True, frozen=True)
+class ApiTokenID(UuidVO):
+    pass

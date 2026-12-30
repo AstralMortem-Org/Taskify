@@ -42,7 +42,9 @@ async def record(
     **data: Any,
 ) -> None:
     """``addressed`` are told in their own words, and watch the card from now on."""
-    await uow.activities.add(Activity.record(card, actor_id, kind, **data))
+    activity = Activity.record(card, actor_id, kind, **data)
+    await uow.activities.add(activity)
+    await uow.webhooks.enqueue(board.id, _payload(activity, card, board))
     addressed = addressed or {}
     await uow.watchers.add(card.id, addressed)
     if kind not in _WATCHED:
@@ -57,6 +59,23 @@ async def record(
         for reason in set(told.values())
     }
     await notify(uow, card, board, actor_id, told, texts)
+
+
+def _payload(activity: Activity, card: Card, board: Board) -> dict[str, Any]:
+    return {
+        "id": str(activity.id),
+        "event": activity.kind,
+        "created_at": activity.created_at.isoformat(),
+        "actor_id": str(activity.actor_id),
+        "board": {"id": str(board.id), "key": board.key, "title": board.title},
+        "card": {
+            "id": str(card.id),
+            "key": f"{board.key}-{card.number}",
+            "title": card.title,
+            "is_completed": card.is_completed,
+        },
+        "data": activity.data,
+    }
 
 
 async def record_deletion(

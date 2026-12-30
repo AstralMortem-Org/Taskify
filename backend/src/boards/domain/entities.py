@@ -5,27 +5,35 @@ from typing import Any
 
 from boards.domain.enums import (
     ActivityKind,
+    AutomatedAction,
     BoardRight,
     BoardRole,
     CardPriority,
     CardType,
+    DevLinkKind,
     DueFilter,
     LinkKind,
     ListCategory,
+    PullRequestState,
     SprintStatus,
+    Trigger,
 )
 from boards.domain.ids import (
     ActivityID,
     AttachmentID,
+    AutomationID,
     BoardID,
     CardID,
     ChecklistItemID,
     CommentID,
+    DevLinkID,
+    GitHubConnectionID,
     LabelID,
     LinkID,
     ListID,
     SprintID,
     ViewID,
+    WebhookID,
 )
 from boards.domain.keys import key_from_title
 from shared.domain import clock
@@ -463,3 +471,46 @@ class CardLink(IDEntity[LinkID]):
         cls, *, kind: LinkKind, source_id: CardID, target_id: CardID
     ) -> CardLink:
         return cls(id=LinkID(), kind=kind, source_id=source_id, target_id=target_id)
+
+
+@dataclass(slots=True, eq=False)
+class DevLink(IDEntity[DevLinkID]):
+    """A pull request or commit that names the card."""
+
+    card_id: CardID
+    kind: DevLinkKind
+    url: str
+    title: str
+    state: PullRequestState | None = None  # commits have none
+
+
+@dataclass(slots=True, eq=False)
+class GitHubConnection(IDEntity[GitHubConnectionID]):
+    """Its secret is derived from the id, so a new secret means a new connection."""
+
+    board_id: BoardID
+    created_by_id: UserID  # what GitHub does is recorded as theirs
+
+
+@dataclass(slots=True, eq=False)
+class Webhook(IDEntity[WebhookID]):
+    """Tells an address about everything that happens to the cards of a board."""
+
+    board_id: BoardID
+    url: str
+    last_sent_at: datetime | None = None
+    last_status: int | None = None
+    last_error: str | None = None
+
+
+@dataclass(slots=True, eq=False)
+class Automation(IDEntity[AutomationID]):
+    board_id: BoardID
+    trigger: Trigger
+    trigger_list_id: ListID | None  # only of CARD_MOVED
+    action: AutomatedAction
+    # Id of a list, person or label, or a priority: as the action needs.
+    value: str | None
+
+    def reacts_to(self, trigger: Trigger, list_id: ListID | None) -> bool:
+        return self.trigger is trigger and self.trigger_list_id in (None, list_id)

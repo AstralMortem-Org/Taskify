@@ -1,9 +1,11 @@
 from dataclasses import dataclass
+from datetime import datetime
+from typing import Self
 
 from shared.application.queries import Query, QueryResultDTO
-from users.domain.entities import OAuthAccount, User
+from users.domain.entities import ApiToken, OAuthAccount, User
 from users.domain.enums import OAuthProvider, UserRole
-from users.domain.ids import OAuthAccountID, UserID
+from users.domain.ids import ApiTokenID, OAuthAccountID, UserID
 
 
 @dataclass(slots=True, frozen=True)
@@ -101,4 +103,28 @@ class UserSummaryResultDTO(QueryResultDTO):
             full_name=user.full_name,
             avatar=user.avatar,
             email_verified=user.email_verified,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class ListApiTokensQuery(Query):
+    user_id: UserID
+
+
+@dataclass(slots=True, frozen=True)
+class ApiTokenResultDTO(QueryResultDTO):
+    id: ApiTokenID
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None
+    token: str | None = None  # known only when it is made
+
+    @classmethod
+    def from_entity(cls, entity: ApiToken, token: str | None = None) -> Self:
+        return cls(
+            id=entity.id,
+            name=entity.name,
+            created_at=entity.created_at,
+            last_used_at=entity.last_used_at,
+            token=token,
         )

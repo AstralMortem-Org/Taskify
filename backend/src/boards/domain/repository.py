@@ -1,33 +1,42 @@
+import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 from boards.domain.entities import (
     Activity,
     Attachment,
+    Automation,
     Board,
     BoardList,
     Card,
     CardLink,
     ChecklistItem,
     Comment,
+    DevLink,
+    GitHubConnection,
     Label,
     SavedView,
     Sprint,
+    Webhook,
 )
 from boards.domain.ids import (
     ActivityID,
     AttachmentID,
+    AutomationID,
     BoardID,
     CardID,
     ChecklistItemID,
     CommentID,
+    DevLinkID,
+    GitHubConnectionID,
     LabelID,
     LinkID,
     ListID,
     SprintID,
     ViewID,
+    WebhookID,
 )
 from shared.domain.repository import IRepository
 from users.domain.ids import UserID
@@ -36,8 +45,9 @@ from workspaces.domain.ids import WorkspaceID
 
 
 class IBoardRepository(IRepository[Board, BoardID], Protocol):
-    async def take_card_number(self, board_id: BoardID) -> int:
-        """Reserves the next card number; concurrent callers get different ones."""
+    async def take_card_number(self, board_id: BoardID, count: int = 1) -> int:
+        """Reserves that many numbers and returns the first; concurrent callers get
+        different ones."""
         ...
 
     async def lock(self, board_id: BoardID) -> None:
@@ -212,4 +222,48 @@ class IActivityRepository(IRepository[Activity, ActivityID], Protocol):
 
     async def list_by_board(self, board_id: BoardID, since: datetime) -> list[Activity]:
         """Oldest first, those of deleted cards too."""
+        ...
+
+
+class IDevLinkRepository(IRepository[DevLink, DevLinkID], Protocol):
+    """Newest first."""
+
+    async def list_by_card(self, card_id: CardID) -> list[DevLink]: ...
+
+
+class IGitHubConnectionRepository(
+    IRepository[GitHubConnection, GitHubConnectionID], Protocol
+):
+    async def get_by_board(self, board_id: BoardID) -> GitHubConnection | None: ...
+
+
+class IAutomationRepository(IRepository[Automation, AutomationID], Protocol):
+    """Oldest first, which is the order they run in."""
+
+    async def list_by_board(self, board_id: BoardID) -> list[Automation]: ...
+
+
+@dataclass(slots=True, frozen=True)
+class Delivery:
+    id: uuid.UUID
+    webhook_id: WebhookID
+    url: str
+    payload: dict[str, Any]
+    is_last_try: bool
+
+
+class IWebhookRepository(IRepository[Webhook, WebhookID], Protocol):
+    async def list_by_board(self, board_id: BoardID) -> list[Webhook]: ...
+    async def enqueue(self, board_id: BoardID, payload: dict[str, Any]) -> None:
+        """For every webhook of the board, sent once this is committed."""
+        ...
+
+    async def claim(self, limit: int) -> list[Delivery]:
+        """Those due. Each comes back later by itself unless settle() ends it."""
+        ...
+
+    async def settle(
+        self, delivery: Delivery, *, status: int | None, error: str | None
+    ) -> None:
+        """Without an error it is done; the last failed try gives up."""
         ...
