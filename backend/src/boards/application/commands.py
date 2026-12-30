@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from boards.domain.entities import CardFields
+from boards.domain.enums import BoardRole
 from boards.domain.ids import (
     AttachmentID,
     BoardID,
@@ -12,11 +13,15 @@ from boards.domain.ids import (
 )
 from shared.application.commands import Command
 from users.domain.ids import UserID
+from workspaces.domain.ids import WorkspaceID
 
 
 @dataclass(slots=True, frozen=True)
 class CreateBoardCommand(Command):
     user_id: UserID
+    # None: the first workspace the user may create boards in, or a new one.
+    workspace_id: WorkspaceID | None
+    is_shared: bool
     title: str
     key: str | None
     description: str | None
@@ -44,6 +49,14 @@ class SetBoardVisibilityCommand(Command):
     user_id: UserID
     board_id: BoardID
     is_public: bool
+    is_shared: bool
+
+
+@dataclass(slots=True, frozen=True)
+class MoveBoardCommand(Command):
+    user_id: UserID
+    board_id: BoardID
+    workspace_id: WorkspaceID
 
 
 @dataclass(slots=True, frozen=True)
@@ -51,6 +64,7 @@ class AddMemberCommand(Command):
     user_id: UserID
     board_id: BoardID
     member_id: UserID
+    role: BoardRole
 
 
 @dataclass(slots=True, frozen=True)

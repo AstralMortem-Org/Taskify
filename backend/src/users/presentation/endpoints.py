@@ -4,7 +4,11 @@ from typing import Annotated
 from fastapi import APIRouter, Query, UploadFile, status
 from fastapi.responses import RedirectResponse
 
-from users.application.commands import UnlinkOAuthCommand, UploadAvatarCommand
+from users.application.commands import (
+    RequestEmailVerificationCommand,
+    UnlinkOAuthCommand,
+    UploadAvatarCommand,
+)
 from users.application.handlers.upload_avatar import MAX_AVATAR_BYTES
 from users.application.queries import (
     GetAvatarUrlQuery,
@@ -92,6 +96,20 @@ async def request_password_reset(
 async def confirm_password_reset(
     body: schemas.ConfirmPasswordResetRequest,
     handler: providers.ConfirmPasswordResetCommandHandlerDep,
+):
+    await handler.handle(body.to_dto())
+
+
+@router.post("/email-verification/request", status_code=status.HTTP_204_NO_CONTENT)
+async def request_email_verification(
+    uid: UIDDep, handler: providers.RequestEmailVerificationCommandHandlerDep
+):
+    await handler.handle(RequestEmailVerificationCommand(user_id=uid))
+
+
+@router.post("/email-verification/confirm", status_code=status.HTTP_204_NO_CONTENT)
+async def confirm_email(
+    body: schemas.ConfirmEmailRequest, handler: providers.ConfirmEmailCommandHandlerDep
 ):
     await handler.handle(body.to_dto())
 

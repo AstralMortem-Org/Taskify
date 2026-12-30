@@ -8,14 +8,21 @@ from shared.presentation.http.app import create_app
 from users.presentation.endpoints import router as auth_router
 from users.presentation.endpoints import users_router
 from users.presentation.errors import ERROR_STATUS as USERS_ERROR_STATUS
+from workspaces.presentation.endpoints import workspace_routers
+from workspaces.presentation.errors import ERROR_STATUS as WORKSPACES_ERROR_STATUS
 
 app = create_app(
     api_routers=[
         auth_router,
         users_router,
+        *workspace_routers,
         *board_routers,
         files_router,
     ],
     root_routers=[health_router],
-    error_statuses=[USERS_ERROR_STATUS, BOARDS_ERROR_STATUS],
+    error_statuses=[
+        USERS_ERROR_STATUS,
+        WORKSPACES_ERROR_STATUS,
+        BOARDS_ERROR_STATUS,
+    ],
 )

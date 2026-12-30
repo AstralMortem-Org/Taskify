@@ -11,6 +11,7 @@ Protocols, so a test just grabs the fakes it needs and injects them:
 
 import pytest
 
+from tests import factories as f
 from tests.fakes import (
     FakeBoardUnitOfWork,
     FakeCacheClient,
@@ -22,6 +23,7 @@ from tests.fakes import (
     FakeStorage,
     FakeTokens,
     FakeUnitOfWork,
+    FakeWorkspaceUnitOfWork,
 )
 
 
@@ -31,8 +33,16 @@ def uow() -> FakeUnitOfWork:
 
 
 @pytest.fixture
-def boards_uow() -> FakeBoardUnitOfWork:
-    return FakeBoardUnitOfWork()
+def workspaces_uow() -> FakeWorkspaceUnitOfWork:
+    """Holds the canonical workspace, with ``USER_ID`` as an ordinary member."""
+    uow = FakeWorkspaceUnitOfWork()
+    uow.workspaces.seed(f.make_workspace())
+    return uow
+
+
+@pytest.fixture
+def boards_uow(workspaces_uow) -> FakeBoardUnitOfWork:
+    return FakeBoardUnitOfWork(workspaces_uow.workspaces)
 
 
 @pytest.fixture

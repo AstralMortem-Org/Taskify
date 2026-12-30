@@ -3,8 +3,10 @@
 import uuid
 
 from boards.domain.entities import Board, BoardList, Card, Label
+from boards.domain.enums import BoardRole
 from boards.domain.ids import BoardID, CardID, LabelID, ListID
 from tests.factories import users as u
+from tests.factories.workspaces import WORKSPACE_ID
 from users.domain.ids import UserID
 
 BOARD_ID = BoardID(uuid.UUID("00000000-0000-0000-0000-0000000000b1"))
@@ -17,15 +19,20 @@ def make_board(
     title: str = "Roadmap",
     owner_id: UserID = u.USER_ID,
     member_ids: set[UserID] | None = None,
+    members: dict[UserID, BoardRole] | None = None,
+    is_shared: bool = False,
 ) -> Board:
+    """``member_ids`` become editors; use ``members`` to choose the roles."""
     return Board(
         id=id,
+        workspace_id=WORKSPACE_ID,
+        is_shared=is_shared,
         title=title,
         key="ROAD",
         description=None,
         background=None,
         owner_id=owner_id,
-        member_ids=member_ids or set(),
+        members=members or dict.fromkeys(member_ids or (), BoardRole.EDITOR),
     )
 
 

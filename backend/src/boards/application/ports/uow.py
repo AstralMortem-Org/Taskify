@@ -11,6 +11,7 @@ from boards.domain.repository import (
     IListRepository,
 )
 from shared.application.ports.uow import IUnitOfWork
+from workspaces.application.ports.roles import IWorkspaceRoles
 
 
 class IBoardUnitOfWork(IUnitOfWork, Protocol):
@@ -30,3 +31,5 @@ class IBoardUnitOfWork(IUnitOfWork, Protocol):
     def attachments(self) -> IAttachmentRepository: ...
     @property
     def activities(self) -> IActivityRepository: ...
+    @property
+    def workspace_roles(self) -> IWorkspaceRoles: ...

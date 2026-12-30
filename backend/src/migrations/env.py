@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 # Import every module's ORM so autogenerate sees all tables.
 import boards.infrastructure.orm  # noqa: F401
 import users.infrastructure.orm  # noqa: F401
+import workspaces.infrastructure.orm  # noqa: F401
 from shared.infrastructure.config import get_config
 from shared.infrastructure.db.orm import BaseORM
 

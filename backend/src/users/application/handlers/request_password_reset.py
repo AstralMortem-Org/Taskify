@@ -11,11 +11,16 @@ class RequestPasswordResetCommandHandler(
     CommandHandler[RequestPasswordResetCommand, None]
 ):
     def __init__(
-        self, uow: IUserUnitOfWork, tokens: ITokens, email_sender: IEmailSender
+        self,
+        uow: IUserUnitOfWork,
+        tokens: ITokens,
+        email_sender: IEmailSender,
+        frontend_url: str,
     ):
         self._uow = uow
         self._tokens = tokens
         self._email = email_sender
+        self._frontend_url = frontend_url
 
     async def handle(self, cmd: RequestPasswordResetCommand) -> None:
         # Never reveal whether the email is registered: the response is identical
@@ -35,10 +40,12 @@ class RequestPasswordResetCommandHandler(
         return user
 
     async def _send(self, email: Email, token: str) -> None:
-        # Inline for the template's console sender; move to a Celery task when the
-        # provider is a real (latency-bearing) SMTP/SES backend.
         await self._email.send(
             to=email.value,
             subject="Reset your password",
-            body=f"Use this token to reset your password: {token}",
+            body=(
+                "Choose a new password: "
+                f"{self._frontend_url}/auth/forgot-password/verify?token={token}\n\n"
+                "If you did not ask for this, ignore this email."
+            ),
         )

@@ -9,6 +9,7 @@ from boards.application.queries import (
     CommentResultDTO,
     GetCardQuery,
 )
+from boards.domain.enums import BoardRight
 from boards.domain.repository import CardCounts
 from shared.application.handlers import QueryHandler
 from users.application.ports.uow import IUserUnitOfWork
@@ -25,7 +26,9 @@ class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
 
     async def handle(self, query: GetCardQuery) -> CardDetailResultDTO:
         async with self._uow:
-            card, _ = await access.get_card(self._uow, query.card_id, query.user_id)
+            card, _ = await access.get_card(
+                self._uow, query.card_id, query.user_id, BoardRight.VIEW
+            )
             checklist = await self._uow.checklist.list_by_card(card.id)
             comments = await self._uow.comments.list_by_card(card.id)
             attachments = await self._uow.attachments.list_by_card(card.id)

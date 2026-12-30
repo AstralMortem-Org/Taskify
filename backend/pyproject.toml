@@ -69,25 +69,25 @@ ignore = ["UP046"]
 
 # Module boundaries (domain-first). Run: uv run lint-imports
 [tool.importlinter]
-root_packages = ["shared", "users", "boards", "files", "health"]
+root_packages = ["shared", "users", "workspaces", "boards", "files", "health"]
 
 [[tool.importlinter.contracts]]
 name = "Layers point inward inside every module"
 type = "layers"
-containers = ["shared", "users", "boards", "files", "health"]
+containers = ["shared", "users", "workspaces", "boards", "files", "health"]
 layers = ["presentation", "(infrastructure)", "application", "(domain)"]
 
 [[tool.importlinter.contracts]]
 name = "Shared kernel imports no module"
 type = "forbidden"
 source_modules = ["shared"]
-forbidden_modules = ["users", "boards", "files", "health"]
+forbidden_modules = ["users", "workspaces", "boards", "files", "health"]
 
 [[tool.importlinter.contracts]]
 name = "Modules never import another module's infrastructure"
 type = "forbidden"
 source_modules = ["boards", "files", "health"]
-forbidden_modules = ["users.infrastructure"]
+forbidden_modules = ["users.infrastructure", "workspaces.infrastructure"]
 # users.presentation (auth deps, UoW provider) wires its own infrastructure.
 allow_indirect_imports = true
 
@@ -95,4 +95,11 @@ allow_indirect_imports = true
 name = "Users and health import no feature module"
 type = "forbidden"
 source_modules = ["users", "health"]
-forbidden_modules = ["boards", "files"]
+forbidden_modules = ["workspaces", "boards", "files"]
+
+[[tool.importlinter.contracts]]
+name = "Workspaces know users, not what is kept in them"
+type = "forbidden"
+source_modules = ["workspaces"]
+forbidden_modules = ["users.infrastructure", "boards", "files", "health"]
+allow_indirect_imports = true

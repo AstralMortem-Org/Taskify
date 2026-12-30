@@ -1,5 +1,7 @@
+from functools import cache
 from typing import Annotated
 
+from celery import Celery
 from fastapi import Depends
 
 from shared.application.exceptions import ServiceUnavailable
@@ -9,7 +11,7 @@ from shared.application.ports.storage import IStorage
 from shared.infrastructure.cache import RedisCache
 from shared.infrastructure.config import Config
 from shared.infrastructure.container import Container, get_container
-from shared.infrastructure.email import ConsoleEmailSender
+from shared.infrastructure.email import ConsoleEmailSender, QueuedEmailSender
 from shared.infrastructure.storage import S3Storage
 
 # ============= CORE ==========================================
@@ -34,8 +36,15 @@ CacheDep = Annotated[ICacheClient, Depends(get_cache)]
 # ============ EMAIL =========================================
 
 
-async def get_email_sender():
-    return ConsoleEmailSender()
+@cache
+def _celery_producer(broker_url: str) -> Celery:
+    return Celery("producer", broker=broker_url)
+
+
+async def get_email_sender(config: ConfigDep):
+    if not config.email.smtp_host:
+        return ConsoleEmailSender()
+    return QueuedEmailSender(_celery_producer(str(config.celery.broker_url)))
 
 
 EmailSenderDep = Annotated[IEmailSender, Depends(get_email_sender)]

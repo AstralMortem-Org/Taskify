@@ -59,6 +59,7 @@ class UserResultDTO(QueryResultDTO):
     avatar: str | None
     role: UserRole
     is_active: bool
+    email_verified: bool
     oauth_accounts: list[OAuthAccountResultDTO]
 
     @classmethod
@@ -71,6 +72,7 @@ class UserResultDTO(QueryResultDTO):
             avatar=user.avatar,
             role=user.role,
             is_active=user.is_active,
+            email_verified=user.email_verified,
             oauth_accounts=[
                 OAuthAccountResultDTO.from_entity(a) for a in user.oauth_accounts
             ],
@@ -86,6 +88,7 @@ class UserSummaryResultDTO(QueryResultDTO):
     username: str
     full_name: str | None
     avatar: str | None
+    email_verified: bool
 
     @classmethod
     def from_entity(cls, user: User) -> UserSummaryResultDTO:
@@ -95,4 +98,5 @@ class UserSummaryResultDTO(QueryResultDTO):
             username=user.username,
             full_name=user.full_name,
             avatar=user.avatar,
+            email_verified=user.email_verified,
         )

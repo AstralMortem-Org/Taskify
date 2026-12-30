@@ -42,8 +42,10 @@ from tests.factories.users import (
     make_oauth_identity,
     make_user,
 )
+from tests.factories.workspaces import ADMIN_ID, WORKSPACE_ID, make_workspace
 
 __all__ = [
+    "ADMIN_ID",
     "BOARD_ID",
     "EMAIL",
     "FULL_NAME",
@@ -52,6 +54,7 @@ __all__ = [
     "STRANGER_ID",
     "USERNAME",
     "USER_ID",
+    "WORKSPACE_ID",
     "make_board",
     "make_card",
     "make_change_password_command",
@@ -68,4 +71,5 @@ __all__ = [
     "make_token_payload",
     "make_update_profile_command",
     "make_user",
+    "make_workspace",
 ]

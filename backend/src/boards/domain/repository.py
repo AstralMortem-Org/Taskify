@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -24,6 +24,8 @@ from boards.domain.ids import (
 )
 from shared.domain.repository import IRepository
 from users.domain.ids import UserID
+from workspaces.domain.enums import WorkspaceRole
+from workspaces.domain.ids import WorkspaceID
 
 
 class IBoardRepository(IRepository[Board, BoardID], Protocol):
@@ -32,8 +34,11 @@ class IBoardRepository(IRepository[Board, BoardID], Protocol):
         ...
 
     async def get_public(self, public_hash: str) -> Board | None: ...
-    async def list_owned(self, user_id: UserID) -> list[Board]: ...
-    async def list_joined(self, user_id: UserID) -> list[Board]: ...
+    async def list_accessible(
+        self, user_id: UserID, roles: Mapping[WorkspaceID, WorkspaceRole]
+    ) -> list[Board]:
+        """Those the user has any right to, the most recently edited first."""
+        ...
 
 
 class IListRepository(IRepository[BoardList, ListID], Protocol):

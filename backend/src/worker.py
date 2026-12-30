@@ -45,7 +45,7 @@ worker = Celery(
     "worker",
     broker=str(_config.broker_url),
     backend=str(_config.backend_url),
-    include=[],
+    include=["shared.infrastructure.celery.tasks"],
 )
 
 worker.conf.update(

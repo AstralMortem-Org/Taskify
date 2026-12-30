@@ -18,7 +18,7 @@ class DeleteListCommandHandler(CommandHandler[DeleteListCommand, None]):
             board_list, board = await access.get_list(
                 self._uow, cmd.list_id, cmd.user_id
             )
-            access.require_owner(board, cmd.user_id)
+            await access.require_manager(self._uow, board, cmd.user_id)
             files = await self._uow.attachments.list_by_list(board_list.id)
             for card in await self._uow.cards.list_by_list(board_list.id):
                 await self._uow.activities.add(

@@ -28,7 +28,7 @@ class EditCardCommandHandler(CommandHandler[EditCardCommand, CardResultDTO]):
             if card.version != cmd.version:
                 raise CardChanged({"card_id": str(card.id), "version": card.version})
             labels = await self._uow.labels.list_by_board(board.id)
-            self._check_assignee(card, board, cmd.fields.assigned_to_id)
+            await self._check_assignee(card, board, cmd.fields.assigned_to_id)
             self._check_labels(labels, cmd.fields.label_ids)
             old = card.fields
             changed = card.edit(cmd.fields)
@@ -46,14 +46,14 @@ class EditCardCommandHandler(CommandHandler[EditCardCommand, CardResultDTO]):
             await self._uow.commit()
         return CardResultDTO.from_entity(card)
 
-    def _check_assignee(
+    async def _check_assignee(
         self, card: Card, board: Board, assignee: UserID | None
     ) -> None:
         # Only a new assignee is checked: a card may outlive a removed member's
         # access and must stay editable.
         if assignee is None or assignee == card.assigned_to_id:
             return
-        if not board.is_accessible_by(assignee):
+        if not await access.right_on(self._uow, board, assignee):
             raise AssigneeNotOnBoard({"user_id": str(assignee)})
 
     def _check_labels(self, labels: list[Label], wanted: frozenset[LabelID]) -> None:

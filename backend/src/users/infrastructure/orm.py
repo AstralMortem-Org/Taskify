@@ -32,6 +32,7 @@ class UserORM(BaseORM):
     hashed_password: Mapped[str] = mapped_column(String)
     role: Mapped[str] = mapped_column(String(32))
     is_active: Mapped[bool]
+    email_verified: Mapped[bool]
 
     oauth_accounts: Mapped[list[OAuthAccountORM]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", passive_deletes=True

@@ -1,12 +1,13 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, cast
 
 from pydantic import Field, NaiveDatetime, StringConstraints
 
 from boards.application.commands import (
     AddChecklistItemCommand,
     AddCommentCommand,
+    AddMemberCommand,
     CreateBoardCommand,
     CreateCardCommand,
     CreateLabelCommand,
@@ -16,6 +17,7 @@ from boards.application.commands import (
     EditChecklistItemCommand,
     EditCommentCommand,
     EditLabelCommand,
+    MoveBoardCommand,
     MoveCardCommand,
     MoveListCommand,
     RenameListCommand,
@@ -25,18 +27,25 @@ from boards.application.queries import (
     ActivityResultDTO,
     AttachmentResultDTO,
     BoardDetailResultDTO,
+    BoardPersonResultDTO,
     BoardResultDTO,
-    BoardsResultDTO,
     CardDetailResultDTO,
     CardResultDTO,
     ChecklistItemResultDTO,
     CommentResultDTO,
     LabelResultDTO,
+    ListedBoardResultDTO,
     ListResultDTO,
     PublicBoardResultDTO,
 )
 from boards.domain.entities import CardFields
-from boards.domain.enums import ActivityKind, CardPriority, CardType
+from boards.domain.enums import (
+    ActivityKind,
+    BoardRight,
+    BoardRole,
+    CardPriority,
+    CardType,
+)
 from boards.domain.ids import (
     BoardID,
     CardID,
@@ -48,6 +57,7 @@ from boards.domain.ids import (
 from shared.presentation.http.schemas import Schema
 from users.domain.ids import UserID
 from users.presentation.schemas import UserSummaryResponse
+from workspaces.domain.ids import WorkspaceID
 
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
@@ -75,15 +85,6 @@ class BoardRequest(Schema):
     description: str | None = None
     background: HexColor | None = None
 
-    def to_create_dto(self, user_id: UserID) -> CreateBoardCommand:
-        return CreateBoardCommand(
-            user_id=user_id,
-            title=self.title,
-            key=self.key,
-            description=self.description,
-            background=self.background,
-        )
-
     def to_edit_dto(self, user_id: UserID, board_id: uuid.UUID) -> EditBoardCommand:
         return EditBoardCommand(
             user_id=user_id,
@@ -95,12 +96,57 @@ class BoardRequest(Schema):
         )
 
 
+class CreateBoardRequest(BoardRequest):
+    workspace_id: uuid.UUID | None = None
+    is_shared: bool = False
+
+    def to_create_dto(self, user_id: UserID) -> CreateBoardCommand:
+        return CreateBoardCommand(
+            user_id=user_id,
+            workspace_id=WorkspaceID(self.workspace_id) if self.workspace_id else None,
+            is_shared=self.is_shared,
+            title=self.title,
+            key=self.key,
+            description=self.description,
+            background=self.background,
+        )
+
+
+class MoveBoardRequest(Schema):
+    workspace_id: uuid.UUID
+
+    def to_dto(self, user_id: UserID, board_id: uuid.UUID) -> MoveBoardCommand:
+        return MoveBoardCommand(
+            user_id=user_id,
+            board_id=BoardID(board_id),
+            workspace_id=WorkspaceID(self.workspace_id),
+        )
+
+
+class BoardMemberRequest(Schema):
+    role: BoardRole = BoardRole.EDITOR
+
+    def to_dto(
+        self, user_id: UserID, board_id: uuid.UUID, member_id: uuid.UUID
+    ) -> AddMemberCommand:
+        return AddMemberCommand(
+            user_id=user_id,
+            board_id=BoardID(board_id),
+            member_id=UserID(member_id),
+            role=self.role,
+        )
+
+
 class BoardVisibilityRequest(Schema):
     is_public: bool
+    is_shared: bool
 
     def to_dto(self, user_id: UserID, board_id: uuid.UUID) -> SetBoardVisibilityCommand:
         return SetBoardVisibilityCommand(
-            user_id=user_id, board_id=BoardID(board_id), is_public=self.is_public
+            user_id=user_id,
+            board_id=BoardID(board_id),
+            is_public=self.is_public,
+            is_shared=self.is_shared,
         )
 
 
@@ -250,6 +296,8 @@ class BoardResponse(Schema):
     description: str | None
     background: str | None
     owner_id: uuid.UUID
+    workspace_id: uuid.UUID
+    is_shared: bool
     is_public: bool
     public_hash: str | None
 
@@ -262,21 +310,37 @@ class BoardResponse(Schema):
             description=dto.description,
             background=dto.background,
             owner_id=dto.owner_id.value,
+            workspace_id=dto.workspace_id.value,
+            is_shared=dto.is_shared,
             is_public=dto.is_public,
             public_hash=dto.public_hash,
         )
 
 
-class BoardsResponse(Schema):
-    owned: list[BoardResponse]
-    joined: list[BoardResponse]
+Right = Literal["view", "edit", "manage"]
+
+
+def _right(right: BoardRight) -> Right:
+    return cast("Right", right.name.lower())
+
+
+class ListedBoardResponse(BoardResponse):
+    right: Right
 
     @classmethod
-    def from_dto(cls, dto: BoardsResultDTO) -> BoardsResponse:
-        return cls(
-            owned=[BoardResponse.from_dto(board) for board in dto.owned],
-            joined=[BoardResponse.from_dto(board) for board in dto.joined],
-        )
+    def from_listed(cls, dto: ListedBoardResultDTO) -> ListedBoardResponse:
+        board = BoardResponse.from_dto(dto.board)
+        return cls(**board.model_dump(), right=_right(dto.right))
+
+
+class BoardPersonResponse(UserSummaryResponse):
+    right: Right
+    role: BoardRole | None  # null: here through the workspace
+
+    @classmethod
+    def from_person(cls, dto: BoardPersonResultDTO) -> BoardPersonResponse:
+        person = UserSummaryResponse.from_dto(dto.person)
+        return cls(**person.model_dump(), right=_right(dto.right), role=dto.role)
 
 
 class LabelResponse(Schema):
@@ -379,8 +443,8 @@ class PublicListResponse(Schema):
 class BoardDetailResponse(BoardResponse):
     lists: list[ListResponse]
     labels: list[LabelResponse]
-    owner: UserSummaryResponse
-    members: list[UserSummaryResponse]
+    right: Right
+    people: list[BoardPersonResponse]
 
     @classmethod
     def from_detail(cls, dto: BoardDetailResultDTO) -> BoardDetailResponse:
@@ -388,8 +452,8 @@ class BoardDetailResponse(BoardResponse):
             **BoardResponse.from_dto(dto.board).model_dump(),
             lists=[ListResponse.from_dto(item) for item in dto.lists],
             labels=[LabelResponse.from_dto(label) for label in dto.labels],
-            owner=UserSummaryResponse.from_dto(dto.owner),
-            members=[UserSummaryResponse.from_dto(user) for user in dto.members],
+            right=_right(dto.right),
+            people=[BoardPersonResponse.from_person(person) for person in dto.people],
         )
 
 

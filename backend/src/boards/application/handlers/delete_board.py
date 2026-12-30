@@ -14,7 +14,7 @@ class DeleteBoardCommandHandler(CommandHandler[DeleteBoardCommand, None]):
     async def handle(self, cmd: DeleteBoardCommand) -> None:
         async with self._uow:
             board = await access.get_board(self._uow, cmd.board_id, cmd.user_id)
-            access.require_owner(board, cmd.user_id)
+            await access.require_manager(self._uow, board, cmd.user_id)
             files = await self._uow.attachments.list_by_board(board.id)
             await self._uow.boards.delete(board)
             await self._uow.commit()

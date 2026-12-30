@@ -16,7 +16,7 @@ class DeleteCardCommandHandler(CommandHandler[DeleteCardCommand, None]):
     async def handle(self, cmd: DeleteCardCommand) -> None:
         async with self._uow:
             card, board = await access.get_card(self._uow, cmd.card_id, cmd.user_id)
-            access.require_owner(board, cmd.user_id)
+            await access.require_manager(self._uow, board, cmd.user_id)
             files = await self._uow.attachments.list_by_card(card.id)
             await self._uow.activities.add(
                 Activity.record(card, cmd.user_id, ActivityKind.DELETED)

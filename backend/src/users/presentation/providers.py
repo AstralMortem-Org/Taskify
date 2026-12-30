@@ -14,6 +14,7 @@ from users.application.handlers.change_password import (
     ChangePasswordCommandHandler,
 )
 from users.application.handlers.complete_oauth import CompleteOAuthCommandHandler
+from users.application.handlers.confirm_email import ConfirmEmailCommandHandler
 from users.application.handlers.confirm_password_reset import (
     ConfirmPasswordResetCommandHandler,
 )
@@ -24,6 +25,9 @@ from users.application.handlers.login import LoginCommandHandler
 from users.application.handlers.logout import LogoutCommandHandler
 from users.application.handlers.refresh import RefreshTokensCommandHandler
 from users.application.handlers.register import RegisterCommandHandler
+from users.application.handlers.request_email_verification import (
+    RequestEmailVerificationCommandHandler,
+)
 from users.application.handlers.request_password_reset import (
     RequestPasswordResetCommandHandler,
 )
@@ -134,9 +138,11 @@ LogoutCommandHandlerDep = Annotated[
 
 
 async def request_password_reset_command_handler(
-    uow: UOWDep, tokens: TokensDep, email_sender: EmailSenderDep
+    uow: UOWDep, tokens: TokensDep, email_sender: EmailSenderDep, config: ConfigDep
 ):
-    return RequestPasswordResetCommandHandler(uow, tokens, email_sender)
+    return RequestPasswordResetCommandHandler(
+        uow, tokens, email_sender, config.app.frontend_url
+    )
 
 
 RequestPasswordResetCommandHandlerDep = Annotated[
@@ -146,9 +152,15 @@ RequestPasswordResetCommandHandlerDep = Annotated[
 
 
 async def confirm_password_reset_command_handler(
-    uow: UOWDep, tokens: TokensDep, hasher: HasherDep
+    uow: UOWDep,
+    tokens: TokensDep,
+    hasher: HasherDep,
+    denylist: RefreshTokenDenylistDep,
+    config: ConfigDep,
 ):
-    return ConfirmPasswordResetCommandHandler(uow, tokens, hasher)
+    return ConfirmPasswordResetCommandHandler(
+        uow, tokens, hasher, denylist, config.jwt.refresh_token_lifetime
+    )
 
 
 ConfirmPasswordResetCommandHandlerDep = Annotated[
@@ -237,4 +249,27 @@ async def unlink_oauth_command_handler(uow: UOWDep):
 
 UnlinkOAuthCommandHandlerDep = Annotated[
     UnlinkOAuthCommandHandler, Depends(unlink_oauth_command_handler)
+]
+
+
+async def request_email_verification_command_handler(
+    uow: UOWDep, tokens: TokensDep, email_sender: EmailSenderDep, config: ConfigDep
+):
+    return RequestEmailVerificationCommandHandler(
+        uow, tokens, email_sender, config.app.frontend_url
+    )
+
+
+RequestEmailVerificationCommandHandlerDep = Annotated[
+    RequestEmailVerificationCommandHandler,
+    Depends(request_email_verification_command_handler),
+]
+
+
+async def confirm_email_command_handler(uow: UOWDep, tokens: TokensDep):
+    return ConfirmEmailCommandHandler(uow, tokens)
+
+
+ConfirmEmailCommandHandlerDep = Annotated[
+    ConfirmEmailCommandHandler, Depends(confirm_email_command_handler)
 ]

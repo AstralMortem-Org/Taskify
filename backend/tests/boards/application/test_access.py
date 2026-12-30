@@ -95,7 +95,7 @@ def _owner_actions(user, board, board_list, card):
     return [
         (
             SetBoardVisibilityCommandHandler,
-            c.SetBoardVisibilityCommand(user, board.id, True),
+            c.SetBoardVisibilityCommand(user, board.id, True, False),
             BoardNotFound,
         ),
         (

@@ -19,7 +19,7 @@ class DeleteAttachmentCommandHandler(CommandHandler[DeleteAttachmentCommand, Non
                 self._uow, cmd.attachment_id, cmd.user_id
             )
             if attachment.uploaded_by_id != cmd.user_id:
-                access.require_owner(board, cmd.user_id)
+                await access.require_manager(self._uow, board, cmd.user_id)
             await self._uow.attachments.delete(attachment)
             await self._uow.activities.add(
                 Activity.record(

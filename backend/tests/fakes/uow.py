@@ -10,7 +10,7 @@ Mirrors the transactional contract of ``SAUnitOfWork`` without a database:
 Seed data through the repositories' public ``seed`` helper — never touch ``._rows``.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from types import TracebackType
 from typing import Self
@@ -55,6 +55,13 @@ from users.domain.enums import OAuthProvider
 from users.domain.ids import UserID
 from users.domain.repository import IUserRepository
 from users.domain.value_objects import Email
+from workspaces.application.exceptions import WorkspaceNotEmpty
+from workspaces.application.ports.roles import IWorkspaceRoles
+from workspaces.application.ports.uow import IWorkspaceUnitOfWork
+from workspaces.domain.entities import Invitation, Workspace
+from workspaces.domain.enums import WorkspaceRole
+from workspaces.domain.ids import InvitationID, WorkspaceID
+from workspaces.domain.repository import IInvitationRepository, IWorkspaceRepository
 
 
 class _FakeRepository[TEntity: IDEntity, TID]:
@@ -133,11 +140,14 @@ class FakeBoardRepository(_FakeRepository[Board, BoardID], IBoardRepository):
             None,
         )
 
-    async def list_owned(self, user_id: UserID) -> list[Board]:
-        return [b for b in self._rows.values() if b.owner_id == user_id]
-
-    async def list_joined(self, user_id: UserID) -> list[Board]:
-        return [b for b in self._rows.values() if user_id in b.member_ids]
+    async def list_accessible(
+        self, user_id: UserID, roles: Mapping[WorkspaceID, WorkspaceRole]
+    ) -> list[Board]:
+        return [
+            board
+            for board in self._rows.values()
+            if board.right_of(user_id, roles.get(board.workspace_id))
+        ]
 
 
 class FakeListRepository(_FakeRepository[BoardList, ListID], IListRepository):
@@ -266,9 +276,86 @@ class FakeUnitOfWork(_FakeTransaction, IUserUnitOfWork):
         return self._users
 
 
-class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
+class FakeWorkspaceRepository(
+    _FakeRepository[Workspace, WorkspaceID], IWorkspaceRepository
+):
     def __init__(self) -> None:
         super().__init__()
+        self.with_boards: set[WorkspaceID] = set()
+
+    async def get_locked(self, id: WorkspaceID) -> Workspace | None:
+        return await self.get(id)
+
+    async def list_for_user(self, user_id: UserID) -> list[Workspace]:
+        return [row for row in self._rows.values() if user_id in row.roles]
+
+    async def delete(self, entity: Workspace) -> None:
+        if entity.id in self.with_boards:
+            raise WorkspaceNotEmpty()
+        await super().delete(entity)
+
+
+class FakeInvitationRepository(
+    _FakeRepository[Invitation, InvitationID], IInvitationRepository
+):
+    async def get_by_token_hash_locked(self, token_hash: str) -> Invitation | None:
+        rows = (row for row in self._rows.values() if row.token_hash == token_hash)
+        return next(rows, None)
+
+    async def list_open(self, workspace_id: WorkspaceID) -> list[Invitation]:
+        return [
+            row
+            for row in self._rows.values()
+            if row.workspace_id == workspace_id and row.is_open
+        ]
+
+    async def delete_open_for(self, workspace_id: WorkspaceID, email: Email) -> None:
+        for row in await self.list_open(workspace_id):
+            if row.email == email:
+                await self.delete(row)
+
+
+class FakeWorkspaceUnitOfWork(_FakeTransaction, IWorkspaceUnitOfWork):
+    def __init__(self) -> None:
+        super().__init__()
+        self._workspaces = FakeWorkspaceRepository()
+        self._invitations = FakeInvitationRepository()
+
+    @property
+    def workspaces(self) -> FakeWorkspaceRepository:
+        return self._workspaces
+
+    @property
+    def invitations(self) -> FakeInvitationRepository:
+        return self._invitations
+
+
+class FakeWorkspaceRoles(IWorkspaceRoles):
+    """Reads what a test has put into the fake workspaces."""
+
+    def __init__(self, workspaces: FakeWorkspaceRepository) -> None:
+        self._workspaces = workspaces
+
+    async def get(
+        self, workspace_id: WorkspaceID, user_id: UserID
+    ) -> WorkspaceRole | None:
+        return (await self.list_members(workspace_id)).get(user_id)
+
+    async def list_members(
+        self, workspace_id: WorkspaceID
+    ) -> dict[UserID, WorkspaceRole]:
+        workspace = await self._workspaces.get(workspace_id)
+        return dict(workspace.roles) if workspace else {}
+
+    async def list_for_user(self, user_id: UserID) -> dict[WorkspaceID, WorkspaceRole]:
+        rows = await self._workspaces.list_for_user(user_id)
+        return {row.id: row.roles[user_id] for row in rows}
+
+
+class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
+    def __init__(self, workspaces: FakeWorkspaceRepository) -> None:
+        super().__init__()
+        self._workspace_roles = FakeWorkspaceRoles(workspaces)
         self._boards = FakeBoardRepository()
         self._lists = FakeListRepository()
         self._cards = FakeCardRepository()
@@ -309,3 +396,7 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
     @property
     def activities(self) -> FakeActivityRepository:
         return self._activities
+
+    @property
+    def workspace_roles(self) -> FakeWorkspaceRoles:
+        return self._workspace_roles

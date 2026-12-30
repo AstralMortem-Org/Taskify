@@ -81,3 +81,13 @@ class AuthTokensResultDTO(CommandResultDTO):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+
+
+@dataclass(slots=True, frozen=True)
+class RequestEmailVerificationCommand(Command):
+    user_id: UserID
+
+
+@dataclass(slots=True, frozen=True)
+class ConfirmEmailCommand(Command):
+    token: str

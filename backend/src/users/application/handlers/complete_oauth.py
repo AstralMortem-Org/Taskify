@@ -2,7 +2,7 @@ import secrets
 
 from shared.application.handlers import CommandHandler
 from users.application.commands import AuthTokensResultDTO, CompleteOAuthCommand
-from users.application.exceptions import InvalidCredentials
+from users.application.exceptions import EmailNotVerified, InvalidCredentials
 from users.application.ports.hasher import IHasher
 from users.application.ports.oauth import IOAuthClient
 from users.application.ports.tokens import ITokens
@@ -47,6 +47,7 @@ class CompleteOAuthCommandHandler(
         # Random password: the user can set a real one through password reset.
         password = await self._hasher.hash(secrets.token_urlsafe())
         user = User.create(email=identity.email, password=password)
+        user.verify_email(identity.email)  # the provider has checked it
         user.link_oauth(identity)
         await self._uow.users.add(user)
         return user
@@ -54,6 +55,13 @@ class CompleteOAuthCommandHandler(
     async def _link(self, user: User, identity: OAuthIdentity) -> None:
         if not user.is_active:
             raise InvalidCredentials()
+        known = any(
+            account.matches(identity.provider, identity.account_id)
+            for account in user.oauth_accounts
+        )
+        if not known and not user.email_verified:
+            # Anybody could have registered this address and still know the password.
+            raise EmailNotVerified({"email": identity.email.value})
         user.link_oauth(identity)
         await self._uow.users.update(user)
 

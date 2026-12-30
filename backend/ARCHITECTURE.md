@@ -8,7 +8,7 @@ file and the code disagree, the code is right and this file needs updating.
 ## 1. The system in one paragraph
 
 A FastAPI **JSON API**. Code is grouped **by module first** (`users`,
-`boards`, `files`, `health`), then by clean-architecture layer inside each module. Every use case is a
+`workspaces`, `boards`, `files`, `health`), then by clean-architecture layer inside each module. Every use case is a
 **Command or Query** with a handler (`async def handle`) that orchestrates the
 domain through **Protocol ports**; infrastructure implements the ports.
 **PostgreSQL** (async SQLAlchemy + asyncpg) stores what the service owns,
@@ -38,6 +38,7 @@ src/
   migrations/      Alembic; env.py imports every module's orm.py
   shared/          kernel — imports no module
   users/           accounts, sessions, GitHub sign-in, profile (the reference module)
+  workspaces/      teams: roles, invitations
   boards/          boards, members, lists, cards
   files/           admin uploads to object storage
   health/          readiness probe module
@@ -59,7 +60,7 @@ presentation ──▶ infrastructure ──▶ application ──▶ domain
 
 **Between modules:** a module may import `shared.*`, another module's `domain`
 and `application` ports and DTOs, and `users.presentation.{security,providers,schemas}`
-(auth dependencies, the users UoW, the user summary) — never another module's infrastructure. `shared` imports no module. These are
+(auth dependencies, the users UoW, the user summary) and the same of `workspaces` — never another module's infrastructure. `shared` imports no module. These are
 enforced by `import-linter` (`[tool.importlinter]` in `pyproject.toml`, run by
 pre-commit and CI).
 
@@ -83,18 +84,25 @@ pre-commit and CI).
 
 ### The `boards` module
 
-`Board` (with its member ids), `BoardList` and `Card` are separate aggregates in one
+`Board` (with its members and their roles), `BoardList` and `Card` are separate aggregates in one
 UoW, so moving a card does not load the board. Labels, checklist items, comments,
 attachments and activity share that UoW: whatever changes a card also records an
 `Activity` in the same transaction, which history, notifications and reports read. `domain/ordering.py` renumbers siblings
 after a move. `application/access.py` loads an aggregate on behalf of a user:
 
-| Who | May |
-|---|---|
-| Stranger | nothing; gets 404, as if the board did not exist |
-| Member | read, edit the board, add / edit / move lists and cards |
-| Owner | also delete, manage members, turn the public link on and off |
-| Anybody with the public link | read title, lists and cards, without people |
+`Board.right_of(user, workspace role)` answers with none, view, edit or manage, and
+every loader takes the right it needs (edit unless told otherwise). None is reported as
+404, as if the board did not exist; too little as 403. `list_accessible` repeats the same
+rules in SQL, so change both together. The README has the table of who gets what.
+
+The role comes from `uow.workspace_roles`, a port of the `workspaces` module bound to the
+session of the boards UoW, so a check and the change it allows see the same data.
+
+### The `workspaces` module
+
+`Workspace` holds its members and refuses to lose its last admin. `Invitation` keeps only a
+hash of the token in the email, works once, for one address, for 7 days. The module knows
+nothing about boards; a foreign key stops the deletion of a workspace that still has some.
 
 ## 3. Request flow (HTTP)
 

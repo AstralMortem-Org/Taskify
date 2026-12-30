@@ -18,6 +18,8 @@ class Environment(StrEnum):
 class AppConfig(BaseSettings):
     # Default executor for asyncio.to_thread (password hashing, blocking SDK calls), per process.
     threadpool_size: int = Field(default=8, alias="THREADPOOL_SIZE")
+    # Where links in emails lead, without a trailing slash.
+    frontend_url: str = Field(default="http://localhost:3000", alias="FRONTEND_URL")
 
 
 class DBConfig(BaseSettings):
@@ -63,6 +65,9 @@ class JWTConfig(BaseSettings):
     password_reset_token_lifetime: int = Field(
         default=3600, alias="PASSWORD_RESET_TOKEN_LIFETIME"
     )
+    email_verification_token_lifetime: int = Field(
+        default=86400, alias="EMAIL_VERIFICATION_TOKEN_LIFETIME"
+    )
     oauth_state_lifetime: int = Field(default=600, alias="OAUTH_STATE_LIFETIME")
 
 
@@ -73,6 +78,24 @@ class OAuthConfig(BaseSettings):
     )
     # Frontend page GitHub redirects back to, e.g. https://<app>/auth/github
     github_redirect_url: str = Field(default="", alias="GITHUB_REDIRECT_URL")
+
+
+class SMTPSecurity(StrEnum):
+    STARTTLS = "starttls"
+    TLS = "tls"
+    NONE = "none"
+
+
+class EmailConfig(BaseSettings):
+    # Empty: emails are only logged.
+    smtp_host: str = Field(default="", alias="SMTP_HOST")
+    smtp_port: int = Field(default=587, alias="SMTP_PORT")
+    smtp_security: SMTPSecurity = Field(
+        default=SMTPSecurity.STARTTLS, alias="SMTP_SECURITY"
+    )
+    smtp_username: str = Field(default="", alias="SMTP_USERNAME")
+    smtp_password: SecretStr = Field(default=SecretStr(""), alias="SMTP_PASSWORD")
+    sender: str = Field(default="Taskify <no-reply@localhost>", alias="SENDER")
 
 
 class StorageConfig(BaseSettings):
@@ -155,6 +178,7 @@ class Config(BaseSettings):
     cache: CacheConfig = Field(alias="CACHE", default_factory=CacheConfig)
     http: HTTPClientConfig = Field(alias="HTTP", default_factory=HTTPClientConfig)
     oauth: OAuthConfig = Field(alias="OAUTH", default_factory=OAuthConfig)
+    email: EmailConfig = Field(alias="EMAIL", default_factory=EmailConfig)
     celery: CeleryConfig = Field(alias="CELERY", default_factory=CeleryConfig)
     storage: StorageConfig = Field(alias="STORAGE", default_factory=StorageConfig)
     jwt: JWTConfig = Field(alias="JWT", default_factory=JWTConfig)

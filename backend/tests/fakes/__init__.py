@@ -14,7 +14,12 @@ from tests.fakes.oauth import FakeOAuthClient
 from tests.fakes.storage import FakeStorage
 from tests.fakes.token_denylist import FakeRefreshTokenDenylist
 from tests.fakes.tokens import FakeTokens
-from tests.fakes.uow import FakeBoardUnitOfWork, FakeUnitOfWork, FakeUserRepository
+from tests.fakes.uow import (
+    FakeBoardUnitOfWork,
+    FakeUnitOfWork,
+    FakeUserRepository,
+    FakeWorkspaceUnitOfWork,
+)
 
 __all__ = [
     "FakeBoardUnitOfWork",
@@ -28,6 +33,7 @@ __all__ = [
     "FakeTokens",
     "FakeUnitOfWork",
     "FakeUserRepository",
+    "FakeWorkspaceUnitOfWork",
     "SentEmail",
     "fake_digest",
 ]

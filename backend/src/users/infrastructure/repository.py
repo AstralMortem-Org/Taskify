@@ -24,6 +24,7 @@ class SAUserRepository(BaseSARepository[User, UserORM, UserID], IUserRepository)
             password=HashedPassword(model.hashed_password),
             role=UserRole(model.role),
             is_active=model.is_active,
+            email_verified=model.email_verified,
             oauth_accounts=[self._oauth_to_entity(a) for a in model.oauth_accounts],
         )
 
@@ -40,6 +41,7 @@ class SAUserRepository(BaseSARepository[User, UserORM, UserID], IUserRepository)
         model.hashed_password = entity.password.value
         model.role = entity.role.value
         model.is_active = entity.is_active
+        model.email_verified = entity.email_verified
 
         existing = {account.id: account for account in model.oauth_accounts}
         model.oauth_accounts = [

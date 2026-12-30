@@ -6,8 +6,8 @@ observability (structlog JSON logs, Prometheus, OpenTelemetry → Tempo,
 GlitchTip, Pyroscope) wired to the shared Grafana stack. Production runs under
 **gunicorn with uvicorn workers**.
 
-Modules: `users` (accounts, sessions, GitHub sign-in, profile, avatars), `boards`
-(boards, members, columns, cards), `files` (admin uploads) and `health`
+Modules: `users` (accounts, sessions, GitHub sign-in, profile, avatars),
+`workspaces` (teams, roles, invitations), `boards` (boards, members, columns, cards), `files` (admin uploads) and `health`
 (liveness/readiness). Copy the shape of `users` for every new module.
 
 | Doc | What it covers |
@@ -88,10 +88,11 @@ nested delimiter:
 | Prefix | Covers |
 |---|---|
 | `ENV` | `dev` / `test` / `prod` (prod hides `/docs` and requires a 32+ byte `JWT__SECRET_KEY`) |
-| `APP__` | Thread pool for blocking work |
+| `APP__` | Thread pool for blocking work, address of the frontend for links in emails |
 | `DATABASE__` | URL, pool size/overflow/timeout/recycle, asyncpg timeouts, Celery pool |
 | `CACHE__` | Redis URL and connection pool |
 | `CELERY__` | Broker / result backend |
+| `EMAIL__` | SMTP server and sender. Emails are only logged while `SMTP_HOST` is empty; otherwise the Celery worker sends them |
 | `HTTP__` | Shared outbound httpx client |
 | `JWT__` | Token secret/lifetimes |
 | `OAUTH__` | GitHub sign-in (disabled while `GITHUB_CLIENT_ID` is empty) |
@@ -113,7 +114,7 @@ backend/
     main.py  worker.py   # composition roots: FastAPI app, Celery app
     migrations/          # Alembic
     shared/              # kernel: bases, ports, config, container, db, observability, app factory
-    users/  boards/  files/  health/  # modules: domain / application / infrastructure / presentation
+    users/  workspaces/  boards/  files/  health/  # modules: domain / application / infrastructure / presentation
   tests/                 # mirrors src/ + fakes/ and factories/
   scripts/               # check_env_example.py
   .build/                # Dockerfile (dev/prod targets), compose dev|test, alloy agent config
@@ -134,28 +135,43 @@ Details in [ARCHITECTURE.md](ARCHITECTURE.md).
 | POST | `/api/v1/auth/change-password` | Bearer |
 | PUT | `/api/v1/auth/me/avatar` (multipart) | Bearer |
 | POST | `/api/v1/auth/password-reset/request` · `/password-reset/confirm` | — |
+| POST | `/api/v1/auth/email-verification/request` · `/confirm` | Bearer / — |
 | GET / POST | `/api/v1/auth/oauth/github/authorize` · `/oauth/github/callback` | — |
 | DELETE | `/api/v1/auth/oauth/accounts/{id}` | Bearer |
 | GET | `/api/v1/users?search=` | Bearer |
 | GET | `/api/v1/users/{id}/avatar` | — redirects to storage |
-| GET / POST | `/api/v1/boards` | Bearer |
-| GET / PUT / DELETE | `/api/v1/boards/{id}` | member / member / owner |
-| PUT | `/api/v1/boards/{id}/visibility` | owner |
-| PUT / DELETE | `/api/v1/boards/{id}/members/{user_id}` | owner |
+| GET / POST | `/api/v1/workspaces` | Bearer |
+| GET / PUT / DELETE | `/api/v1/workspaces/{id}` | anybody in it / admin / admin, once it has no boards |
+| PUT / DELETE | `/api/v1/workspaces/{id}/members/{user_id}` | admin / admin or the member |
+| POST | `/api/v1/workspaces/{id}/invitations` | admin |
+| POST | `/api/v1/invitations/accept` | Bearer, with the invited email |
+| DELETE | `/api/v1/invitations/{id}` | admin |
+| GET / POST | `/api/v1/boards` | Bearer / workspace member |
+| GET / PUT / DELETE | `/api/v1/boards/{id}` | view / edit / manage |
+| PUT | `/api/v1/boards/{id}/visibility` · `/workspace` | manage |
+| PUT / DELETE | `/api/v1/boards/{id}/members/{user_id}` | manage |
 | GET | `/api/v1/boards/public/{hash}` | — read-only, no people in it |
-| POST | `/api/v1/boards/{id}/lists` · `/lists/{id}/move` · `/lists/{id}/cards` | member |
-| PUT / DELETE | `/api/v1/lists/{id}` · `/api/v1/cards/{id}` | member / owner |
-| POST | `/api/v1/cards/{id}/move` | member |
-| POST | `/api/v1/boards/{id}/labels` | member |
-| PUT / DELETE | `/api/v1/labels/{id}` | member / owner |
-| GET | `/api/v1/cards/{id}` (checklist, comments, files, history) | member |
-| POST | `/api/v1/cards/{id}/checklist` · `/comments` · `/attachments` (multipart, 10 MB) | member |
-| PUT / DELETE | `/api/v1/checklist-items/{id}` | member |
-| PUT / DELETE | `/api/v1/comments/{id}` | author / author or owner |
-| GET / DELETE | `/api/v1/attachments/{id}/url` · `/api/v1/attachments/{id}` | member / uploader or owner |
+| POST | `/api/v1/boards/{id}/lists` · `/lists/{id}/move` · `/lists/{id}/cards` | edit |
+| PUT / DELETE | `/api/v1/lists/{id}` · `/api/v1/cards/{id}` | edit / manage |
+| POST | `/api/v1/cards/{id}/move` | edit |
+| POST | `/api/v1/boards/{id}/labels` | edit |
+| PUT / DELETE | `/api/v1/labels/{id}` | edit / manage |
+| GET | `/api/v1/cards/{id}` (checklist, comments, files, history) | view |
+| POST | `/api/v1/cards/{id}/checklist` · `/comments` · `/attachments` (multipart, 10 MB) | edit |
+| PUT / DELETE | `/api/v1/checklist-items/{id}` | edit |
+| PUT / DELETE | `/api/v1/comments/{id}` | author / author or manage |
+| GET / DELETE | `/api/v1/attachments/{id}/url` · `/api/v1/attachments/{id}` | view / uploader or manage |
 | PUT | `/api/v1/files/{key}` (multipart) | admin |
 
-"Member" includes the owner. Boards somebody has no access to answer 404, not 403.
+Rights on a board, each including the one before it (`Board.right_of`):
+
+| Right | Who has it |
+|---|---|
+| view | viewers added to the board; viewers of the workspace if the board is open to it |
+| edit | editors added to the board; members of the workspace if the board is open to it |
+| manage | the owner while a member of the workspace; every admin of the workspace, on private boards too |
+
+Boards somebody may not see answer 404; those they may see but not change answer 403.
 `PUT /cards/{id}` takes the `version` the caller was looking at and answers 409
 `card_changed` if the card has been saved since.
 

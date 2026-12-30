@@ -8,8 +8,9 @@ from boards.presentation.errors import ERROR_STATUS as BOARDS_ERROR_STATUS
 from shared.application.exceptions import ApplicationError
 from shared.presentation.http.exceptions import register_exception_handlers
 from users.presentation.errors import ERROR_STATUS as USERS_ERROR_STATUS
+from workspaces.presentation.errors import ERROR_STATUS as WORKSPACES_ERROR_STATUS
 
-SHIPPED = (USERS_ERROR_STATUS, BOARDS_ERROR_STATUS)
+SHIPPED = (USERS_ERROR_STATUS, WORKSPACES_ERROR_STATUS, BOARDS_ERROR_STATUS)
 
 
 class _Code(StrEnum):

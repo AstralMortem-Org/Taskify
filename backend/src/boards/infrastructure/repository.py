@@ -1,7 +1,7 @@
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
-from sqlalchemy import Select, func, select, update
+from sqlalchemy import Select, and_, func, or_, select, update
 
 from boards.domain.entities import (
     Activity,
@@ -13,7 +13,7 @@ from boards.domain.entities import (
     Comment,
     Label,
 )
-from boards.domain.enums import ActivityKind, CardPriority, CardType
+from boards.domain.enums import ActivityKind, BoardRole, CardPriority, CardType
 from boards.domain.ids import (
     ActivityID,
     AttachmentID,
@@ -49,6 +49,8 @@ from boards.infrastructure.orm import (
 )
 from shared.infrastructure.db.repository import BaseSARepository
 from users.domain.ids import UserID
+from workspaces.domain.enums import WorkspaceRole
+from workspaces.domain.ids import WorkspaceID
 
 
 class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardRepository):
@@ -57,6 +59,8 @@ class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardReposi
     def map_to_entity(self, model: BoardORM) -> Board:
         return Board(
             id=BoardID(model.id),
+            workspace_id=WorkspaceID(model.workspace_id),
+            is_shared=model.is_shared,
             title=model.title,
             key=model.key,
             description=model.description,
@@ -64,15 +68,21 @@ class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardReposi
             owner_id=UserID(model.owner_id),
             is_public=bool(model.is_public),
             public_hash=model.public_hash,
-            member_ids={UserID(member.user_id) for member in model.members},
+            members={
+                UserID(member.user_id): BoardRole(member.role)
+                for member in model.members
+            },
         )
 
     def map_to_model(self, entity: Board) -> BoardORM:
-        model = BoardORM(id=entity.id.value, owner_id=entity.owner_id.value, members=[])
+        model = BoardORM(id=entity.id.value, members=[])
         self.update_model(model, entity)
         return model
 
     def update_model(self, model: BoardORM, entity: Board) -> None:
+        model.workspace_id = entity.workspace_id.value
+        model.owner_id = entity.owner_id.value
+        model.is_shared = entity.is_shared
         model.title = entity.title
         model.key = entity.key
         model.description = entity.description
@@ -80,10 +90,15 @@ class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardReposi
         model.is_public = entity.is_public
         model.public_hash = entity.public_hash
 
-        wanted = {member_id.value for member_id in entity.member_ids}
-        kept = [member for member in model.members if member.user_id in wanted]
-        added = wanted - {member.user_id for member in kept}
-        model.members = kept + [BoardMemberORM(user_id=user_id) for user_id in added]
+        existing = {member.user_id: member for member in model.members}
+        members = []
+        for user_id, role in entity.members.items():
+            member = existing.get(user_id.value) or BoardMemberORM(
+                user_id=user_id.value
+            )
+            member.role = role
+            members.append(member)
+        model.members = members
 
     async def take_card_number(self, board_id: BoardID) -> int:
         following = await self._session.scalar(
@@ -108,21 +123,26 @@ class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardReposi
         )
         return self.map_to_entity(model) if model is not None else None
 
-    async def list_owned(self, user_id: UserID) -> list[Board]:
-        return await self._list(
-            select(BoardORM).where(BoardORM.owner_id == user_id.value)
-        )
-
-    async def list_joined(self, user_id: UserID) -> list[Board]:
-        return await self._list(
-            select(BoardORM).where(
-                BoardORM.members.any(BoardMemberORM.user_id == user_id.value)
-            )
-        )
-
-    async def _list(self, stmt: Select[BoardORM]) -> list[Board]:
+    async def list_accessible(
+        self, user_id: UserID, roles: Mapping[WorkspaceID, WorkspaceRole]
+    ) -> list[Board]:
+        # The same rules as Board.right_of(), or a board would be hidden or refused.
+        managed = [
+            id.value for id, role in roles.items() if role is WorkspaceRole.ADMIN
+        ]
         rows = await self._session.scalars(
-            stmt.order_by(BoardORM.updated_at.desc(), BoardORM.id)
+            select(BoardORM)
+            .where(
+                or_(
+                    BoardORM.workspace_id.in_(managed),
+                    and_(
+                        BoardORM.workspace_id.in_([id.value for id in roles]),
+                        or_(BoardORM.is_shared, BoardORM.owner_id == user_id.value),
+                    ),
+                    BoardORM.members.any(BoardMemberORM.user_id == user_id.value),
+                )
+            )
+            .order_by(BoardORM.updated_at.desc(), BoardORM.id)
         )
         return [self.map_to_entity(row) for row in rows]
 

@@ -4,7 +4,6 @@ from fastapi import APIRouter, UploadFile, status
 
 from boards.application.commands import (
     AddAttachmentCommand,
-    AddMemberCommand,
     DeleteAttachmentCommand,
     DeleteBoardCommand,
     DeleteCardCommand,
@@ -54,17 +53,17 @@ board_routers = (
 )
 
 
-@boards_router.get("", response_model=schemas.BoardsResponse)
+@boards_router.get("", response_model=list[schemas.ListedBoardResponse])
 async def list_boards(uid: UIDDep, handler: providers.ListBoardsQueryHandlerDep):
     result = await handler.handle(ListBoardsQuery(user_id=uid))
-    return schemas.BoardsResponse.from_dto(result)
+    return [schemas.ListedBoardResponse.from_listed(item) for item in result]
 
 
 @boards_router.post(
     "", response_model=schemas.BoardResponse, status_code=status.HTTP_201_CREATED
 )
 async def create_board(
-    body: schemas.BoardRequest,
+    body: schemas.CreateBoardRequest,
     uid: UIDDep,
     handler: providers.CreateBoardCommandHandlerDep,
 ):
@@ -119,20 +118,28 @@ async def set_board_visibility(
     return schemas.BoardResponse.from_dto(result)
 
 
+@boards_router.put("/{board_id}/workspace", response_model=schemas.BoardResponse)
+async def move_board(
+    board_id: uuid.UUID,
+    body: schemas.MoveBoardRequest,
+    uid: UIDDep,
+    handler: providers.MoveBoardCommandHandlerDep,
+):
+    result = await handler.handle(body.to_dto(uid, board_id))
+    return schemas.BoardResponse.from_dto(result)
+
+
 @boards_router.put(
     "/{board_id}/members/{member_id}", status_code=status.HTTP_204_NO_CONTENT
 )
 async def add_member(
     board_id: uuid.UUID,
     member_id: uuid.UUID,
+    body: schemas.BoardMemberRequest,
     uid: UIDDep,
     handler: providers.AddMemberCommandHandlerDep,
 ):
-    await handler.handle(
-        AddMemberCommand(
-            user_id=uid, board_id=BoardID(board_id), member_id=UserID(member_id)
-        )
-    )
+    await handler.handle(body.to_dto(uid, board_id, member_id))
 
 
 @boards_router.delete(

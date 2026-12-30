@@ -10,18 +10,16 @@ from boards.application.exceptions import (
     ListNotFound,
 )
 from boards.application.handlers.add_member import AddMemberCommandHandler
-from boards.application.handlers.create_board import CreateBoardCommandHandler
 from boards.application.handlers.create_card import CreateCardCommandHandler
 from boards.application.handlers.edit_card import EditCardCommandHandler
 from boards.application.handlers.get_board import GetBoardQueryHandler
 from boards.application.handlers.get_public_board import GetPublicBoardQueryHandler
-from boards.application.handlers.list_boards import ListBoardsQueryHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
 from boards.application.queries import (
     GetBoardQuery,
     GetPublicBoardQuery,
-    ListBoardsQuery,
 )
+from boards.domain.enums import BoardRight, BoardRole
 from boards.domain.ids import BoardID
 from tests import factories as f
 from users.application.exceptions import UserNotFound
@@ -52,17 +50,6 @@ def _edit(card, *, version=None, **changes) -> c.EditCardCommand:
     )
 
 
-async def test_boards_are_split_into_owned_and_joined(boards_uow, board):
-    await CreateBoardCommandHandler(boards_uow).handle(
-        c.CreateBoardCommand(MEMBER, "Mine", None, None, "#ffffff")
-    )
-
-    result = await ListBoardsQueryHandler(boards_uow).handle(ListBoardsQuery(MEMBER))
-
-    assert [item.title for item in result.owned] == ["Mine"]
-    assert [item.id for item in result.joined] == [board.id]
-
-
 async def test_board_detail_nests_cards_and_people(boards_uow, uow, board, todo):
     card = f.make_card(list_id=todo.id)
     boards_uow.cards.seed(card)
@@ -75,8 +62,11 @@ async def test_board_detail_nests_cards_and_people(boards_uow, uow, board, todo)
     )
 
     assert [item.id for item in result.lists[0].cards] == [card.id]
-    assert result.owner.id == f.USER_ID
-    assert [user.id for user in result.members] == [MEMBER]
+    assert result.right is BoardRight.EDIT
+    assert {p.person.id: (p.right, p.role) for p in result.people} == {
+        f.USER_ID: (BoardRight.MANAGE, None),
+        MEMBER: (BoardRight.EDIT, BoardRole.EDITOR),
+    }
 
 
 async def test_public_link_works_only_while_public(boards_uow, board):
@@ -94,7 +84,7 @@ async def test_public_link_works_only_while_public(boards_uow, board):
 async def test_unknown_user_cannot_become_a_member(boards_uow, uow, board):
     with pytest.raises(UserNotFound):
         await AddMemberCommandHandler(boards_uow, uow).handle(
-            c.AddMemberCommand(f.USER_ID, board.id, f.STRANGER_ID)
+            c.AddMemberCommand(f.USER_ID, board.id, f.STRANGER_ID, BoardRole.EDITOR)
         )
 
     assert boards_uow.commits == 0

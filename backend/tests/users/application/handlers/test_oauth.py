@@ -3,6 +3,7 @@ import pytest
 from tests import factories as f
 from users.application.commands import CompleteOAuthCommand, UnlinkOAuthCommand
 from users.application.exceptions import (
+    EmailNotVerified,
     InvalidCredentials,
     InvalidToken,
     OAuthAccountNotFound,
@@ -32,6 +33,7 @@ class TestCompleteOAuth:
 
         user = await uow.users.get_by_email(Email("new@example.com"))
         assert user is not None
+        assert user.email_verified
         assert user.oauth_accounts[0].identity == oauth_client.identity
         assert result.access_token
         assert uow.commits == 1
@@ -47,6 +49,20 @@ class TestCompleteOAuth:
 
         assert tokens.decode(result.access_token).user_id == user.id
         assert len(user.oauth_accounts) == 1
+
+    async def test_an_unverified_account_is_not_linked(
+        self, handler, uow, oauth_client
+    ):
+        """Whoever registered the address may be somebody else who knows the password."""
+        user = f.make_user(email_verified=False)
+        uow.users.seed(user)
+        oauth_client.identity = f.make_oauth_identity()
+
+        with pytest.raises(EmailNotVerified):
+            await handler.handle(_command())
+
+        assert user.oauth_accounts == []
+        assert uow.commits == 0
 
     async def test_linked_account_wins_over_a_changed_email(
         self, handler, uow, tokens, oauth_client

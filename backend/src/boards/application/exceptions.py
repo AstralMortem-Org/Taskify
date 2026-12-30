@@ -13,6 +13,8 @@ class BoardErrorCode(StrEnum):
     LIST_NOT_FOUND = auto()
     CARD_NOT_FOUND = auto()
     BOARD_OWNER_REQUIRED = auto()
+    BOARD_IS_READ_ONLY = auto()
+    CANNOT_CREATE_BOARDS_HERE = auto()
     ASSIGNEE_NOT_ON_BOARD = auto()
     CARD_CHANGED = auto()
     LABEL_NOT_FOUND = auto()
@@ -38,6 +40,16 @@ class CardNotFound(NotFound):
 
 class BoardOwnerRequired(Forbidden):
     code: StrEnum = BoardErrorCode.BOARD_OWNER_REQUIRED
+
+
+class BoardIsReadOnly(Forbidden):
+    code: StrEnum = BoardErrorCode.BOARD_IS_READ_ONLY
+
+
+class CannotCreateBoardsHere(Forbidden):
+    """Not in the workspace, or only as a viewer."""
+
+    code: StrEnum = BoardErrorCode.CANNOT_CREATE_BOARDS_HERE
 
 
 class AssigneeNotOnBoard(ApplicationError):

@@ -14,6 +14,6 @@ class DeleteCommentCommandHandler(CommandHandler[DeleteCommentCommand, None]):
                 self._uow, cmd.comment_id, cmd.user_id
             )
             if not comment.is_written_by(cmd.user_id):
-                access.require_owner(board, cmd.user_id)
+                await access.require_manager(self._uow, board, cmd.user_id)
             await self._uow.comments.delete(comment)
             await self._uow.commit()

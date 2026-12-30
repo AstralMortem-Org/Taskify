@@ -27,6 +27,8 @@ class User(IDEntity[UserID]):
     password: HashedPassword
     role: UserRole
     is_active: bool
+    # Whether the user has shown that the address is theirs.
+    email_verified: bool = False
     oauth_accounts: list[OAuthAccount] = field(default_factory=list)
 
     @classmethod
@@ -62,12 +64,20 @@ class User(IDEntity[UserID]):
         full_name: str | None = None,
     ) -> None:
         """``None`` leaves a field unchanged; an empty full name clears it."""
-        if email is not None:
+        if email is not None and email != self.email:
             self.email = email
+            self.email_verified = False
         if username is not None:
             self.username = username
         if full_name is not None:
             self.full_name = full_name or None
+
+    def verify_email(self, email: Email) -> bool:
+        """False when the user has moved to another address in the meantime."""
+        if email != self.email:
+            return False
+        self.email_verified = True
+        return True
 
     def change_password(self, password: HashedPassword) -> None:
         self.password = password

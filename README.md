@@ -1,6 +1,6 @@
 # Taskify
 
-Kanban boards with members, public links and GitHub sign-in: FastAPI backend + Nuxt / Nuxt UI frontend, deployed as Docker images to the shared
+Kanban boards in team workspaces with roles, public links and GitHub sign-in: FastAPI backend + Nuxt / Nuxt UI frontend, deployed as Docker images to the shared
 dev server (`devserver` repo): host nginx serves `/` from the `web`
 container and `/api/` from the `api` container, both behind Cloudflare.
 
@@ -41,16 +41,17 @@ A client-rendered SPA (`ssr: false`), built with `pnpm generate` and served by n
 | `app/utils/api.ts` | `apiErrorMessage()` turns backend error bodies into a toast message |
 | `app/middleware/auth.ts`, `guest.ts` | `definePageMeta({ middleware: 'auth' })` for private pages, `'guest'` for login/register |
 | `app/layouts/default.vue`, `auth.vue` | App shell (top bar, board navigation) and the centered auth card; `simple.vue` is for public boards |
+| `app/composables/useWorkspaces.ts` | The workspaces, and `useBoardGroups()`: boards by workspace |
 | `app/composables/useBoards.ts` | The boards in the navigation and on the home page |
 | `app/composables/useBoard.ts` | The open board: members, columns, cards and their order |
 | `app/composables/useCard.ts` | What the open card dialog adds: checklist, comments, files, history |
 | `app/composables/useErrorToast.ts` | Runs an action and shows a toast if it fails |
-| `app/components/` | `board/` (view, column, task, members, labels), `task/` (parts of the card dialog), `nav/`, `profile/` and shared pieces |
+| `app/components/` | `board/` (view, column, task, members, labels), `task/` (parts of the card dialog), `nav/`, `profile/`, `workspace/` and shared pieces |
 | `app/types/api.ts` | Response types, kept by hand next to the backend schemas they mirror |
-| `app/pages/` | `/`, `/boards/:id`, `/public/:hash`, `/welcome`, `/auth/{login,signup,profile,forgot-password,forgot-password/verify,github}` |
+| `app/pages/` | `/`, `/boards/:id`, `/workspaces/:id`, `/invite`, `/public/:hash`, `/welcome`, `/auth/{login,signup,profile,forgot-password,forgot-password/verify,verify-email,github}` |
 
-The backend has no mailer yet: the reset token is printed by the console email sender.
-Once real email is wired, link to `/auth/forgot-password/verify?token=…`, which prefills it.
+Emails (password reset, email confirmation, invitations) are only logged until `EMAIL__SMTP_HOST` is set;
+the Celery worker then delivers them. Their links start with `APP__FRONTEND_URL`.
 
 GitHub sign-in needs `OAUTH__GITHUB_CLIENT_ID` and `OAUTH__GITHUB_CLIENT_SECRET`; the callback URL
 of the GitHub OAuth app and `OAUTH__GITHUB_REDIRECT_URL` are both `<origin>/auth/github`.

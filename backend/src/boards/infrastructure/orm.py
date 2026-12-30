@@ -27,12 +27,17 @@ class BoardMemberORM(BaseORM):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
+    role: Mapped[str] = mapped_column(String(16))
 
 
 class BoardORM(BaseORM):
     __tablename__ = "boards"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id"), index=True
+    )
+    is_shared: Mapped[bool]
     title: Mapped[str]
     key: Mapped[str] = mapped_column(String(10))
     next_card_number: Mapped[int] = mapped_column(Integer, server_default="1")

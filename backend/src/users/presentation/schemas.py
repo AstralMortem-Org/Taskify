@@ -9,6 +9,7 @@ from users.application.commands import (
     AuthTokensResultDTO,
     ChangePasswordCommand,
     CompleteOAuthCommand,
+    ConfirmEmailCommand,
     ConfirmPasswordResetCommand,
     LoginCommand,
     LogoutCommand,
@@ -176,6 +177,7 @@ class UserResponse(Schema):
     avatar_url: str | None
     role: UserRole
     is_active: bool
+    email_verified: bool
     oauth_accounts: list[OAuthAccountResponse]
 
     @classmethod
@@ -188,6 +190,7 @@ class UserResponse(Schema):
             avatar_url=avatar_url(dto.id, dto.avatar),
             role=dto.role,
             is_active=dto.is_active,
+            email_verified=dto.email_verified,
             oauth_accounts=[
                 OAuthAccountResponse.from_dto(a) for a in dto.oauth_accounts
             ],
@@ -200,6 +203,7 @@ class UserSummaryResponse(Schema):
     username: str
     full_name: str | None
     avatar_url: str | None
+    email_verified: bool
 
     @classmethod
     def from_dto(cls, dto: UserSummaryResultDTO) -> UserSummaryResponse:
@@ -209,4 +213,12 @@ class UserSummaryResponse(Schema):
             username=dto.username,
             full_name=dto.full_name,
             avatar_url=avatar_url(dto.id, dto.avatar),
+            email_verified=dto.email_verified,
         )
+
+
+class ConfirmEmailRequest(Schema):
+    token: str
+
+    def to_dto(self) -> ConfirmEmailCommand:
+        return ConfirmEmailCommand(token=self.token)

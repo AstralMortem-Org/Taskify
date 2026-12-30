@@ -1,6 +1,8 @@
 import pytest
 
+from shared.domain import clock
 from tests import factories as f
+from users.application.commands import ConfirmPasswordResetCommand
 from users.application.exceptions import InvalidToken
 from users.application.handlers.confirm_password_reset import (
     ConfirmPasswordResetCommandHandler,
@@ -9,8 +11,8 @@ from users.domain.enums import TokenType
 
 
 @pytest.fixture
-def handler(uow, tokens, hasher) -> ConfirmPasswordResetCommandHandler:
-    return ConfirmPasswordResetCommandHandler(uow, tokens, hasher)
+def handler(uow, tokens, hasher, denylist) -> ConfirmPasswordResetCommandHandler:
+    return ConfirmPasswordResetCommandHandler(uow, tokens, hasher, denylist, 3600)
 
 
 class TestHandle:
@@ -89,3 +91,14 @@ class TestVerifyToken:
             handler._verify_token(refresh)
 
         assert exc.value.extra["token_type"] == TokenType.REFRESH.value
+
+
+async def test_reset_signs_everybody_else_out(handler, uow, tokens, denylist):
+    user = f.make_user()
+    uow.users.seed(user)
+    before = clock.now()
+    token = tokens.create_password_reset_token(user.id, user.role)
+
+    await handler.handle(ConfirmPasswordResetCommand(token, "a new password"))
+
+    assert await denylist.is_user_revoked(user.id, before)

@@ -11,7 +11,7 @@ class RemoveMemberCommandHandler(CommandHandler[RemoveMemberCommand, None]):
     async def handle(self, cmd: RemoveMemberCommand) -> None:
         async with self._uow:
             board = await access.get_board(self._uow, cmd.board_id, cmd.user_id)
-            access.require_owner(board, cmd.user_id)
+            await access.require_manager(self._uow, board, cmd.user_id)
             board.remove_member(cmd.member_id)
             await self._uow.boards.update(board)
             await self._uow.commit()

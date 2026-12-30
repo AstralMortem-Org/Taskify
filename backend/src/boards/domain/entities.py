@@ -3,7 +3,13 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from boards.domain.enums import ActivityKind, CardPriority, CardType
+from boards.domain.enums import (
+    ActivityKind,
+    BoardRight,
+    BoardRole,
+    CardPriority,
+    CardType,
+)
 from boards.domain.ids import (
     ActivityID,
     AttachmentID,
@@ -18,44 +24,77 @@ from boards.domain.keys import key_from_title
 from shared.domain import clock
 from shared.domain.entities import IDEntity
 from users.domain.ids import UserID
+from workspaces.domain.enums import WorkspaceRole
+from workspaces.domain.ids import WorkspaceID
 
 
 @dataclass(slots=True, eq=False)  # keep IDEntity's id-based __eq__/__hash__
 class Board(IDEntity[BoardID]):
+    workspace_id: WorkspaceID
     title: str
     # Prefix of the card keys: ROAD in ROAD-42.
     key: str
     description: str | None
     background: str | None
     owner_id: UserID
+    # Open to the whole workspace, or only to those added to the board.
+    is_shared: bool = False
     is_public: bool = False
     public_hash: str | None = None
-    member_ids: set[UserID] = field(default_factory=set)
+    members: dict[UserID, BoardRole] = field(default_factory=dict)
 
     @classmethod
     def create(
         cls,
         *,
+        workspace_id: WorkspaceID,
         owner_id: UserID,
         title: str,
         key: str | None = None,
         description: str | None = None,
         background: str | None = None,
+        is_shared: bool = False,
     ) -> Board:
         return cls(
             id=BoardID(),
+            workspace_id=workspace_id,
             title=title,
             key=key or key_from_title(title),
             description=description,
             background=background,
             owner_id=owner_id,
+            is_shared=is_shared,
         )
 
     def is_owned_by(self, user_id: UserID) -> bool:
         return self.owner_id == user_id
 
-    def is_accessible_by(self, user_id: UserID) -> bool:
-        return self.is_owned_by(user_id) or user_id in self.member_ids
+    def right_of(self, user_id: UserID, role: WorkspaceRole | None) -> BoardRight:
+        """``role`` is the user's role in the workspace of the board."""
+        rights = [BoardRight.NONE]
+        if role is WorkspaceRole.ADMIN:
+            rights.append(BoardRight.MANAGE)
+        if role is WorkspaceRole.MEMBER:
+            if self.is_owned_by(user_id):
+                rights.append(BoardRight.MANAGE)
+            if self.is_shared:
+                rights.append(BoardRight.EDIT)
+        if role is WorkspaceRole.VIEWER and (
+            self.is_shared or self.is_owned_by(user_id)
+        ):
+            rights.append(BoardRight.VIEW)
+        match self.members.get(user_id):
+            case BoardRole.EDITOR:
+                rights.append(BoardRight.EDIT)
+            case BoardRole.VIEWER:
+                rights.append(BoardRight.VIEW)
+        return max(rights)
+
+    def move_to_workspace(self, workspace_id: WorkspaceID, owner_id: UserID) -> None:
+        self.workspace_id = workspace_id
+        self.owner_id = owner_id
+        self.members.pop(owner_id, None)
+        self.is_shared = False  # the people there have not been asked for yet
 
     def edit(
         self,
@@ -70,12 +109,12 @@ class Board(IDEntity[BoardID]):
         self.description = description
         self.background = background
 
-    def add_member(self, user_id: UserID) -> None:
+    def set_member(self, user_id: UserID, role: BoardRole) -> None:
         if not self.is_owned_by(user_id):
-            self.member_ids.add(user_id)
+            self.members[user_id] = role
 
     def remove_member(self, user_id: UserID) -> None:
-        self.member_ids.discard(user_id)
+        self.members.pop(user_id, None)
 
     def publish(self) -> None:
         """Every publication gets a new link, so old ones stay revoked."""

@@ -33,6 +33,7 @@ from boards.application.handlers.get_board import GetBoardQueryHandler
 from boards.application.handlers.get_card import GetCardQueryHandler
 from boards.application.handlers.get_public_board import GetPublicBoardQueryHandler
 from boards.application.handlers.list_boards import ListBoardsQueryHandler
+from boards.application.handlers.move_board import MoveBoardCommandHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
 from boards.application.handlers.move_list import MoveListCommandHandler
 from boards.application.handlers.remove_member import RemoveMemberCommandHandler
@@ -48,12 +49,14 @@ from shared.presentation.http.wiring import (
     StorageDep,
 )
 from users.presentation.providers import UOWDep as UsersUOWDep
+from workspaces.presentation.providers import UOWDep as WorkspacesUOWDep
+from workspaces.presentation.providers import workspace_roles
 
 # ============ ADAPTERS ======================================
 
 
 async def get_uow(container: ContainerDep):
-    return SABoardUnitOfWork(container.session_maker)
+    return SABoardUnitOfWork(container.session_maker, workspace_roles)
 
 
 UOWDep = Annotated[IBoardUnitOfWork, Depends(get_uow)]
@@ -61,8 +64,8 @@ UOWDep = Annotated[IBoardUnitOfWork, Depends(get_uow)]
 # ============ HANDLERS ======================================
 
 
-async def create_board_command_handler(uow: UOWDep):
-    return CreateBoardCommandHandler(uow)
+async def create_board_command_handler(uow: UOWDep, workspaces_uow: WorkspacesUOWDep):
+    return CreateBoardCommandHandler(uow, workspaces_uow)
 
 
 CreateBoardCommandHandlerDep = Annotated[
@@ -327,3 +330,12 @@ async def get_card_query_handler(uow: UOWDep, users_uow: UsersUOWDep):
 
 
 GetCardQueryHandlerDep = Annotated[GetCardQueryHandler, Depends(get_card_query_handler)]
+
+
+async def move_board_command_handler(uow: UOWDep):
+    return MoveBoardCommandHandler(uow)
+
+
+MoveBoardCommandHandlerDep = Annotated[
+    MoveBoardCommandHandler, Depends(move_board_command_handler)
+]

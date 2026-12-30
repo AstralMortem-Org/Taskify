@@ -13,7 +13,13 @@ from boards.domain.entities import (
     Comment,
     Label,
 )
-from boards.domain.enums import ActivityKind, CardPriority, CardType
+from boards.domain.enums import (
+    ActivityKind,
+    BoardRight,
+    BoardRole,
+    CardPriority,
+    CardType,
+)
 from boards.domain.ids import (
     ActivityID,
     AttachmentID,
@@ -28,6 +34,7 @@ from boards.domain.repository import CardCounts
 from shared.application.queries import Query, QueryResultDTO
 from users.application.queries import UserSummaryResultDTO
 from users.domain.ids import UserID
+from workspaces.domain.ids import WorkspaceID
 
 
 @dataclass(slots=True, frozen=True)
@@ -66,6 +73,8 @@ class BoardResultDTO(QueryResultDTO):
     description: str | None
     background: str | None
     owner_id: UserID
+    workspace_id: WorkspaceID
+    is_shared: bool
     is_public: bool
     public_hash: str | None
 
@@ -78,6 +87,8 @@ class BoardResultDTO(QueryResultDTO):
             description=board.description,
             background=board.background,
             owner_id=board.owner_id,
+            workspace_id=board.workspace_id,
+            is_shared=board.is_shared,
             is_public=board.is_public,
             public_hash=board.public_hash if board.is_public else None,
         )
@@ -162,9 +173,16 @@ class ListResultDTO(QueryResultDTO):
 
 
 @dataclass(slots=True, frozen=True)
-class BoardsResultDTO(QueryResultDTO):
-    owned: list[BoardResultDTO]
-    joined: list[BoardResultDTO]
+class ListedBoardResultDTO(QueryResultDTO):
+    board: BoardResultDTO
+    right: BoardRight  # of the user who asked
+
+
+@dataclass(slots=True, frozen=True)
+class BoardPersonResultDTO(QueryResultDTO):
+    person: UserSummaryResultDTO
+    right: BoardRight
+    role: BoardRole | None  # None: here through the workspace
 
 
 @dataclass(slots=True, frozen=True)
@@ -172,8 +190,8 @@ class BoardDetailResultDTO(QueryResultDTO):
     board: BoardResultDTO
     lists: list[ListResultDTO]
     labels: list[LabelResultDTO]
-    owner: UserSummaryResultDTO
-    members: list[UserSummaryResultDTO]
+    right: BoardRight  # of the user who asked
+    people: list[BoardPersonResultDTO]
 
 
 @dataclass(slots=True, frozen=True)

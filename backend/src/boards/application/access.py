@@ -1,11 +1,13 @@
-"""Loads boards, lists and cards on behalf of a user.
+"""Loads boards and what is on them on behalf of a user.
 
-Something the user has no access to is reported as missing, so ids of other
-people's boards cannot be probed.
+Something the user may not even see is reported as missing, so ids of other
+people's boards cannot be probed. Every function asks for the right to edit
+unless told that seeing is enough.
 """
 
 from boards.application.exceptions import (
     AttachmentNotFound,
+    BoardIsReadOnly,
     BoardNotFound,
     BoardOwnerRequired,
     CardNotFound,
@@ -24,6 +26,7 @@ from boards.domain.entities import (
     Comment,
     Label,
 )
+from boards.domain.enums import BoardRight
 from boards.domain.ids import (
     AttachmentID,
     BoardID,
@@ -36,37 +39,93 @@ from boards.domain.ids import (
 from users.domain.ids import UserID
 
 
-async def get_board(uow: IBoardUnitOfWork, board_id: BoardID, user_id: UserID) -> Board:
+async def right_on(uow: IBoardUnitOfWork, board: Board, user_id: UserID) -> BoardRight:
+    role = await uow.workspace_roles.get(board.workspace_id, user_id)
+    return board.right_of(user_id, role)
+
+
+async def list_people(uow: IBoardUnitOfWork, board: Board) -> dict[UserID, BoardRight]:
+    """Everybody who can open the board, with what they may do."""
+    roles = await uow.workspace_roles.list_members(board.workspace_id)
+    rights = {
+        user_id: board.right_of(user_id, roles.get(user_id))
+        for user_id in {*roles, *board.members}
+    }
+    return {id: right for id, right in rights.items() if right}
+
+
+async def _allows(
+    uow: IBoardUnitOfWork, board: Board, user_id: UserID, need: BoardRight
+) -> bool:
+    """False when the user must not learn that the board exists."""
+    right = await right_on(uow, board, user_id)
+    if right and right < need:
+        _refuse(board, need)
+    return right >= need
+
+
+def _refuse(board: Board, need: BoardRight) -> None:
+    extra = {"board_id": str(board.id)}
+    raise (
+        BoardOwnerRequired(extra)
+        if need is BoardRight.MANAGE
+        else BoardIsReadOnly(extra)
+    )
+
+
+async def require_manager(uow: IBoardUnitOfWork, board: Board, user_id: UserID) -> None:
+    if await right_on(uow, board, user_id) < BoardRight.MANAGE:
+        _refuse(board, BoardRight.MANAGE)
+
+
+async def get_board(
+    uow: IBoardUnitOfWork,
+    board_id: BoardID,
+    user_id: UserID,
+    need: BoardRight = BoardRight.EDIT,
+) -> Board:
     board = await uow.boards.get(board_id)
-    if board is None or not board.is_accessible_by(user_id):
+    if board is None or not await _allows(uow, board, user_id, need):
         raise BoardNotFound({"board_id": str(board_id)})
     return board
 
 
 async def get_list(
-    uow: IBoardUnitOfWork, list_id: ListID, user_id: UserID
+    uow: IBoardUnitOfWork,
+    list_id: ListID,
+    user_id: UserID,
+    need: BoardRight = BoardRight.EDIT,
 ) -> tuple[BoardList, Board]:
     board_list = await uow.lists.get(list_id)
     board = await uow.boards.get(board_list.board_id) if board_list else None
-    if board_list is None or board is None or not board.is_accessible_by(user_id):
+    if (
+        board_list is None
+        or board is None
+        or not await _allows(uow, board, user_id, need)
+    ):
         raise ListNotFound({"list_id": str(list_id)})
     return board_list, board
 
 
 async def _find_card(
-    uow: IBoardUnitOfWork, card: Card | None, user_id: UserID
+    uow: IBoardUnitOfWork, card: Card | None, user_id: UserID, need: BoardRight
 ) -> tuple[Card, Board] | None:
     board = await uow.boards.get(card.board_id) if card else None
-    if card is None or board is None or not board.is_accessible_by(user_id):
+    if card is None or board is None or not await _allows(uow, board, user_id, need):
         return None
     return card, board
 
 
 async def get_card(
-    uow: IBoardUnitOfWork, card_id: CardID, user_id: UserID, *, lock: bool = False
+    uow: IBoardUnitOfWork,
+    card_id: CardID,
+    user_id: UserID,
+    need: BoardRight = BoardRight.EDIT,
+    *,
+    lock: bool = False,
 ) -> tuple[Card, Board]:
     card = await (uow.cards.get_locked(card_id) if lock else uow.cards.get(card_id))
-    found = await _find_card(uow, card, user_id)
+    found = await _find_card(uow, card, user_id, need)
     if found is None:
         raise CardNotFound({"card_id": str(card_id)})
     return found
@@ -77,7 +136,11 @@ async def get_label(
 ) -> tuple[Label, Board]:
     label = await uow.labels.get(label_id)
     board = await uow.boards.get(label.board_id) if label else None
-    if label is None or board is None or not board.is_accessible_by(user_id):
+    if (
+        label is None
+        or board is None
+        or not await _allows(uow, board, user_id, BoardRight.EDIT)
+    ):
         raise LabelNotFound({"label_id": str(label_id)})
     return label, board
 
@@ -87,7 +150,7 @@ async def get_checklist_item(
 ) -> ChecklistItem:
     item = await uow.checklist.get(item_id)
     card = await uow.cards.get(item.card_id) if item else None
-    if item is None or await _find_card(uow, card, user_id) is None:
+    if item is None or await _find_card(uow, card, user_id, BoardRight.EDIT) is None:
         raise ChecklistItemNotFound({"item_id": str(item_id)})
     return item
 
@@ -97,23 +160,21 @@ async def get_comment(
 ) -> tuple[Comment, Board]:
     comment = await uow.comments.get(comment_id)
     card = await uow.cards.get(comment.card_id) if comment else None
-    found = await _find_card(uow, card, user_id)
+    found = await _find_card(uow, card, user_id, BoardRight.EDIT)
     if comment is None or found is None:
         raise CommentNotFound({"comment_id": str(comment_id)})
     return comment, found[1]
 
 
 async def get_attachment(
-    uow: IBoardUnitOfWork, attachment_id: AttachmentID, user_id: UserID
+    uow: IBoardUnitOfWork,
+    attachment_id: AttachmentID,
+    user_id: UserID,
+    need: BoardRight = BoardRight.EDIT,
 ) -> tuple[Attachment, Card, Board]:
     attachment = await uow.attachments.get(attachment_id)
     card = await uow.cards.get(attachment.card_id) if attachment else None
-    found = await _find_card(uow, card, user_id)
+    found = await _find_card(uow, card, user_id, need)
     if attachment is None or found is None:
         raise AttachmentNotFound({"attachment_id": str(attachment_id)})
     return attachment, *found
-
-
-def require_owner(board: Board, user_id: UserID) -> None:
-    if not board.is_owned_by(user_id):
-        raise BoardOwnerRequired({"board_id": str(board.id)})

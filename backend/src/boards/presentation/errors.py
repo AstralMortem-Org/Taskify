@@ -9,6 +9,8 @@ ERROR_STATUS: dict[StrEnum, int] = {
     BoardErrorCode.LIST_NOT_FOUND: status.HTTP_404_NOT_FOUND,
     BoardErrorCode.CARD_NOT_FOUND: status.HTTP_404_NOT_FOUND,
     BoardErrorCode.BOARD_OWNER_REQUIRED: status.HTTP_403_FORBIDDEN,
+    BoardErrorCode.BOARD_IS_READ_ONLY: status.HTTP_403_FORBIDDEN,
+    BoardErrorCode.CANNOT_CREATE_BOARDS_HERE: status.HTTP_403_FORBIDDEN,
     BoardErrorCode.ASSIGNEE_NOT_ON_BOARD: status.HTTP_422_UNPROCESSABLE_CONTENT,
     BoardErrorCode.CARD_CHANGED: status.HTTP_409_CONFLICT,
     BoardErrorCode.LABEL_NOT_FOUND: status.HTTP_404_NOT_FOUND,

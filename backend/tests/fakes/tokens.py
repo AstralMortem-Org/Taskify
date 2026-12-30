@@ -7,6 +7,7 @@ raising :class:`InvalidToken` on an unknown/garbage token. Use
 malformed token) for a decode-path test.
 """
 
+import uuid
 from datetime import timedelta
 
 from shared.domain import clock
@@ -15,6 +16,7 @@ from users.application.ports.tokens import ITokens
 from users.domain.enums import TokenType, UserRole
 from users.domain.ids import UserID
 from users.domain.tokens import TokenPayload
+from users.domain.value_objects import Email
 
 
 class FakeTokens(ITokens):
@@ -30,6 +32,16 @@ class FakeTokens(ITokens):
 
     def create_password_reset_token(self, user_id: UserID, role: UserRole) -> str:
         return self._mint(user_id, role, TokenType.PASSWORD_RESET)
+
+    def create_email_verification_token(self, user_id: UserID, email: Email) -> str:
+        return f"verify.{user_id.value}.{email.value}"
+
+    def read_email_verification_token(self, token: str) -> tuple[UserID, Email]:
+        kind, _, rest = token.partition(".")
+        user_id, _, email = rest.partition(".")
+        if kind != "verify":
+            raise InvalidToken({"reason": "wrong type"})
+        return UserID(uuid.UUID(user_id)), Email(email)
 
     def create_oauth_state(self) -> str:
         return "valid-state"

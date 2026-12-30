@@ -38,6 +38,7 @@ def make_user(
     hashed_password: HashedPassword | None = None,
     role: UserRole = UserRole.USER,
     is_active: bool = True,
+    email_verified: bool = True,
 ) -> User:
     """Build a fully-hashed :class:`User`.
 
@@ -55,6 +56,7 @@ def make_user(
         else fake_digest(password),
         role=role,
         is_active=is_active,
+        email_verified=email_verified,
     )
 
 

@@ -11,6 +11,7 @@ from users.application.ports.tokens import ITokens
 from users.domain.enums import TokenType, UserRole
 from users.domain.ids import UserID
 from users.domain.tokens import TokenPayload
+from users.domain.value_objects import Email
 
 
 class JWTTokens(ITokens):
@@ -34,6 +35,23 @@ class JWTTokens(ITokens):
             TokenType.PASSWORD_RESET,
             self._config.password_reset_token_lifetime,
         )
+
+    def create_email_verification_token(self, user_id: UserID, email: Email) -> str:
+        return self._sign(
+            {
+                "sub": str(user_id.value),
+                "email": email.value,
+                "type": TokenType.EMAIL_VERIFICATION.value,
+            },
+            clock.now(),
+            self._config.email_verification_token_lifetime,
+        )
+
+    def read_email_verification_token(self, token: str) -> tuple[UserID, Email]:
+        claims = self._claims(token)
+        if claims.get("type") != TokenType.EMAIL_VERIFICATION:
+            raise InvalidToken(msg="Email verification token required")
+        return UserID(uuid.UUID(claims["sub"])), Email(claims["email"])
 
     def create_oauth_state(self) -> str:
         return self._sign(

@@ -11,6 +11,6 @@ class DeleteLabelCommandHandler(CommandHandler[DeleteLabelCommand, None]):
     async def handle(self, cmd: DeleteLabelCommand) -> None:
         async with self._uow:
             label, board = await access.get_label(self._uow, cmd.label_id, cmd.user_id)
-            access.require_owner(board, cmd.user_id)
+            await access.require_manager(self._uow, board, cmd.user_id)
             await self._uow.labels.delete(label)
             await self._uow.commit()

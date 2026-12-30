@@ -18,6 +18,7 @@ class UserErrorCode(StrEnum):
     USER_ALREADY_EXISTS = auto()
     UNSUPPORTED_AVATAR = auto()
     AVATAR_NOT_FOUND = auto()
+    EMAIL_NOT_VERIFIED = auto()
     OAUTH_FAILED = auto()
     OAUTH_NOT_CONFIGURED = auto()
     OAUTH_ACCOUNT_NOT_FOUND = auto()
@@ -67,3 +68,9 @@ class OAuthNotConfigured(ServiceUnavailable):
 
 class OAuthAccountNotFound(NotFound):
     code: StrEnum = UserErrorCode.OAUTH_ACCOUNT_NOT_FOUND
+
+
+class EmailNotVerified(Conflict):
+    """An account uses this address, but nobody has shown that it is theirs."""
+
+    code: StrEnum = UserErrorCode.EMAIL_NOT_VERIFIED

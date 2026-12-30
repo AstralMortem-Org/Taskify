@@ -9,7 +9,9 @@ from users.domain.enums import TokenType
 
 @pytest.fixture
 def handler(uow, tokens, email_sender) -> RequestPasswordResetCommandHandler:
-    return RequestPasswordResetCommandHandler(uow, tokens, email_sender)
+    return RequestPasswordResetCommandHandler(
+        uow, tokens, email_sender, "https://app.test"
+    )
 
 
 class TestHandle:
@@ -24,7 +26,7 @@ class TestHandle:
         assert len(email_sender.sent) == 1
         sent = email_sender.sent[0]
         assert sent.to == f.EMAIL
-        token = sent.body.rsplit(": ", 1)[-1]
+        token = sent.body.split("token=")[1].split()[0]
         assert tokens.decode(token).token_type is TokenType.PASSWORD_RESET
         assert uow.entered == 1
         assert uow.commits == 0
