@@ -30,6 +30,7 @@ from boards.domain.enums import (
     ActivityKind,
     AutomatedAction,
     BoardRole,
+    CardField,
     CardPriority,
     CardType,
     DevLinkKind,
@@ -136,6 +137,7 @@ class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardReposi
             owner_id=UserID(model.owner_id),
             is_public=bool(model.is_public),
             public_hash=model.public_hash,
+            hidden_card_fields=frozenset(map(CardField, model.hidden_card_fields)),
             members={
                 UserID(member.user_id): BoardRole(member.role)
                 for member in model.members
@@ -157,6 +159,7 @@ class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardReposi
         model.background = entity.background
         model.is_public = entity.is_public
         model.public_hash = entity.public_hash
+        model.hidden_card_fields = sorted(entity.hidden_card_fields)
 
         existing = {member.user_id: member for member in model.members}
         members = []

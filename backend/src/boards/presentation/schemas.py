@@ -28,6 +28,7 @@ from boards.application.commands import (
     PlanCardCommand,
     SaveViewCommand,
     SetBoardVisibilityCommand,
+    SetCardLookCommand,
 )
 from boards.application.queries import (
     ActivityResultDTO,
@@ -63,6 +64,7 @@ from boards.domain.enums import (
     AutomatedAction,
     BoardRight,
     BoardRole,
+    CardField,
     CardPriority,
     CardType,
     DevLinkKind,
@@ -176,6 +178,17 @@ class BoardVisibilityRequest(Schema):
             board_id=BoardID(board_id),
             is_public=self.is_public,
             is_shared=self.is_shared,
+        )
+
+
+class CardLookRequest(Schema):
+    hidden_fields: set[CardField]
+
+    def to_dto(self, user_id: UserID, board_id: uuid.UUID) -> SetCardLookCommand:
+        return SetCardLookCommand(
+            user_id=user_id,
+            board_id=BoardID(board_id),
+            hidden_fields=frozenset(self.hidden_fields),
         )
 
 
@@ -362,6 +375,7 @@ class BoardResponse(Schema):
     is_shared: bool
     is_public: bool
     public_hash: str | None
+    hidden_card_fields: list[CardField]
 
     @classmethod
     def from_dto(cls, dto: BoardResultDTO) -> BoardResponse:
@@ -376,6 +390,7 @@ class BoardResponse(Schema):
             is_shared=dto.is_shared,
             is_public=dto.is_public,
             public_hash=dto.public_hash,
+            hidden_card_fields=sorted(dto.hidden_card_fields),
         )
 
 
@@ -739,6 +754,7 @@ class PublicBoardResponse(Schema):
     key: str
     description: str | None
     background: str | None
+    hidden_card_fields: list[CardField]
     lists: list[PublicListResponse]
     labels: list[LabelResponse]
 
@@ -749,6 +765,7 @@ class PublicBoardResponse(Schema):
             key=dto.board.key,
             description=dto.board.description,
             background=dto.board.background,
+            hidden_card_fields=sorted(dto.board.hidden_card_fields),
             lists=[PublicListResponse.from_dto(item) for item in dto.lists],
             labels=[LabelResponse.from_dto(label) for label in dto.labels],
         )

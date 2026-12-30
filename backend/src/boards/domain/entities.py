@@ -8,6 +8,7 @@ from boards.domain.enums import (
     AutomatedAction,
     BoardRight,
     BoardRole,
+    CardField,
     CardPriority,
     CardType,
     DevLinkKind,
@@ -56,6 +57,8 @@ class Board(IDEntity[BoardID]):
     is_shared: bool = False
     is_public: bool = False
     public_hash: str | None = None
+    # Hidden rather than shown, so that fields added later appear by themselves.
+    hidden_card_fields: frozenset[CardField] = frozenset()
     members: dict[UserID, BoardRole] = field(default_factory=dict)
 
     @classmethod

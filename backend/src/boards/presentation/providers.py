@@ -73,6 +73,7 @@ from boards.application.handlers.search_cards import SearchCardsQueryHandler
 from boards.application.handlers.set_board_visibility import (
     SetBoardVisibilityCommandHandler,
 )
+from boards.application.handlers.set_card_look import SetCardLookCommandHandler
 from boards.application.handlers.start_sprint import StartSprintCommandHandler
 from boards.application.handlers.unlink_cards import UnlinkCardsCommandHandler
 from boards.application.handlers.watch_card import WatchCardCommandHandler
@@ -138,6 +139,15 @@ async def set_board_visibility_command_handler(uow: UOWDep):
 
 SetBoardVisibilityCommandHandlerDep = Annotated[
     SetBoardVisibilityCommandHandler, Depends(set_board_visibility_command_handler)
+]
+
+
+async def set_card_look_command_handler(uow: UOWDep):
+    return SetCardLookCommandHandler(uow)
+
+
+SetCardLookCommandHandlerDep = Annotated[
+    SetCardLookCommandHandler, Depends(set_card_look_command_handler)
 ]
 
 

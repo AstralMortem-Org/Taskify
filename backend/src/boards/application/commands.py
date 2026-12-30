@@ -5,6 +5,7 @@ from boards.domain.entities import CardFields, CardFilter
 from boards.domain.enums import (
     AutomatedAction,
     BoardRole,
+    CardField,
     CardType,
     ImportSource,
     LinkKind,
@@ -65,6 +66,13 @@ class SetBoardVisibilityCommand(Command):
     board_id: BoardID
     is_public: bool
     is_shared: bool
+
+
+@dataclass(slots=True, frozen=True)
+class SetCardLookCommand(Command):
+    user_id: UserID
+    board_id: BoardID
+    hidden_fields: frozenset[CardField]
 
 
 @dataclass(slots=True, frozen=True)

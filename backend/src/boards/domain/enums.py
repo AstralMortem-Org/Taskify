@@ -57,6 +57,22 @@ class CardPriority(StrEnum):
     URGENT = "urgent"
 
 
+class CardField(StrEnum):
+    """What a card on the board shows besides its title; a board can hide any."""
+
+    LABELS = "labels"
+    EPIC = "epic"
+    DUE_DATE = "due_date"
+    PROGRESS = "progress"  # of its checklist and the cards inside
+    COMMENTS = "comments"
+    ATTACHMENTS = "attachments"
+    TYPE = "type"
+    KEY = "key"
+    PRIORITY = "priority"
+    ESTIMATE = "estimate"
+    ASSIGNEE = "assignee"
+
+
 class ActivityKind(StrEnum):
     CREATED = "created"
     EDITED = "edited"

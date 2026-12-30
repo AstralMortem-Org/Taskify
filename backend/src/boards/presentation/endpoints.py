@@ -169,6 +169,17 @@ async def set_board_visibility(
     return schemas.BoardResponse.from_dto(result)
 
 
+@boards_router.put("/{board_id}/card-look", response_model=schemas.BoardResponse)
+async def set_card_look(
+    board_id: uuid.UUID,
+    body: schemas.CardLookRequest,
+    uid: UIDDep,
+    handler: providers.SetCardLookCommandHandlerDep,
+):
+    result = await handler.handle(body.to_dto(uid, board_id))
+    return schemas.BoardResponse.from_dto(result)
+
+
 @boards_router.put("/{board_id}/workspace", response_model=schemas.BoardResponse)
 async def move_board(
     board_id: uuid.UUID,

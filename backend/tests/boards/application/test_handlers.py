@@ -15,11 +15,12 @@ from boards.application.handlers.edit_card import EditCardCommandHandler
 from boards.application.handlers.get_board import GetBoardQueryHandler
 from boards.application.handlers.get_public_board import GetPublicBoardQueryHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
+from boards.application.handlers.set_card_look import SetCardLookCommandHandler
 from boards.application.queries import (
     GetBoardQuery,
     GetPublicBoardQuery,
 )
-from boards.domain.enums import BoardRight, BoardRole
+from boards.domain.enums import BoardRight, BoardRole, CardField
 from boards.domain.ids import BoardID
 from tests import factories as f
 from users.application.exceptions import UserNotFound
@@ -160,3 +161,17 @@ async def test_card_cannot_leave_its_board(boards_uow, todo):
         await MoveCardCommandHandler(boards_uow).handle(
             c.MoveCardCommand(f.USER_ID, card.id, elsewhere.id, 0)
         )
+
+
+async def test_card_look_is_kept_and_shown_to_everybody(boards_uow, board):
+    hidden = frozenset({CardField.KEY, CardField.LABELS})
+    await SetCardLookCommandHandler(boards_uow).handle(
+        c.SetCardLookCommand(f.USER_ID, board.id, hidden)
+    )
+    board.publish()
+
+    shown = await GetPublicBoardQueryHandler(boards_uow).handle(
+        GetPublicBoardQuery(board.public_hash)
+    )
+
+    assert shown.board.hidden_card_fields == hidden

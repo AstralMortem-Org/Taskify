@@ -24,6 +24,7 @@ from boards.domain.enums import (
     AutomatedAction,
     BoardRight,
     BoardRole,
+    CardField,
     CardPriority,
     CardType,
     DevLinkKind,
@@ -103,6 +104,7 @@ class BoardResultDTO(QueryResultDTO):
     is_shared: bool
     is_public: bool
     public_hash: str | None
+    hidden_card_fields: frozenset[CardField]
 
     @classmethod
     def from_entity(cls, board: Board) -> BoardResultDTO:
@@ -117,6 +119,7 @@ class BoardResultDTO(QueryResultDTO):
             is_shared=board.is_shared,
             is_public=board.is_public,
             public_hash=board.public_hash if board.is_public else None,
+            hidden_card_fields=board.hidden_card_fields,
         )
 
 

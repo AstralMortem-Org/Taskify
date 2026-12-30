@@ -12,6 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from shared.infrastructure.db.orm import BaseORM
@@ -49,6 +50,7 @@ class BoardORM(BaseORM):
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     public_hash: Mapped[str | None] = mapped_column(String, unique=True, index=True)
     is_public: Mapped[bool | None] = mapped_column(default=False)
+    hidden_card_fields: Mapped[list[str]] = mapped_column(ARRAY(String(16)))
 
     members: Mapped[list[BoardMemberORM]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", passive_deletes=True
