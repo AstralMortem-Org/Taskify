@@ -8,19 +8,12 @@ const plot = ref({ left: 0, right: 1 })
 const hovered = ref<number | null>(null)
 
 const now = Date.now()
-const cards = computed(() => props.data.map(({ card, started_at, completed_at }) => {
-  const done = new Date(completed_at).getTime()
-  return { ...card, done, days: (done - new Date(started_at).getTime()) / DAY_MS }
-}))
-const typical = computed(() => percentile(cards.value.map(card => card.days), 0.5))
+const cards = computed(() => props.data.map(cycle => ({ ...cycle.card, done: Date.parse(cycle.completed_at), days: cycleDays(cycle) })))
 const most = computed(() => percentile(cards.value.map(card => card.days), 0.85))
 
 function x(time: number) {
   const { left, right } = plot.value
   return left + 8 + (1 - (now - time) / (props.days * DAY_MS)) * (right - left - 16)
-}
-function show(days: number) {
-  return days < 1 ? t('chart.hours', { value: Math.max(1, Math.round(days * 24)) }) : t('chart.days', { value: Math.round(days * 10) / 10 })
 }
 function dayOf(time: number) {
   return new Date(time).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' })
@@ -37,31 +30,13 @@ const tip = computed(() => {
   return card && {
     x: x(card.done),
     title: t('chart.doneOn', { card: `${props.boardKey}-${card.number}`, date: dayOf(card.done) }),
-    rows: [{ value: show(card.days), label: card.title.length > 40 ? `${card.title.slice(0, 40)}…` : card.title }]
+    rows: [{ value: formatDays(card.days), label: card.title.length > 40 ? `${card.title.slice(0, 40)}…` : card.title }]
   }
 })
 </script>
 
 <template>
   <div class="flex flex-col gap-2">
-    <dl class="flex gap-8">
-      <div>
-        <dt class="text-sm text-muted">
-          {{ t('chart.half') }}
-        </dt>
-        <dd class="text-2xl font-semibold">
-          {{ show(typical) }}
-        </dd>
-      </div>
-      <div>
-        <dt class="text-sm text-muted">
-          {{ t('chart.most') }}
-        </dt>
-        <dd class="text-2xl font-semibold">
-          {{ show(most) }}
-        </dd>
-      </div>
-    </dl>
     <ChartPlot
       :label="t('chart.cycleLabel')"
       :max="Math.max(...cards.map(card => card.days))"
@@ -86,13 +61,13 @@ const tip = computed(() => {
           text-anchor="end"
           class="fill-(--ui-text-muted) text-xs"
         >
-          {{ t('chart.mostLine', { time: show(most) }) }}
+          {{ t('chart.mostLine', { time: formatDays(most) }) }}
         </text>
         <NuxtLink
           v-for="(card, index) in cards"
           :key="card.id"
           :to="{ query: { ...route.query, card: card.number } }"
-          :aria-label="`${boardKey}-${card.number} ${card.title}: ${show(card.days)}`"
+          :aria-label="`${boardKey}-${card.number} ${card.title}: ${formatDays(card.days)}`"
           class="outline-none"
           @pointerenter="hovered = index"
           @pointerleave="hovered = null"
@@ -117,7 +92,7 @@ const tip = computed(() => {
     </ChartPlot>
     <ChartTable
       :columns="[t('chart.card'), t('chart.done'), t('chart.time')]"
-      :rows="cards.map(card => [`${boardKey}-${card.number} ${card.title}`, dayOf(card.done), show(card.days)])"
+      :rows="cards.map(card => [`${boardKey}-${card.number} ${card.title}`, dayOf(card.done), formatDays(card.days)])"
     />
   </div>
 </template>

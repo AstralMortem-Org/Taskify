@@ -95,6 +95,10 @@ function onKey(step: number) {
           :y2="bottom"
           class="stroke-(--ui-border-accented)"
         />
+        <polygon
+          :points="[`${x(start)},${bottom}`, ...points.map(point => `${x(point.time)},${y(point.left)}`), `${x(points.at(-1)!.time)},${bottom}`].join(' ')"
+          class="fill-series-1/10"
+        />
         <polyline
           :points="points.map(point => `${x(point.time)},${y(point.left)}`).join(' ')"
           fill="none"

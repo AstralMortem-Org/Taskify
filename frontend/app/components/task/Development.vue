@@ -12,14 +12,11 @@ function look(link: DevLink) {
 </script>
 
 <template>
-  <section
+  <TaskSection
     v-if="detail?.development.length"
-    class="flex flex-col gap-2"
-    :aria-label="t('development.title')"
+    :title="t('development.title')"
+    icon="i-lucide-git-branch"
   >
-    <h3 class="font-semibold">
-      {{ t('development.title') }}
-    </h3>
     <ul class="flex flex-col gap-1">
       <li
         v-for="link in detail.development"
@@ -44,5 +41,5 @@ function look(link: DevLink) {
         />
       </li>
     </ul>
-  </section>
+  </TaskSection>
 </template>

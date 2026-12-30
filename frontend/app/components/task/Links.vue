@@ -12,6 +12,7 @@ const relations = (['blocks', 'relates', 'duplicates'] as LinkKind[]).flatMap(ki
   (kind === 'relates' ? [true] : [true, false]).map(isSource => ({ value: `${kind}:${isSource}`, label: describeLink(kind, isSource) })))
 const relation = ref('blocks:true')
 const other = ref<string>()
+const adding = ref(false)
 const candidates = ref<Card[] | null>(null)
 const items = computed(() => (candidates.value ?? [])
   .filter(card => card.id !== props.card.id)
@@ -26,20 +27,35 @@ function loadCandidates(isOpen: boolean) {
 async function add() {
   const id = other.value
   const [kind, isSource] = relation.value.split(':') as [LinkKind, string]
-  if (id && await attempt(() => addLink(props.card, kind, isSource === 'true', id))) other.value = undefined
+  if (id && await attempt(() => addLink(props.card, kind, isSource === 'true', id))) {
+    other.value = undefined
+    adding.value = false
+  }
 }
 </script>
 
 <template>
-  <section
+  <TaskSection
     v-if="detail && (detail.links.length || canEdit)"
-    class="flex flex-col gap-2"
-    :aria-label="t('links.title')"
+    :title="t('links.title')"
+    icon="i-lucide-link-2"
   >
-    <h3 class="font-semibold">
-      {{ t('links.title') }}
-    </h3>
-    <ul class="flex flex-col gap-1">
+    <template #side>
+      <UButton
+        v-if="canEdit"
+        :label="t('links.new')"
+        icon="i-lucide-plus"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        :aria-expanded="adding"
+        @click="adding = !adding"
+      />
+    </template>
+    <ul
+      v-if="detail.links.length"
+      class="flex flex-col gap-1"
+    >
       <li
         v-for="link in detail.links"
         :key="link.id"
@@ -64,7 +80,7 @@ async function add() {
       </li>
     </ul>
     <form
-      v-if="canEdit"
+      v-if="adding"
       class="flex flex-wrap gap-2"
       @submit.prevent="add"
     >
@@ -92,5 +108,5 @@ async function add() {
         :disabled="!other"
       />
     </form>
-  </section>
+  </TaskSection>
 </template>

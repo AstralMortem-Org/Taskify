@@ -87,7 +87,7 @@ const assignees = computed(() => {
   }))
   const current = props.card.assigned_to_id
   return current && !items.some(item => item.value === current)
-    ? [...items, { value: current, label: t('card.formerMember') }]
+    ? [...items, { value: current, label: t('card.formerMember'), avatar: undefined }]
     : items
 })
 
@@ -191,9 +191,23 @@ const tabs = computed(() => [
     :open="open"
     :title="`${boardKey}-${card.number}`"
     :description="locked ? t('card.one') : t('card.edit')"
-    :ui="{ content: isPublic ? 'max-w-xl' : 'max-w-4xl', footer: 'flex-wrap justify-end' }"
+    :ui="{
+      content: ['max-sm:h-dvh max-sm:max-h-dvh max-sm:w-screen max-sm:rounded-none', isPublic ? 'max-w-xl' : 'max-w-5xl'],
+      description: 'sr-only',
+      footer: 'flex-wrap justify-end'
+    }"
     @update:open="close"
   >
+    <template #title>
+      <span class="flex items-center gap-2 text-sm font-medium text-muted">
+        <UIcon
+          :name="cardTypes[state.type].icon"
+          class="size-4"
+          :class="cardTypes[state.type].color"
+        />
+        {{ boardKey }}-{{ card.number }}
+      </span>
+    </template>
     <template
       v-if="!isPublic"
       #actions
@@ -247,129 +261,62 @@ const tabs = computed(() => [
           class="font-medium text-primary"
         >{{ boardKey }}-{{ detail.parent.number }} {{ detail.parent.title }}</ULink>
       </p>
-      <UForm
-        :id="formId"
-        :state="state"
-        :validate="validate"
-        :disabled="locked"
+      <!-- The form takes no box itself: its details stand beside what is below it, which has forms of its own. -->
+      <div
         class="grid gap-6"
-        :class="{ 'md:grid-cols-[1fr_16rem]': !isPublic }"
-        @submit="submit"
+        :class="{ 'md:grid-cols-[minmax(0,1fr)_20rem] md:grid-rows-[auto_1fr]': !isPublic }"
       >
-        <div class="flex min-w-0 flex-col gap-4">
-          <UFormField
-            :label="t('common.title')"
-            name="title"
-            required
-          >
-            <UInput
-              v-model="state.title"
-              maxlength="255"
-              required
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('common.description')"
-            name="description"
-          >
-            <LazyMarkdownEditor
-              v-model="state.description"
-              :label="t('common.description')"
-              :disabled="locked"
-            />
-          </UFormField>
-          <UFormField name="is_completed">
-            <USwitch
-              v-model="state.is_completed"
-              :label="t('card.completed')"
-            />
-          </UFormField>
-        </div>
-        <div class="flex min-w-0 flex-col gap-4">
-          <div class="grid grid-cols-2 gap-4 md:grid-cols-1">
+        <UForm
+          :id="formId"
+          :state="state"
+          :validate="validate"
+          :disabled="locked"
+          class="contents"
+          @submit="submit"
+        >
+          <div class="flex min-w-0 flex-col gap-4">
             <UFormField
-              :label="t('card.type')"
-              name="type"
+              :label="t('common.title')"
+              name="title"
+              :ui="{ label: 'sr-only', container: 'mt-0' }"
             >
-              <USelect
-                v-model="state.type"
-                :items="isPublic ? toItems(cardTypes) : typeItems"
-                :icon="cardTypes[state.type].icon"
-                class="w-full"
+              <!-- Grows with a long title, which is still a single line. -->
+              <UTextarea
+                :model-value="state.title"
+                variant="ghost"
+                autoresize
+                :rows="1"
+                maxlength="255"
+                required
+                class="-mx-2.5 w-[calc(100%+1.25rem)]"
+                :ui="{ base: 'resize-none text-xl font-semibold tracking-tight text-highlighted md:text-2xl' }"
+                @update:model-value="value => state.title = String(value).replace(/\s*\n\s*/g, ' ')"
+                @keydown.enter.prevent="($event.target as HTMLTextAreaElement).form?.requestSubmit()"
               />
             </UFormField>
             <UFormField
-              :label="t('card.priority')"
-              name="priority"
+              :label="t('common.description')"
+              name="description"
             >
-              <USelect
-                v-model="state.priority"
-                :items="toItems(cardPriorities)"
-                :icon="cardPriorities[state.priority].icon"
-                class="w-full"
+              <LazyMarkdownEditor
+                v-model="state.description"
+                :label="t('common.description')"
+                :disabled="locked"
               />
             </UFormField>
           </div>
-          <UFormField
-            :label="t('card.labels')"
-            name="label_ids"
+          <div
+            class="flex min-w-0 flex-col gap-3 self-start rounded-xl bg-muted p-4"
+            :class="{ 'md:row-span-2': !isPublic }"
           >
-            <USelectMenu
-              v-model="state.label_ids"
-              :items="labelItems"
-              value-key="value"
-              multiple
-              :create-item="!locked"
-              :placeholder="t('common.none')"
-              class="w-full"
-              @create="createLabel"
-            >
-              <template #item-leading="{ item }">
-                <span
-                  class="size-4 rounded-full"
-                  :style="{ backgroundColor: item.color }"
-                />
-              </template>
-            </USelectMenu>
-          </UFormField>
-          <UFormField
-            v-if="!isPublic"
-            :label="t('card.startDate')"
-            name="start_date"
-          >
-            <DateField
-              v-model="state.start_date"
-              :label="t('card.startDate')"
-              :disabled="locked"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('card.dueDate')"
-            name="due_date"
-          >
-            <DateField
-              v-model="state.due_date"
-              :label="t('card.dueDate')"
-              time
-              :disabled="locked"
-            />
-          </UFormField>
-          <template v-if="!isPublic">
-            <UFormField
-              :label="t('card.assignedTo')"
-              name="assigned_to_id"
-            >
-              <USelectMenu
-                v-model="state.assigned_to_id"
-                :items="assignees"
-                value-key="value"
-                :placeholder="t('common.nobody')"
-                :clear="!locked"
-                class="w-full"
+            <UFormField name="is_completed">
+              <USwitch
+                v-model="state.is_completed"
+                :label="t('card.completed')"
               />
             </UFormField>
             <UFormField
+              v-if="!isPublic"
               :label="t('card.column')"
               name="list_id"
             >
@@ -380,7 +327,80 @@ const tabs = computed(() => [
               />
             </UFormField>
             <UFormField
-              v-if="cardLevel(state.type) === 1 && epicItems.length"
+              v-if="!isPublic"
+              :label="t('card.assignedTo')"
+              name="assigned_to_id"
+            >
+              <USelectMenu
+                v-model="state.assigned_to_id"
+                :items="assignees"
+                :avatar="assignees.find(item => item.value === state.assigned_to_id)?.avatar"
+                value-key="value"
+                :placeholder="t('common.nobody')"
+                :clear="!locked"
+                class="w-full"
+              />
+            </UFormField>
+            <div class="grid grid-cols-2 gap-3">
+              <UFormField
+                :label="t('card.priority')"
+                name="priority"
+              >
+                <USelect
+                  v-model="state.priority"
+                  :items="toItems(cardPriorities)"
+                  :icon="cardPriorities[state.priority].icon"
+                  class="w-full"
+                />
+              </UFormField>
+              <UFormField
+                :label="t('card.type')"
+                name="type"
+              >
+                <USelect
+                  v-model="state.type"
+                  :items="isPublic ? toItems(cardTypes) : typeItems"
+                  :icon="cardTypes[state.type].icon"
+                  class="w-full"
+                />
+              </UFormField>
+            </div>
+            <UFormField
+              :label="t('card.labels')"
+              name="label_ids"
+            >
+              <USelectMenu
+                v-model="state.label_ids"
+                :items="labelItems"
+                value-key="value"
+                multiple
+                :create-item="!locked"
+                :placeholder="t('common.none')"
+                class="w-full"
+                @create="createLabel"
+              >
+                <template
+                  v-if="state.label_ids.length"
+                  #default
+                >
+                  <span class="flex flex-wrap gap-1">
+                    <TaskLabel
+                      v-for="label in labels.filter(label => state.label_ids.includes(label.id))"
+                      :key="label.id"
+                      :label="label"
+                    />
+                  </span>
+                </template>
+                <template #item-leading="{ item }">
+                  <span
+                    class="size-4 rounded-full"
+                    :style="{ backgroundColor: item.color }"
+                  />
+                </template>
+              </USelectMenu>
+            </UFormField>
+            <UFormField
+              v-if="!isPublic && cardLevel(state.type) === 1 && epicItems.length"
               :label="t('card.epic')"
               name="parent_id"
             >
@@ -393,7 +413,10 @@ const tabs = computed(() => [
                 class="w-full"
               />
             </UFormField>
-            <div class="grid grid-cols-2 gap-4 md:grid-cols-1">
+            <div
+              v-if="!isPublic"
+              class="grid grid-cols-2 gap-3"
+            >
               <UFormField
                 :label="t('card.sprint')"
                 name="place"
@@ -417,50 +440,72 @@ const tabs = computed(() => [
                 />
               </UFormField>
             </div>
-          </template>
-        </div>
-      </UForm>
-
-      <div
-        v-if="!isPublic"
-        class="mt-6 flex flex-col gap-6 border-t border-default pt-6"
-      >
-        <template v-if="detail?.id === card.id">
-          <TaskTime
-            :card="card"
-            :board-key="boardKey"
-          />
-          <TaskChildren
-            v-if="card.type !== 'subtask'"
-            :card="card"
-            :board-key="boardKey"
-          />
-          <TaskChecklist :card="card" />
-          <TaskLinks
-            :card="card"
-            :board-key="boardKey"
-          />
-          <TaskDevelopment />
-          <TaskAttachments :card="card" />
-          <UTabs
-            :items="tabs"
-            variant="link"
-          >
-            <template #comments>
-              <TaskComments
-                :card="card"
-                class="pt-2"
+            <UFormField
+              v-if="!isPublic"
+              :label="t('card.startDate')"
+              name="start_date"
+            >
+              <DateField
+                v-model="state.start_date"
+                :label="t('card.startDate')"
+                :disabled="locked"
               />
-            </template>
-            <template #history>
-              <TaskHistory class="pt-2" />
-            </template>
-          </UTabs>
-        </template>
-        <USkeleton
-          v-else
-          class="h-32"
-        />
+            </UFormField>
+            <UFormField
+              :label="t('card.dueDate')"
+              name="due_date"
+            >
+              <DateField
+                v-model="state.due_date"
+                :label="t('card.dueDate')"
+                time
+                :disabled="locked"
+              />
+            </UFormField>
+          </div>
+        </UForm>
+
+        <div
+          v-if="!isPublic"
+          class="flex min-w-0 flex-col gap-6 md:col-start-1"
+        >
+          <template v-if="detail?.id === card.id">
+            <TaskChildren
+              v-if="card.type !== 'subtask'"
+              :card="card"
+              :board-key="boardKey"
+            />
+            <TaskChecklist :card="card" />
+            <TaskLinks
+              :card="card"
+              :board-key="boardKey"
+            />
+            <TaskDevelopment />
+            <TaskAttachments :card="card" />
+            <TaskTime
+              :card="card"
+              :board-key="boardKey"
+            />
+            <UTabs
+              :items="tabs"
+              variant="link"
+            >
+              <template #comments>
+                <TaskComments
+                  :card="card"
+                  class="pt-2"
+                />
+              </template>
+              <template #history>
+                <TaskHistory class="pt-2" />
+              </template>
+            </UTabs>
+          </template>
+          <USkeleton
+            v-else
+            class="h-32"
+          />
+        </div>
       </div>
     </template>
     <template

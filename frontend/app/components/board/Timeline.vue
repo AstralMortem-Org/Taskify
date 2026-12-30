@@ -9,7 +9,7 @@ interface Row {
 }
 
 const props = defineProps<{ matches: (card: Card) => boolean }>()
-const { board, plan, loadPlan } = useBoard()
+const { board, plan, people, loadPlan } = useBoard()
 const attempt = useErrorToast()
 const route = useRoute()
 const loaded = ref(false)
@@ -19,15 +19,20 @@ watch(board, async () => {
   if (!board.value || !await attempt(loadPlan) || loaded.value) return
   loaded.value = true
   await nextTick()
-  scroller.value?.scrollTo({ left: x(today) - 160 })
+  showToday()
 }, { immediate: true })
 onUnmounted(() => {
   plan.value = []
 })
 
+function showToday() {
+  scroller.value?.scrollTo({ left: x(today) - 160 })
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000
 const scale = ref(16) // pixels a day
 const scales = [{ value: 32, label: t('timeline.weeks') }, { value: 16, label: t('timeline.months') }, { value: 5, label: t('timeline.quarters') }]
+watch(scale, showToday, { flush: 'post' })
 const dayNumber = (day: string) => Math.floor(Date.parse(day.slice(0, 10)) / DAY_MS)
 const today = dayNumber(toDay(new Date()))
 
@@ -90,10 +95,31 @@ function describe({ card, from, to }: Row) {
   return `${board.value?.key}-${card.number} ${card.title}: ${from === to ? day(from) : `${day(from)} – ${day(to)}`}`
 }
 
-function colorOf({ card, to }: Row) {
-  if (card.is_completed) return 'bg-success'
-  if (card.due_date && to < today) return 'bg-error'
-  return card.type === 'epic' ? 'bg-inverted' : 'bg-primary'
+// Sprints with both dates, drawn above the cards.
+const sprints = computed(() => board.value?.sprints.flatMap(({ id, name, status, start_date, end_date }) =>
+  start_date && end_date ? [{ id, name, isActive: status === 'active', from: dayNumber(start_date), to: dayNumber(end_date) }] : []) ?? [])
+
+function spanOf({ from, to }: { from: number, to: number }) {
+  return { left: `calc(var(--names) + ${x(from)}px)`, width: `${Math.max(6, x(to + 1) - x(from) - 2)}px` }
+}
+
+const looks = {
+  open: 'border-primary bg-[color-mix(in_oklab,var(--ui-primary)_15%,var(--ui-bg))]',
+  overdue: 'border-error bg-[color-mix(in_oklab,var(--ui-error)_15%,var(--ui-bg))]',
+  done: 'border-success bg-[color-mix(in_oklab,var(--ui-success)_15%,var(--ui-bg))]'
+}
+function lookOf({ card, to }: Row) {
+  if (card.is_completed) return looks.done
+  return card.due_date && to < today ? looks.overdue : looks.open
+}
+
+function progressOf({ is_completed, counts }: Card) {
+  if (is_completed) return 100
+  return counts?.subtasks_total ? counts.subtasks_done / counts.subtasks_total * 100 : 0
+}
+
+function assigneeOf(card: Card) {
+  return people.value.find(person => person.id === card.assigned_to_id)
 }
 </script>
 
@@ -114,46 +140,99 @@ function colorOf({ card, to }: Row) {
     class="flex flex-col gap-3"
   >
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <span class="flex items-center gap-1.5"><span class="h-2 w-4 rounded-full bg-inverted" /> {{ t('timeline.epic') }}</span>
       <span
-        v-for="item in [['bg-inverted', t('timeline.epic')], ['bg-primary', t('timeline.open')], ['bg-error', t('timeline.overdue')], ['bg-success', t('timeline.done')]]"
-        :key="item[1]"
+        v-for="(look, name) in looks"
+        :key="name"
         class="flex items-center gap-1.5"
       ><span
-        class="size-3 rounded-xs"
-        :class="item[0]"
-      /> {{ item[1] }}</span>
-      <USelect
-        v-model="scale"
-        :items="scales"
-        :aria-label="t('timeline.scale')"
-        class="ml-auto w-32"
-      />
+        class="h-3.5 w-4 rounded-xs border-l-3"
+        :class="look"
+      /> {{ t(`timeline.${name}`) }}</span>
+      <div class="ml-auto flex items-center gap-2">
+        <UButton
+          :label="t('timeline.today')"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          @click="showToday"
+        />
+        <UFieldGroup
+          size="sm"
+          role="group"
+          :aria-label="t('timeline.scale')"
+        >
+          <UButton
+            v-for="item in scales"
+            :key="item.value"
+            :label="item.label"
+            color="neutral"
+            :variant="scale === item.value ? 'subtle' : 'outline'"
+            :aria-pressed="scale === item.value"
+            @click="scale = item.value"
+          />
+        </UFieldGroup>
+      </div>
     </div>
     <div
       ref="scroller"
       tabindex="0"
       role="region"
       :aria-label="t('board.timeline')"
-      class="overflow-x-auto rounded-xl bg-default text-default outline-primary focus-visible:outline-2"
+      class="max-h-[max(24rem,calc(100dvh-18rem))] overflow-auto rounded-xl bg-default text-default ring ring-default outline-primary focus-visible:outline-2"
     >
       <div
         class="relative"
         :style="{ width: `calc(var(--names) + ${x(last + 1)}px)` }"
-        style="--names: clamp(7rem, 30vw, 14rem)"
+        style="--names: clamp(8rem, 30vw, 17rem)"
       >
-        <div class="flex h-8 items-center border-b border-default text-xs text-muted">
-          <div class="sticky left-0 z-20 h-full w-(--names) shrink-0 border-r border-default bg-default" />
+        <div class="sticky top-0 z-20 border-b border-default bg-default text-xs text-muted">
+          <div class="flex h-7 items-center">
+            <div class="sticky left-0 z-10 h-full w-(--names) shrink-0 border-r border-default bg-default" />
+            <div
+              v-for="month in months"
+              :key="month.from"
+              class="shrink-0 px-1.5 font-medium whitespace-nowrap text-default"
+              :style="{ width: `${month.width}px` }"
+            >
+              <span
+                v-if="month.width > 40"
+                class="sticky left-[calc(var(--names)+0.375rem)]"
+              >{{ month.label }}</span>
+            </div>
+          </div>
+          <div class="relative h-6">
+            <div class="sticky left-0 z-10 h-full w-(--names) border-r border-default bg-default" />
+            <span
+              v-for="week in weeks"
+              :key="week"
+              class="absolute top-0.5 pl-1.5 tabular-nums"
+              :style="{ left: `calc(var(--names) + ${x(week)}px)` }"
+            >{{ new Date(week * DAY_MS).getUTCDate() }}</span>
+            <span
+              class="absolute top-0.5 -translate-x-1/2 rounded-full bg-primary px-2 py-px font-medium text-inverted"
+              :style="{ left: `calc(var(--names) + ${x(today)}px)` }"
+            >{{ t('timeline.today') }}</span>
+          </div>
           <div
-            v-for="month in months"
-            :key="month.from"
-            class="shrink-0 truncate border-r border-default px-1.5 leading-8"
-            :style="{ width: `${month.width}px` }"
+            v-if="sprints.length"
+            class="relative h-7"
           >
-            {{ month.width > 40 ? month.label : '' }}
+            <div class="sticky left-0 z-10 flex h-full w-(--names) items-center border-r border-default bg-default px-3">
+              {{ t('timeline.sprints') }}
+            </div>
+            <span
+              v-for="sprint in sprints"
+              :key="sprint.id"
+              class="absolute top-0.5 h-5 overflow-clip rounded px-1.5 leading-5"
+              :class="sprint.isActive ? 'bg-primary/15 font-medium text-highlighted' : 'bg-elevated text-default'"
+              :style="spanOf(sprint)"
+              :title="sprint.name"
+            ><span class="sticky left-[calc(var(--names)+0.375rem)] block w-fit max-w-full truncate">{{ sprint.name }}</span></span>
           </div>
         </div>
         <div
-          class="pointer-events-none absolute inset-y-0 top-8 left-(--names)"
+          class="pointer-events-none absolute inset-y-0 left-(--names)"
           aria-hidden="true"
         >
           <div
@@ -163,7 +242,7 @@ function colorOf({ card, to }: Row) {
             :style="{ left: `${x(week)}px` }"
           />
           <div
-            class="absolute inset-y-0 w-0.5 bg-error"
+            class="absolute inset-y-0 w-px bg-primary"
             :style="{ left: `${x(today)}px` }"
           />
         </div>
@@ -171,38 +250,55 @@ function colorOf({ card, to }: Row) {
           <li
             v-for="row in rows"
             :key="row.card.id"
-            class="flex h-9 items-center border-b border-default"
+            class="group flex h-10 items-center border-b border-default last:border-0"
           >
             <NuxtLink
               :to="{ query: { ...route.query, card: row.card.number } }"
               :aria-label="describe(row)"
               :title="describe(row)"
-              class="sticky left-0 z-10 flex h-full w-(--names) shrink-0 items-center gap-1.5 border-r border-default bg-default px-2 text-sm outline-primary hover:underline focus-visible:outline-2"
-              :class="{ 'pl-6': row.isChild, 'font-semibold': row.card.type === 'epic' }"
+              class="sticky left-0 z-10 flex h-full w-(--names) shrink-0 items-center gap-2 border-r border-default bg-default px-3 text-sm -outline-offset-2 outline-primary group-hover:bg-muted focus-visible:outline-2"
+              :class="{ 'pl-7': row.isChild, 'font-semibold': row.card.type === 'epic' }"
             >
               <UIcon
                 :name="cardTypes[row.card.type].icon"
                 class="shrink-0"
                 :class="cardTypes[row.card.type].color"
               />
-              <span class="truncate">{{ row.card.title }}</span>
+              <span class="min-w-0 flex-1 truncate">{{ row.card.title }}</span>
+              <UserAvatar
+                v-if="assigneeOf(row.card)"
+                :person="assigneeOf(row.card)!"
+                size="2xs"
+                class="hidden sm:inline-flex"
+              />
             </NuxtLink>
             <NuxtLink
               :to="{ query: { ...route.query, card: row.card.number } }"
               tabindex="-1"
               aria-hidden="true"
               :title="describe(row)"
-              class="absolute rounded hover:brightness-90"
-              :class="[colorOf(row), row.card.type === 'epic' ? 'h-2.5' : 'h-5']"
-              :style="{ left: `calc(var(--names) + ${x(row.from)}px)`, width: `${Math.max(6, x(row.to + 1) - x(row.from) - 2)}px` }"
-            />
+              class="absolute overflow-clip hover:brightness-95"
+              :class="row.card.type === 'epic' ? 'h-2.5 rounded-full bg-accented' : ['h-6 rounded border-l-3 px-1.5 text-xs/6 text-highlighted', lookOf(row)]"
+              :style="spanOf(row)"
+            >
+              <span
+                v-if="row.card.type === 'epic'"
+                class="block h-full rounded-full bg-inverted"
+                :style="{ width: `${progressOf(row.card)}%` }"
+              />
+              <!-- Stays in sight when the start of the bar has been scrolled away. -->
+              <span
+                v-else-if="x(row.to + 1) - x(row.from) > 60"
+                class="sticky left-[calc(var(--names)+0.375rem)] block w-fit max-w-full truncate"
+              >{{ row.card.title }}</span>
+            </NuxtLink>
           </li>
         </ul>
       </div>
     </div>
     <p
       v-if="undated > 0"
-      class="text-sm"
+      class="text-sm text-muted"
     >
       {{ t('timeline.undated', {}, undated) }}
     </p>

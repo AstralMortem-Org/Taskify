@@ -15,18 +15,17 @@ async function add() {
 </script>
 
 <template>
-  <section
+  <TaskSection
     v-if="detail"
-    class="flex flex-col gap-2"
-    :aria-label="t('checklist.title')"
+    :title="t('checklist.title')"
+    icon="i-lucide-list-checks"
   >
-    <h3 class="flex items-center justify-between font-semibold">
-      {{ t('checklist.title') }}
+    <template #side>
       <span
         v-if="detail.checklist.length"
-        class="text-sm font-normal text-muted"
+        class="text-sm text-muted"
       >{{ t('common.doneOf', { done, total: detail.checklist.length }) }}</span>
-    </h3>
+    </template>
     <UProgress
       v-if="detail.checklist.length"
       :model-value="done"
@@ -72,12 +71,12 @@ async function add() {
         class="flex-1"
       />
       <UButton
+        v-if="title.trim()"
         type="submit"
         :label="t('common.add')"
         color="neutral"
         variant="outline"
-        :disabled="!title.trim()"
       />
     </form>
-  </section>
+  </TaskSection>
 </template>

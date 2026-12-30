@@ -14,18 +14,17 @@ function author(worklog: Worklog) {
 </script>
 
 <template>
-  <section
+  <TaskSection
     v-if="detail && (canEdit || detail.worklogs.length)"
-    class="flex flex-col gap-2"
-    :aria-label="t('time.title')"
+    :title="t('time.title')"
+    icon="i-lucide-timer"
   >
-    <h3 class="flex items-center justify-between font-semibold">
-      {{ t('time.title') }}
+    <template #side>
       <span
         v-if="total"
-        class="text-sm font-normal text-muted"
+        class="text-sm text-muted"
       >{{ t('time.total', { time: formatMinutes(total) }) }}</span>
-    </h3>
+    </template>
     <TimerControls
       v-if="canEdit"
       :card-id="card.id"
@@ -71,5 +70,5 @@ function author(worklog: Worklog) {
         </DeleteModal>
       </li>
     </ul>
-  </section>
+  </TaskSection>
 </template>

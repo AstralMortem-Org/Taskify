@@ -17,15 +17,12 @@ async function upload(files: File[]) {
 </script>
 
 <template>
-  <section
+  <TaskSection
     v-if="detail"
-    class="flex flex-col gap-2"
-    :aria-label="t('files.title')"
+    :title="t('files.title')"
+    icon="i-lucide-paperclip"
   >
-    <div class="flex items-center justify-between">
-      <h3 class="font-semibold">
-        {{ t('files.title') }}
-      </h3>
+    <template #side>
       <!-- Holds nothing itself, so that the same file can be chosen again. -->
       <UFileUpload
         v-if="canEdit"
@@ -45,7 +42,7 @@ async function upload(files: File[]) {
           @click="open()"
         />
       </UFileUpload>
-    </div>
+    </template>
     <ul
       v-if="detail.attachments.length"
       class="flex flex-col gap-1"
@@ -86,5 +83,5 @@ async function upload(files: File[]) {
     >
       {{ t('files.empty') }}
     </p>
-  </section>
+  </TaskSection>
 </template>

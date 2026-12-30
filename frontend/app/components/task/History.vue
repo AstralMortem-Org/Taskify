@@ -4,8 +4,12 @@ import type { Activity, CardPriority, CardType, FieldChange } from '~/types/api'
 const { detail } = useCard()
 const { people } = useBoard()
 
+function personOf(id: unknown) {
+  return [...people.value, ...detail.value?.people ?? []].find(person => person.id === id)
+}
+
 function nameOf(id: unknown) {
-  const person = [...people.value, ...detail.value?.people ?? []].find(person => person.id === id)
+  const person = personOf(id)
   return person ? personName(person) : t('common.formerMember')
 }
 
@@ -48,28 +52,35 @@ function describe({ kind, data }: Activity): string[] {
     <li
       v-for="entry in detail.activity"
       :key="entry.id"
-      class="wrap-anywhere"
+      class="flex gap-3"
     >
-      <p
-        v-for="line in describe(entry)"
-        :key="line"
-      >
-        <i18n-t
-          keypath="history.entry"
-          scope="global"
+      <UserAvatar
+        v-if="personOf(entry.actor_id)"
+        :person="personOf(entry.actor_id)!"
+        size="xs"
+      />
+      <div class="min-w-0 wrap-anywhere">
+        <p
+          v-for="line in describe(entry)"
+          :key="line"
         >
-          <template #name>
-            <strong>{{ nameOf(entry.actor_id) }}</strong>
-          </template>
-          <template #what>
-            {{ line }}
-          </template>
-        </i18n-t>
-      </p>
-      <time
-        :datetime="entry.created_at"
-        class="text-xs text-muted"
-      >{{ formatMoment(entry.created_at) }}</time>
+          <i18n-t
+            keypath="history.entry"
+            scope="global"
+          >
+            <template #name>
+              <strong>{{ nameOf(entry.actor_id) }}</strong>
+            </template>
+            <template #what>
+              {{ line }}
+            </template>
+          </i18n-t>
+        </p>
+        <time
+          :datetime="entry.created_at"
+          class="text-xs text-muted"
+        >{{ formatMoment(entry.created_at) }}</time>
+      </div>
     </li>
   </ol>
   <p

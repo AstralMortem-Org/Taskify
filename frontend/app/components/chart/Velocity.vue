@@ -11,7 +11,7 @@ const sprints = computed(() => props.data.map(({ sprint, at_start, at_end }) => 
   planned: props.unit === 'points' ? at_start.points : at_start.cards,
   completed: props.unit === 'points' ? at_end.done_points : at_end.done_cards
 })))
-const average = computed(() => Math.round(sprints.value.reduce((sum, sprint) => sum + sprint.completed, 0) / sprints.value.length * 10) / 10)
+const average = computed(() => averageCompleted(props.data, props.unit))
 
 const band = computed(() => (plot.value.right - plot.value.left) / sprints.value.length)
 const bar = computed(() => Math.min(24, band.value / 2 - 6))

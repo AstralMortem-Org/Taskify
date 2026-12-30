@@ -479,6 +479,7 @@
     "duplicatedBy": "is duplicated by"
   },
   "links": {
+    "new": "Link a card",
     "title": "Linked cards",
     "remove": "Remove the link to {name}",
     "kind": "Kind of link",
@@ -647,6 +648,8 @@
     "needColumn": "Add a column to the board before you add cards."
   },
   "timeline": {
+    "today": "Today",
+    "sprints": "Sprints",
     "empty": "Nothing has dates yet",
     "emptyText": "Cards with a start or due date appear here, and so do those of a sprint with dates.",
     "weeks": "Weeks",
@@ -660,6 +663,22 @@
     "undated": "{count} card without dates not shown. | {count} cards without dates not shown."
   },
   "reports": {
+    "cycleText": "Half of the cards are done within this time, 85% within {time}",
+    "overview": "Overview",
+    "doneIn": "Done in {name}",
+    "of": {
+      "points": "of {all} points",
+      "cards": "of {all} cards"
+    },
+    "unit": {
+      "points": "points",
+      "cards": "cards"
+    },
+    "onPace": "At an even pace",
+    "behind": "Behind an even pace by {count}",
+    "ahead": "Ahead of an even pace by {count}",
+    "average": "Completed in an average sprint",
+    "completedSprints": "Completed sprints counted: {count}",
     "burndown": "Burndown",
     "velocity": "Velocity",
     "cycleTime": "Cycle time",
@@ -708,8 +727,6 @@
     "doneOn": "{card}, done {date}",
     "hours": "{value} h",
     "days": "{value} d",
-    "half": "Half of the cards within",
-    "most": "85% of the cards within",
     "mostLine": "85%: {time}",
     "cycleLabel": "Days from the first progress to done, one dot per card",
     "table": "Show as a table",

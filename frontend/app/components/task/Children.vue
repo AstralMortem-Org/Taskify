@@ -23,18 +23,17 @@ async function add() {
 </script>
 
 <template>
-  <section
+  <TaskSection
     v-if="detail && (detail.children.length || (canEdit && !card.is_archived))"
-    class="flex flex-col gap-2"
-    :aria-label="isEpic ? t('children.epic') : t('children.subtasks')"
+    :title="isEpic ? t('children.epic') : t('children.subtasks')"
+    icon="i-lucide-network"
   >
-    <h3 class="flex items-center justify-between font-semibold">
-      {{ isEpic ? t('children.epic') : t('children.subtasks') }}
+    <template #side>
       <span
         v-if="detail.children.length"
-        class="text-sm font-normal text-muted"
+        class="text-sm text-muted"
       >{{ t('common.doneOf', { done, total: detail.children.length }) }}</span>
-    </h3>
+    </template>
     <UProgress
       v-if="detail.children.length"
       :model-value="done"
@@ -67,12 +66,12 @@ async function add() {
         class="flex-1"
       />
       <UButton
+        v-if="title.trim()"
         type="submit"
         :label="t('common.add')"
         color="neutral"
         variant="outline"
-        :disabled="!title.trim()"
       />
     </form>
-  </section>
+  </TaskSection>
 </template>
