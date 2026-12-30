@@ -1,7 +1,8 @@
 from dataclasses import dataclass
+from datetime import timedelta
 
 from shared.application.commands import Command, CommandResultDTO
-from users.domain.enums import OAuthProvider
+from users.domain.enums import ApiTokenAccess, OAuthProvider
 from users.domain.ids import ApiTokenID, OAuthAccountID, UserID
 from users.domain.value_objects import Email
 
@@ -32,6 +33,7 @@ class UpdateProfileCommand(Command):
     username: str | None = None
     full_name: str | None = None
     email_notifications: bool | None = None
+    mcp_enabled: bool | None = None
 
 
 @dataclass(slots=True, frozen=True)
@@ -98,6 +100,15 @@ class ConfirmEmailCommand(Command):
 class CreateApiTokenCommand(Command):
     user_id: UserID
     name: str
+    access: ApiTokenAccess = ApiTokenAccess.FULL
+    lifetime: timedelta | None = None  # None: until deleted
+
+
+@dataclass(slots=True, frozen=True)
+class SwitchApiTokenCommand(Command):
+    user_id: UserID
+    token_id: ApiTokenID
+    is_enabled: bool
 
 
 @dataclass(slots=True, frozen=True)

@@ -6,6 +6,7 @@ from users.application.exceptions import UserErrorCode
 
 ERROR_STATUS: dict[StrEnum, int] = {
     UserErrorCode.API_TOKEN_NOT_FOUND: status.HTTP_404_NOT_FOUND,
+    UserErrorCode.API_TOKEN_READ_ONLY: status.HTTP_403_FORBIDDEN,
     UserErrorCode.INVALID_TOKEN: status.HTTP_401_UNAUTHORIZED,
     UserErrorCode.EXPIRED_TOKEN: status.HTTP_401_UNAUTHORIZED,
     UserErrorCode.INVALID_CREDENTIALS: status.HTTP_401_UNAUTHORIZED,

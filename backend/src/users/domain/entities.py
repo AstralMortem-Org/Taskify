@@ -1,11 +1,11 @@
 import hashlib
 import secrets
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from shared.domain import clock
 from shared.domain.entities import IDEntity
-from users.domain.enums import OAuthProvider, UserRole
+from users.domain.enums import ApiTokenAccess, OAuthProvider, UserRole
 from users.domain.ids import ApiTokenID, OAuthAccountID, UserID
 from users.domain.value_objects import Email, HashedPassword, OAuthIdentity
 
@@ -33,6 +33,8 @@ class User(IDEntity[UserID]):
     # Whether the user has shown that the address is theirs.
     email_verified: bool = False
     email_notifications: bool = True
+    # Whether AI assistants may connect with the API keys of the user.
+    mcp_enabled: bool = False
     oauth_accounts: list[OAuthAccount] = field(default_factory=list)
 
     @classmethod
@@ -67,6 +69,7 @@ class User(IDEntity[UserID]):
         username: str | None = None,
         full_name: str | None = None,
         email_notifications: bool | None = None,
+        mcp_enabled: bool | None = None,
     ) -> None:
         """``None`` leaves a field unchanged; an empty full name clears it."""
         if email is not None and email != self.email:
@@ -78,6 +81,8 @@ class User(IDEntity[UserID]):
             self.full_name = full_name or None
         if email_notifications is not None:
             self.email_notifications = email_notifications
+        if mcp_enabled is not None:
+            self.mcp_enabled = mcp_enabled
 
     def verify_email(self, email: Email) -> bool:
         """False when the user has moved to another address in the meantime."""
@@ -118,20 +123,43 @@ class ApiToken(IDEntity[ApiTokenID]):
     name: str
     token_hash: str
     created_at: datetime
+    access: ApiTokenAccess = ApiTokenAccess.FULL
+    is_enabled: bool = True
+    expires_at: datetime | None = None
     last_used_at: datetime | None = None
 
     @classmethod
-    def issue(cls, *, user_id: UserID, name: str) -> tuple[ApiToken, str]:
+    def issue(
+        cls,
+        *,
+        user_id: UserID,
+        name: str,
+        access: ApiTokenAccess = ApiTokenAccess.FULL,
+        lifetime: timedelta | None = None,
+    ) -> tuple[ApiToken, str]:
         """Returns the token too: only its hash is kept."""
         token = API_TOKEN_PREFIX + secrets.token_urlsafe(32)
+        now = clock.now()
         issued = cls(
             id=ApiTokenID(),
             user_id=user_id,
             name=name,
             token_hash=cls.hash_token(token),
-            created_at=clock.now(),
+            created_at=now,
+            access=access,
+            expires_at=now + lifetime if lifetime else None,
         )
         return issued, token
+
+    def use(self) -> bool:
+        """False when it must not be let in."""
+        now = clock.now()
+        if not self.is_enabled or (self.expires_at and self.expires_at <= now):
+            return False
+        # Not a write per request: the minute is close enough.
+        if not self.last_used_at or now - self.last_used_at > timedelta(minutes=1):
+            self.last_used_at = now
+        return True
 
     @staticmethod
     def hash_token(token: str) -> str:

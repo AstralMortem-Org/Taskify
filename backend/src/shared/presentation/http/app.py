@@ -1,8 +1,11 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
+from contextlib import asynccontextmanager
 from enum import StrEnum
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastmcp import FastMCP
+from starlette.routing import Route
 
 from shared.infrastructure.config import Environment, get_config
 from shared.infrastructure.observability import setup_api_observability
@@ -10,19 +13,30 @@ from shared.presentation.http.exceptions import register_exception_handlers
 from shared.presentation.http.lifespan import lifespan
 from shared.presentation.http.middleware import RequestIDMiddleware
 
+MCP_PATH = "/api/v1/mcp"
+
 
 def create_app(
     *,
     api_routers: Sequence[APIRouter],
     root_routers: Sequence[APIRouter] = (),
     error_statuses: Sequence[Mapping[StrEnum, int]] = (),
+    mcp: FastMCP,
 ) -> FastAPI:
     """Build the app from module parts. Module wiring lives in ``main.py``."""
     config = get_config()
 
     is_prod = config.environment is Environment.PROD
+    # Stateless: every worker can answer every request.
+    mcp_app = mcp.http_app(path=MCP_PATH, stateless_http=True, json_response=True)
+
+    @asynccontextmanager
+    async def run(app: FastAPI) -> AsyncIterator[None]:
+        async with lifespan(app), mcp_app.lifespan(mcp_app):
+            yield
+
     app = FastAPI(
-        lifespan=lifespan,
+        lifespan=run,
         docs_url=None if is_prod else "/docs",
         redoc_url=None if is_prod else "/redoc",
         openapi_url=None if is_prod else "/openapi.json",
@@ -34,6 +48,8 @@ def create_app(
     app.include_router(api)
     for router in root_routers:
         app.include_router(router)
+    # POST only: a GET would keep a stream open that nothing is ever sent on.
+    app.router.routes.append(Route(MCP_PATH, endpoint=mcp_app, methods=["POST"]))
     register_exception_handlers(app, *error_statuses)
 
     app.add_middleware(

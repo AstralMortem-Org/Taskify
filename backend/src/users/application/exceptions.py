@@ -3,6 +3,7 @@ from enum import StrEnum, auto
 from shared.application.exceptions import (
     ApplicationError,
     Conflict,
+    Forbidden,
     NotFound,
     ServiceUnavailable,
     Unauthorized,
@@ -11,6 +12,7 @@ from shared.application.exceptions import (
 
 class UserErrorCode(StrEnum):
     API_TOKEN_NOT_FOUND = auto()
+    API_TOKEN_READ_ONLY = auto()
     INVALID_TOKEN = auto()
     EXPIRED_TOKEN = auto()
     INVALID_CREDENTIALS = auto()
@@ -79,3 +81,7 @@ class EmailNotVerified(Conflict):
 
 class ApiTokenNotFound(NotFound):
     code: StrEnum = UserErrorCode.API_TOKEN_NOT_FOUND
+
+
+class ApiTokenReadOnly(Forbidden):
+    code: StrEnum = UserErrorCode.API_TOKEN_READ_ONLY

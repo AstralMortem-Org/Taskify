@@ -35,6 +35,7 @@ from users.application.handlers.request_password_reset import (
     RequestPasswordResetCommandHandler,
 )
 from users.application.handlers.search_users import SearchUsersQueryHandler
+from users.application.handlers.switch_api_token import SwitchApiTokenCommandHandler
 from users.application.handlers.unlink_oauth import UnlinkOAuthCommandHandler
 from users.application.handlers.update_profile import (
     UpdateProfileCommandHandler,
@@ -312,4 +313,13 @@ async def list_api_tokens_handler(uow: UOWDep):
 
 ListApiTokensQueryHandlerDep = Annotated[
     ListApiTokensQueryHandler, Depends(list_api_tokens_handler)
+]
+
+
+async def switch_api_token_handler(uow: UOWDep):
+    return SwitchApiTokenCommandHandler(uow)
+
+
+SwitchApiTokenCommandHandlerDep = Annotated[
+    SwitchApiTokenCommandHandler, Depends(switch_api_token_handler)
 ]

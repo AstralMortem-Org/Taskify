@@ -5,9 +5,9 @@ from fastapi import APIRouter, Query, UploadFile, status
 from fastapi.responses import RedirectResponse
 
 from users.application.commands import (
-    CreateApiTokenCommand,
     DeleteApiTokenCommand,
     RequestEmailVerificationCommand,
+    SwitchApiTokenCommand,
     UnlinkOAuthCommand,
     UploadAvatarCommand,
 )
@@ -199,8 +199,23 @@ async def create_api_token(
     uid: SessionUIDDep,
     handler: providers.CreateApiTokenCommandHandlerDep,
 ):
-    result = await handler.handle(CreateApiTokenCommand(user_id=uid, name=body.name))
+    result = await handler.handle(body.to_dto(uid))
     return schemas.NewApiTokenResponse.from_new(result)
+
+
+@router.patch("/me/tokens/{token_id}", response_model=schemas.ApiTokenResponse)
+async def switch_api_token(
+    token_id: uuid.UUID,
+    body: schemas.SwitchApiTokenRequest,
+    uid: SessionUIDDep,
+    handler: providers.SwitchApiTokenCommandHandlerDep,
+):
+    result = await handler.handle(
+        SwitchApiTokenCommand(
+            user_id=uid, token_id=ApiTokenID(token_id), is_enabled=body.is_enabled
+        )
+    )
+    return schemas.ApiTokenResponse.from_dto(result)
 
 
 @router.delete("/me/tokens/{token_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -13,7 +13,12 @@ class CreateApiTokenCommandHandler(
 
     async def handle(self, cmd: CreateApiTokenCommand) -> ApiTokenResultDTO:
         async with self._uow:
-            issued, token = ApiToken.issue(user_id=cmd.user_id, name=cmd.name)
+            issued, token = ApiToken.issue(
+                user_id=cmd.user_id,
+                name=cmd.name,
+                access=cmd.access,
+                lifetime=cmd.lifetime,
+            )
             await self._uow.api_tokens.add(issued)
             await self._uow.commit()
         return ApiTokenResultDTO.from_entity(issued, token)

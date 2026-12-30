@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import PurePosixPath
 from typing import Annotated
 
@@ -12,6 +12,7 @@ from users.application.commands import (
     CompleteOAuthCommand,
     ConfirmEmailCommand,
     ConfirmPasswordResetCommand,
+    CreateApiTokenCommand,
     LoginCommand,
     LogoutCommand,
     RefreshTokensCommand,
@@ -26,7 +27,7 @@ from users.application.queries import (
     UserResultDTO,
     UserSummaryResultDTO,
 )
-from users.domain.enums import OAuthProvider, UserRole
+from users.domain.enums import ApiTokenAccess, OAuthProvider, UserRole
 from users.domain.ids import UserID
 from users.domain.value_objects import Email
 
@@ -93,6 +94,7 @@ class UpdateProfileRequest(Schema):
     username: Username | None = None
     full_name: str | None = Field(default=None, max_length=255)
     email_notifications: bool | None = None
+    mcp_enabled: bool | None = None
 
     def to_dto(self, user_id: UserID) -> UpdateProfileCommand:
         return UpdateProfileCommand(
@@ -101,6 +103,7 @@ class UpdateProfileRequest(Schema):
             username=self.username,
             full_name=self.full_name,
             email_notifications=self.email_notifications,
+            mcp_enabled=self.mcp_enabled,
         )
 
 
@@ -183,6 +186,7 @@ class UserResponse(Schema):
     is_active: bool
     email_verified: bool
     email_notifications: bool
+    mcp_enabled: bool
     oauth_accounts: list[OAuthAccountResponse]
 
     @classmethod
@@ -197,6 +201,7 @@ class UserResponse(Schema):
             is_active=dto.is_active,
             email_verified=dto.email_verified,
             email_notifications=dto.email_notifications,
+            mcp_enabled=dto.mcp_enabled,
             oauth_accounts=[
                 OAuthAccountResponse.from_dto(a) for a in dto.oauth_accounts
             ],
@@ -234,12 +239,30 @@ class CreateApiTokenRequest(Schema):
     name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
     ]
+    access: ApiTokenAccess = ApiTokenAccess.FULL
+    expires_in_days: Annotated[int, Field(ge=1, le=3650)] | None = None
+
+    def to_dto(self, user_id: UserID) -> CreateApiTokenCommand:
+        days = self.expires_in_days
+        return CreateApiTokenCommand(
+            user_id=user_id,
+            name=self.name,
+            access=self.access,
+            lifetime=timedelta(days=days) if days else None,
+        )
+
+
+class SwitchApiTokenRequest(Schema):
+    is_enabled: bool
 
 
 class ApiTokenResponse(Schema):
     id: uuid.UUID
     name: str
     created_at: datetime
+    access: ApiTokenAccess
+    is_enabled: bool
+    expires_at: datetime | None
     last_used_at: datetime | None
 
     @classmethod
@@ -248,6 +271,9 @@ class ApiTokenResponse(Schema):
             id=dto.id.value,
             name=dto.name,
             created_at=dto.created_at,
+            access=dto.access,
+            is_enabled=dto.is_enabled,
+            expires_at=dto.expires_at,
             last_used_at=dto.last_used_at,
         )
 

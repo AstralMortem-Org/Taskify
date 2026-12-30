@@ -1,12 +1,10 @@
 from collections.abc import Iterable
-from datetime import timedelta
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, or_, select
 
-from shared.domain import clock
 from shared.infrastructure.db.repository import BaseSARepository
 from users.domain.entities import ApiToken, OAuthAccount, User
-from users.domain.enums import OAuthProvider, UserRole
+from users.domain.enums import ApiTokenAccess, OAuthProvider, UserRole
 from users.domain.ids import ApiTokenID, OAuthAccountID, UserID
 from users.domain.repository import IApiTokenRepository, IUserRepository
 from users.domain.value_objects import Email, HashedPassword, OAuthIdentity
@@ -28,6 +26,7 @@ class SAUserRepository(BaseSARepository[User, UserORM, UserID], IUserRepository)
             is_active=model.is_active,
             email_verified=model.email_verified,
             email_notifications=model.email_notifications,
+            mcp_enabled=model.mcp_enabled,
             oauth_accounts=[self._oauth_to_entity(a) for a in model.oauth_accounts],
         )
 
@@ -46,6 +45,7 @@ class SAUserRepository(BaseSARepository[User, UserORM, UserID], IUserRepository)
         model.is_active = entity.is_active
         model.email_verified = entity.email_verified
         model.email_notifications = entity.email_notifications
+        model.mcp_enabled = entity.mcp_enabled
 
         existing = {account.id: account for account in model.oauth_accounts}
         model.oauth_accounts = [
@@ -142,37 +142,34 @@ class SAApiTokenRepository(
             name=model.name,
             token_hash=model.token_hash,
             created_at=model.created_at,
+            access=ApiTokenAccess(model.access),
+            is_enabled=model.is_enabled,
+            expires_at=model.expires_at,
             last_used_at=model.last_used_at,
         )
 
     def map_to_model(self, entity: ApiToken) -> ApiTokenORM:
-        return ApiTokenORM(
+        model = ApiTokenORM(
             id=entity.id.value,
             user_id=entity.user_id.value,
-            name=entity.name,
             token_hash=entity.token_hash,
+            access=entity.access,
+            expires_at=entity.expires_at,
             created_at=entity.created_at,
         )
+        self.update_model(model, entity)
+        return model
 
-    async def use(self, token_hash: str) -> UserID | None:
-        row = (
-            await self._session.execute(
-                select(ApiTokenORM.id, ApiTokenORM.user_id, ApiTokenORM.last_used_at)
-                .join(UserORM, UserORM.id == ApiTokenORM.user_id)
-                .where(ApiTokenORM.token_hash == token_hash, UserORM.is_active)
-            )
-        ).first()
-        if row is None:
-            return None
-        now = clock.now()
-        # Not a write per request: the minute is close enough.
-        if not row.last_used_at or now - row.last_used_at > timedelta(minutes=1):
-            await self._session.execute(
-                update(ApiTokenORM)
-                .where(ApiTokenORM.id == row.id)
-                .values(last_used_at=now)
-            )
-        return UserID(row.user_id)
+    def update_model(self, model: ApiTokenORM, entity: ApiToken) -> None:
+        model.name = entity.name
+        model.is_enabled = entity.is_enabled
+        model.last_used_at = entity.last_used_at
+
+    async def get_by_hash(self, token_hash: str) -> ApiToken | None:
+        model = await self._session.scalar(
+            select(ApiTokenORM).where(ApiTokenORM.token_hash == token_hash)
+        )
+        return self.map_to_entity(model) if model else None
 
     async def list_by_user(self, user_id: UserID) -> list[ApiToken]:
         rows = await self._session.scalars(

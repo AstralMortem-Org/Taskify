@@ -535,8 +535,8 @@ class FakeActivityRepository(
 class FakeApiTokenRepository(
     _FakeRepository[ApiToken, ApiTokenID], IApiTokenRepository
 ):
-    async def use(self, token_hash: str) -> UserID | None:
-        found = (t.user_id for t in self._rows.values() if t.token_hash == token_hash)
+    async def get_by_hash(self, token_hash: str) -> ApiToken | None:
+        found = (t for t in self._rows.values() if t.token_hash == token_hash)
         return next(found, None)
 
     async def list_by_user(self, user_id: UserID) -> list[ApiToken]:

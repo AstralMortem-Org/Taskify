@@ -35,6 +35,7 @@ class UserORM(BaseORM):
     is_active: Mapped[bool]
     email_verified: Mapped[bool]
     email_notifications: Mapped[bool]
+    mcp_enabled: Mapped[bool]
 
     oauth_accounts: Mapped[list[OAuthAccountORM]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", passive_deletes=True
@@ -50,4 +51,7 @@ class ApiTokenORM(BaseORM):
     )
     name: Mapped[str]
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    access: Mapped[str] = mapped_column(String(16))
+    is_enabled: Mapped[bool]
+    expires_at: Mapped[datetime | None]
     last_used_at: Mapped[datetime | None]

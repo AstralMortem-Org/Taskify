@@ -20,6 +20,7 @@ class UpdateProfileCommandHandler(CommandHandler[UpdateProfileCommand, UserResul
                 username=cmd.username,
                 full_name=cmd.full_name,
                 email_notifications=cmd.email_notifications,
+                mcp_enabled=cmd.mcp_enabled,
             )
             await self._uow.users.update(user)
             await self._uow.commit()

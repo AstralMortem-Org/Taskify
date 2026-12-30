@@ -59,7 +59,9 @@ GitHub sign-in needs `OAUTH__GITHUB_CLIENT_ID` and `OAUTH__GITHUB_CLIENT_SECRET`
 of the GitHub OAuth app and `OAUTH__GITHUB_REDIRECT_URL` are both `<origin>/auth/github`.
 Avatars need object storage (`STORAGE__*`).
 
-Scripts use the API with a token from the profile page (`Authorization: Bearer tsk_…`). Boards connect to GitHub and
+Scripts use the API with a key from the profile page (`Authorization: Bearer tsk_…`). AI assistants connect over MCP to
+`<origin>/api/v1/mcp` with such a key, once its owner has turned "AI assistants (MCP)" on in the profile; the tools are
+in `backend/src/boards/presentation/mcp_tools.py`. Boards connect to GitHub and
 to webhooks under Automation in the board header; GitHub has to be able to reach `<origin>/api/v1/github/…`, and the
 Celery worker sends the webhooks. Their secrets are derived from `JWT__SECRET_KEY`: after changing it, set them up again.
 Imports are up to 20 MB, so the proxy in front of the API must let requests of that size through.

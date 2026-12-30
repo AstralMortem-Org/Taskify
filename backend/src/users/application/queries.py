@@ -4,7 +4,7 @@ from typing import Self
 
 from shared.application.queries import Query, QueryResultDTO
 from users.domain.entities import ApiToken, OAuthAccount, User
-from users.domain.enums import OAuthProvider, UserRole
+from users.domain.enums import ApiTokenAccess, OAuthProvider, UserRole
 from users.domain.ids import ApiTokenID, OAuthAccountID, UserID
 
 
@@ -63,6 +63,7 @@ class UserResultDTO(QueryResultDTO):
     is_active: bool
     email_verified: bool
     email_notifications: bool
+    mcp_enabled: bool
     oauth_accounts: list[OAuthAccountResultDTO]
 
     @classmethod
@@ -77,6 +78,7 @@ class UserResultDTO(QueryResultDTO):
             is_active=user.is_active,
             email_verified=user.email_verified,
             email_notifications=user.email_notifications,
+            mcp_enabled=user.mcp_enabled,
             oauth_accounts=[
                 OAuthAccountResultDTO.from_entity(a) for a in user.oauth_accounts
             ],
@@ -116,6 +118,9 @@ class ApiTokenResultDTO(QueryResultDTO):
     id: ApiTokenID
     name: str
     created_at: datetime
+    access: ApiTokenAccess
+    is_enabled: bool
+    expires_at: datetime | None
     last_used_at: datetime | None
     token: str | None = None  # known only when it is made
 
@@ -125,6 +130,16 @@ class ApiTokenResultDTO(QueryResultDTO):
             id=entity.id,
             name=entity.name,
             created_at=entity.created_at,
+            access=entity.access,
+            is_enabled=entity.is_enabled,
+            expires_at=entity.expires_at,
             last_used_at=entity.last_used_at,
             token=token,
         )
+
+
+@dataclass(slots=True, frozen=True)
+class ApiTokenUseResultDTO(QueryResultDTO):
+    user_id: UserID
+    access: ApiTokenAccess
+    mcp_enabled: bool  # by the user, for all their tokens
