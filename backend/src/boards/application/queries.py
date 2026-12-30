@@ -1,9 +1,30 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
-from boards.domain.entities import Board, BoardList, Card
-from boards.domain.ids import BoardID, CardID, ListID
+from boards.domain.entities import (
+    Activity,
+    Attachment,
+    Board,
+    BoardList,
+    Card,
+    ChecklistItem,
+    Comment,
+    Label,
+)
+from boards.domain.enums import ActivityKind, CardPriority, CardType
+from boards.domain.ids import (
+    ActivityID,
+    AttachmentID,
+    BoardID,
+    CardID,
+    ChecklistItemID,
+    CommentID,
+    LabelID,
+    ListID,
+)
+from boards.domain.repository import CardCounts
 from shared.application.queries import Query, QueryResultDTO
 from users.application.queries import UserSummaryResultDTO
 from users.domain.ids import UserID
@@ -26,9 +47,22 @@ class GetPublicBoardQuery(Query):
 
 
 @dataclass(slots=True, frozen=True)
+class GetCardQuery(Query):
+    user_id: UserID
+    card_id: CardID
+
+
+@dataclass(slots=True, frozen=True)
+class GetAttachmentUrlQuery(Query):
+    user_id: UserID
+    attachment_id: AttachmentID
+
+
+@dataclass(slots=True, frozen=True)
 class BoardResultDTO(QueryResultDTO):
     id: BoardID
     title: str
+    key: str
     description: str | None
     background: str | None
     owner_id: UserID
@@ -40,6 +74,7 @@ class BoardResultDTO(QueryResultDTO):
         return cls(
             id=board.id,
             title=board.title,
+            key=board.key,
             description=board.description,
             background=board.background,
             owner_id=board.owner_id,
@@ -49,9 +84,26 @@ class BoardResultDTO(QueryResultDTO):
 
 
 @dataclass(slots=True, frozen=True)
+class LabelResultDTO(QueryResultDTO):
+    id: LabelID
+    name: str
+    color: str
+
+    @classmethod
+    def from_entity(cls, label: Label) -> LabelResultDTO:
+        return cls(id=label.id, name=label.name, color=label.color)
+
+
+@dataclass(slots=True, frozen=True)
 class CardResultDTO(QueryResultDTO):
     id: CardID
     list_id: ListID
+    number: int
+    type: CardType
+    priority: CardPriority
+    label_ids: list[LabelID]
+    version: int
+    counts: CardCounts | None  # None: not loaded
     title: str
     description: str
     position: int
@@ -60,10 +112,16 @@ class CardResultDTO(QueryResultDTO):
     is_completed: bool
 
     @classmethod
-    def from_entity(cls, card: Card) -> CardResultDTO:
+    def from_entity(cls, card: Card, counts: CardCounts | None = None) -> CardResultDTO:
         return cls(
             id=card.id,
             list_id=card.list_id,
+            number=card.number,
+            type=card.type,
+            priority=card.priority,
+            label_ids=sorted(card.label_ids, key=str),
+            version=card.version,
+            counts=counts,
             title=card.title,
             description=card.description,
             position=card.position,
@@ -83,7 +141,10 @@ class ListResultDTO(QueryResultDTO):
 
     @classmethod
     def from_entity(
-        cls, board_list: BoardList, cards: Sequence[Card] = ()
+        cls,
+        board_list: BoardList,
+        cards: Sequence[Card] = (),
+        counts: Mapping[CardID, CardCounts] | None = None,
     ) -> ListResultDTO:
         return cls(
             id=board_list.id,
@@ -91,7 +152,9 @@ class ListResultDTO(QueryResultDTO):
             title=board_list.title,
             position=board_list.position,
             cards=[
-                CardResultDTO.from_entity(card)
+                CardResultDTO.from_entity(
+                    card, None if counts is None else counts.get(card.id, CardCounts())
+                )
                 for card in cards
                 if card.list_id == board_list.id
             ],
@@ -108,6 +171,7 @@ class BoardsResultDTO(QueryResultDTO):
 class BoardDetailResultDTO(QueryResultDTO):
     board: BoardResultDTO
     lists: list[ListResultDTO]
+    labels: list[LabelResultDTO]
     owner: UserSummaryResultDTO
     members: list[UserSummaryResultDTO]
 
@@ -118,3 +182,89 @@ class PublicBoardResultDTO(QueryResultDTO):
 
     board: BoardResultDTO
     lists: list[ListResultDTO]
+    labels: list[LabelResultDTO]
+
+
+@dataclass(slots=True, frozen=True)
+class ChecklistItemResultDTO(QueryResultDTO):
+    id: ChecklistItemID
+    title: str
+    is_done: bool
+
+    @classmethod
+    def from_entity(cls, entity: ChecklistItem) -> ChecklistItemResultDTO:
+        return cls(
+            id=entity.id,
+            title=entity.title,
+            is_done=entity.is_done,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class CommentResultDTO(QueryResultDTO):
+    id: CommentID
+    author_id: UserID
+    body: str
+    created_at: datetime
+    edited_at: datetime | None
+
+    @classmethod
+    def from_entity(cls, entity: Comment) -> CommentResultDTO:
+        return cls(
+            id=entity.id,
+            author_id=entity.author_id,
+            body=entity.body,
+            created_at=entity.created_at,
+            edited_at=entity.edited_at,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class AttachmentResultDTO(QueryResultDTO):
+    id: AttachmentID
+    uploaded_by_id: UserID
+    filename: str
+    content_type: str
+    size: int
+    created_at: datetime
+
+    @classmethod
+    def from_entity(cls, entity: Attachment) -> AttachmentResultDTO:
+        return cls(
+            id=entity.id,
+            uploaded_by_id=entity.uploaded_by_id,
+            filename=entity.filename,
+            content_type=entity.content_type,
+            size=entity.size,
+            created_at=entity.created_at,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class ActivityResultDTO(QueryResultDTO):
+    id: ActivityID
+    actor_id: UserID
+    kind: ActivityKind
+    data: dict[str, Any]
+    created_at: datetime
+
+    @classmethod
+    def from_entity(cls, entity: Activity) -> ActivityResultDTO:
+        return cls(
+            id=entity.id,
+            actor_id=entity.actor_id,
+            kind=entity.kind,
+            data=entity.data,
+            created_at=entity.created_at,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class CardDetailResultDTO(QueryResultDTO):
+    card: CardResultDTO
+    checklist: list[ChecklistItemResultDTO]
+    comments: list[CommentResultDTO]
+    attachments: list[AttachmentResultDTO]
+    activity: list[ActivityResultDTO]
+    # Everybody named above, including people who have left the board.
+    people: list[UserSummaryResultDTO]

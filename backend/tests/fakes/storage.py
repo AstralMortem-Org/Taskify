@@ -16,7 +16,9 @@ class FakeStorage(IStorage):
             fields={"key": key.value},
         )
 
-    async def create_download_url(self, key: MediaKey) -> str:
+    async def create_download_url(
+        self, key: MediaKey, *, filename: str | None = None
+    ) -> str:
         return f"https://fake-storage.local/{key.value}"
 
     async def upload(self, key: MediaKey, data: bytes, content_type: str) -> None:

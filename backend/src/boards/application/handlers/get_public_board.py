@@ -3,6 +3,7 @@ from boards.application.ports.uow import IBoardUnitOfWork
 from boards.application.queries import (
     BoardResultDTO,
     GetPublicBoardQuery,
+    LabelResultDTO,
     ListResultDTO,
     PublicBoardResultDTO,
 )
@@ -22,7 +23,9 @@ class GetPublicBoardQueryHandler(
                 raise BoardNotFound()
             lists = await self._uow.lists.list_by_board(board.id)
             cards = await self._uow.cards.list_by_board(board.id)
+            labels = await self._uow.labels.list_by_board(board.id)
         return PublicBoardResultDTO(
             board=BoardResultDTO.from_entity(board),
             lists=[ListResultDTO.from_entity(item, cards) for item in lists],
+            labels=[LabelResultDTO.from_entity(label) for label in labels],
         )

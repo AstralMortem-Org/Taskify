@@ -4,16 +4,33 @@ import pytest
 
 from boards.application import commands as c
 from boards.application.exceptions import (
+    AttachmentNotFound,
     BoardNotFound,
     BoardOwnerRequired,
     CardNotFound,
+    ChecklistItemNotFound,
+    CommentNotFound,
+    LabelNotFound,
     ListNotFound,
 )
+from boards.application.handlers.add_attachment import AddAttachmentCommandHandler
+from boards.application.handlers.add_checklist_item import (
+    AddChecklistItemCommandHandler,
+)
+from boards.application.handlers.add_comment import AddCommentCommandHandler
+from boards.application.handlers.create_label import CreateLabelCommandHandler
 from boards.application.handlers.create_list import CreateListCommandHandler
 from boards.application.handlers.delete_board import DeleteBoardCommandHandler
 from boards.application.handlers.delete_card import DeleteCardCommandHandler
 from boards.application.handlers.delete_list import DeleteListCommandHandler
 from boards.application.handlers.edit_board import EditBoardCommandHandler
+from boards.application.handlers.edit_checklist_item import (
+    EditChecklistItemCommandHandler,
+)
+from boards.application.handlers.edit_comment import EditCommentCommandHandler
+from boards.application.handlers.edit_label import EditLabelCommandHandler
+from boards.application.handlers.get_attachment_url import GetAttachmentUrlQueryHandler
+from boards.application.handlers.get_card import GetCardQueryHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
 from boards.application.handlers.move_list import MoveListCommandHandler
 from boards.application.handlers.remove_member import RemoveMemberCommandHandler
@@ -21,7 +38,10 @@ from boards.application.handlers.rename_list import RenameListCommandHandler
 from boards.application.handlers.set_board_visibility import (
     SetBoardVisibilityCommandHandler,
 )
+from boards.application.queries import GetAttachmentUrlQuery, GetCardQuery
+from boards.domain.entities import Attachment, ChecklistItem, Comment
 from tests import factories as f
+from tests.fakes import FakeStorage
 
 MEMBER = f.OTHER_USER_ID
 
@@ -37,11 +57,15 @@ def seeded(boards_uow):
     return board, board_list, card
 
 
+def _with_storage(handler):
+    return lambda uow: handler(uow, FakeStorage())
+
+
 def _shared_actions(user, board, board_list, card):
     return [
         (
             EditBoardCommandHandler,
-            c.EditBoardCommand(user, board.id, "T", None, None),
+            c.EditBoardCommand(user, board.id, "T", None, None, None),
             BoardNotFound,
         ),
         (
@@ -80,17 +104,17 @@ def _owner_actions(user, board, board_list, card):
             BoardNotFound,
         ),
         (
-            DeleteCardCommandHandler,
+            _with_storage(DeleteCardCommandHandler),
             c.DeleteCardCommand(user, card.id),
             CardNotFound,
         ),
         (
-            DeleteListCommandHandler,
+            _with_storage(DeleteListCommandHandler),
             c.DeleteListCommand(user, board_list.id),
             ListNotFound,
         ),
         (
-            DeleteBoardCommandHandler,
+            _with_storage(DeleteBoardCommandHandler),
             c.DeleteBoardCommand(user, board.id),
             BoardNotFound,
         ),
@@ -127,3 +151,76 @@ async def test_strangers_see_nothing(boards_uow, seeded):
             await handler(boards_uow).handle(command)
 
     assert boards_uow.commits == 0
+
+
+async def test_strangers_see_nothing_inside_a_card(boards_uow, uow, storage, seeded):
+    board, _, card = seeded
+    stranger = f.STRANGER_ID
+    label = f.make_label()
+    item = ChecklistItem.create(card_id=card.id, title="Step", position=0)
+    comment = Comment.create(card_id=card.id, author_id=f.USER_ID, body="Hi")
+    attachment = Attachment.create(
+        card=card,
+        uploaded_by_id=f.USER_ID,
+        filename="a.txt",
+        content_type="text/plain",
+        size=1,
+    )
+    boards_uow.labels.seed(label)
+    boards_uow.checklist.seed(item)
+    boards_uow.comments.seed(comment)
+    boards_uow.attachments.seed(attachment)
+
+    attempts = [
+        (
+            GetCardQueryHandler(boards_uow, uow),
+            GetCardQuery(stranger, card.id),
+            CardNotFound,
+        ),
+        (
+            CreateLabelCommandHandler(boards_uow),
+            c.CreateLabelCommand(stranger, board.id, "L", "#000000"),
+            BoardNotFound,
+        ),
+        (
+            EditLabelCommandHandler(boards_uow),
+            c.EditLabelCommand(stranger, label.id, "L", "#000000"),
+            LabelNotFound,
+        ),
+        (
+            AddChecklistItemCommandHandler(boards_uow),
+            c.AddChecklistItemCommand(stranger, card.id, "T"),
+            CardNotFound,
+        ),
+        (
+            EditChecklistItemCommandHandler(boards_uow),
+            c.EditChecklistItemCommand(stranger, item.id, "T", True),
+            ChecklistItemNotFound,
+        ),
+        (
+            AddCommentCommandHandler(boards_uow),
+            c.AddCommentCommand(stranger, card.id, "T"),
+            CardNotFound,
+        ),
+        (
+            EditCommentCommandHandler(boards_uow),
+            c.EditCommentCommand(stranger, comment.id, "T"),
+            CommentNotFound,
+        ),
+        (
+            AddAttachmentCommandHandler(boards_uow, storage),
+            c.AddAttachmentCommand(stranger, card.id, "a", "text/plain", b"x"),
+            CardNotFound,
+        ),
+        (
+            GetAttachmentUrlQueryHandler(boards_uow, storage),
+            GetAttachmentUrlQuery(stranger, attachment.id),
+            AttachmentNotFound,
+        ),
+    ]
+    for handler, message, error in attempts:
+        with pytest.raises(error):
+            await handler.handle(message)
+
+    assert boards_uow.commits == 0
+    assert storage.objects == {}

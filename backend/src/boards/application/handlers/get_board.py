@@ -4,6 +4,7 @@ from boards.application.queries import (
     BoardDetailResultDTO,
     BoardResultDTO,
     GetBoardQuery,
+    LabelResultDTO,
     ListResultDTO,
 )
 from boards.domain.entities import Board
@@ -23,10 +24,13 @@ class GetBoardQueryHandler(QueryHandler[GetBoardQuery, BoardDetailResultDTO]):
             board = await access.get_board(self._uow, query.board_id, query.user_id)
             lists = await self._uow.lists.list_by_board(board.id)
             cards = await self._uow.cards.list_by_board(board.id)
+            counts = await self._uow.cards.count_details(board.id)
+            labels = await self._uow.labels.list_by_board(board.id)
         people = await self._get_people(board)
         return BoardDetailResultDTO(
             board=BoardResultDTO.from_entity(board),
-            lists=[ListResultDTO.from_entity(item, cards) for item in lists],
+            lists=[ListResultDTO.from_entity(item, cards, counts) for item in lists],
+            labels=[LabelResultDTO.from_entity(label) for label in labels],
             owner=people.pop(board.owner_id),
             members=sorted(people.values(), key=lambda user: user.username),
         )

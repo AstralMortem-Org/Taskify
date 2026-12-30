@@ -2,16 +2,35 @@ from typing import Annotated
 
 from fastapi import Depends
 
+from boards.application.handlers.add_attachment import AddAttachmentCommandHandler
+from boards.application.handlers.add_checklist_item import (
+    AddChecklistItemCommandHandler,
+)
+from boards.application.handlers.add_comment import AddCommentCommandHandler
 from boards.application.handlers.add_member import AddMemberCommandHandler
 from boards.application.handlers.create_board import CreateBoardCommandHandler
 from boards.application.handlers.create_card import CreateCardCommandHandler
+from boards.application.handlers.create_label import CreateLabelCommandHandler
 from boards.application.handlers.create_list import CreateListCommandHandler
+from boards.application.handlers.delete_attachment import DeleteAttachmentCommandHandler
 from boards.application.handlers.delete_board import DeleteBoardCommandHandler
 from boards.application.handlers.delete_card import DeleteCardCommandHandler
+from boards.application.handlers.delete_checklist_item import (
+    DeleteChecklistItemCommandHandler,
+)
+from boards.application.handlers.delete_comment import DeleteCommentCommandHandler
+from boards.application.handlers.delete_label import DeleteLabelCommandHandler
 from boards.application.handlers.delete_list import DeleteListCommandHandler
 from boards.application.handlers.edit_board import EditBoardCommandHandler
 from boards.application.handlers.edit_card import EditCardCommandHandler
+from boards.application.handlers.edit_checklist_item import (
+    EditChecklistItemCommandHandler,
+)
+from boards.application.handlers.edit_comment import EditCommentCommandHandler
+from boards.application.handlers.edit_label import EditLabelCommandHandler
+from boards.application.handlers.get_attachment_url import GetAttachmentUrlQueryHandler
 from boards.application.handlers.get_board import GetBoardQueryHandler
+from boards.application.handlers.get_card import GetCardQueryHandler
 from boards.application.handlers.get_public_board import GetPublicBoardQueryHandler
 from boards.application.handlers.list_boards import ListBoardsQueryHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
@@ -23,7 +42,11 @@ from boards.application.handlers.set_board_visibility import (
 )
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.infrastructure.uow import SABoardUnitOfWork
-from shared.presentation.http.wiring import ContainerDep
+from shared.presentation.http.wiring import (
+    ContainerDep,
+    OptionalStorageDep,
+    StorageDep,
+)
 from users.presentation.providers import UOWDep as UsersUOWDep
 
 # ============ ADAPTERS ======================================
@@ -56,8 +79,8 @@ EditBoardCommandHandlerDep = Annotated[
 ]
 
 
-async def delete_board_command_handler(uow: UOWDep):
-    return DeleteBoardCommandHandler(uow)
+async def delete_board_command_handler(uow: UOWDep, storage: OptionalStorageDep):
+    return DeleteBoardCommandHandler(uow, storage)
 
 
 DeleteBoardCommandHandlerDep = Annotated[
@@ -119,8 +142,8 @@ MoveListCommandHandlerDep = Annotated[
 ]
 
 
-async def delete_list_command_handler(uow: UOWDep):
-    return DeleteListCommandHandler(uow)
+async def delete_list_command_handler(uow: UOWDep, storage: OptionalStorageDep):
+    return DeleteListCommandHandler(uow, storage)
 
 
 DeleteListCommandHandlerDep = Annotated[
@@ -155,8 +178,8 @@ MoveCardCommandHandlerDep = Annotated[
 ]
 
 
-async def delete_card_command_handler(uow: UOWDep):
-    return DeleteCardCommandHandler(uow)
+async def delete_card_command_handler(uow: UOWDep, storage: OptionalStorageDep):
+    return DeleteCardCommandHandler(uow, storage)
 
 
 DeleteCardCommandHandlerDep = Annotated[
@@ -189,3 +212,118 @@ async def get_public_board_query_handler(uow: UOWDep):
 GetPublicBoardQueryHandlerDep = Annotated[
     GetPublicBoardQueryHandler, Depends(get_public_board_query_handler)
 ]
+
+
+async def create_label_command_handler(uow: UOWDep):
+    return CreateLabelCommandHandler(uow)
+
+
+CreateLabelCommandHandlerDep = Annotated[
+    CreateLabelCommandHandler, Depends(create_label_command_handler)
+]
+
+
+async def edit_label_command_handler(uow: UOWDep):
+    return EditLabelCommandHandler(uow)
+
+
+EditLabelCommandHandlerDep = Annotated[
+    EditLabelCommandHandler, Depends(edit_label_command_handler)
+]
+
+
+async def delete_label_command_handler(uow: UOWDep):
+    return DeleteLabelCommandHandler(uow)
+
+
+DeleteLabelCommandHandlerDep = Annotated[
+    DeleteLabelCommandHandler, Depends(delete_label_command_handler)
+]
+
+
+async def add_checklist_item_command_handler(uow: UOWDep):
+    return AddChecklistItemCommandHandler(uow)
+
+
+AddChecklistItemCommandHandlerDep = Annotated[
+    AddChecklistItemCommandHandler, Depends(add_checklist_item_command_handler)
+]
+
+
+async def edit_checklist_item_command_handler(uow: UOWDep):
+    return EditChecklistItemCommandHandler(uow)
+
+
+EditChecklistItemCommandHandlerDep = Annotated[
+    EditChecklistItemCommandHandler, Depends(edit_checklist_item_command_handler)
+]
+
+
+async def delete_checklist_item_command_handler(uow: UOWDep):
+    return DeleteChecklistItemCommandHandler(uow)
+
+
+DeleteChecklistItemCommandHandlerDep = Annotated[
+    DeleteChecklistItemCommandHandler, Depends(delete_checklist_item_command_handler)
+]
+
+
+async def add_comment_command_handler(uow: UOWDep):
+    return AddCommentCommandHandler(uow)
+
+
+AddCommentCommandHandlerDep = Annotated[
+    AddCommentCommandHandler, Depends(add_comment_command_handler)
+]
+
+
+async def edit_comment_command_handler(uow: UOWDep):
+    return EditCommentCommandHandler(uow)
+
+
+EditCommentCommandHandlerDep = Annotated[
+    EditCommentCommandHandler, Depends(edit_comment_command_handler)
+]
+
+
+async def delete_comment_command_handler(uow: UOWDep):
+    return DeleteCommentCommandHandler(uow)
+
+
+DeleteCommentCommandHandlerDep = Annotated[
+    DeleteCommentCommandHandler, Depends(delete_comment_command_handler)
+]
+
+
+async def add_attachment_command_handler(uow: UOWDep, storage: StorageDep):
+    return AddAttachmentCommandHandler(uow, storage)
+
+
+AddAttachmentCommandHandlerDep = Annotated[
+    AddAttachmentCommandHandler, Depends(add_attachment_command_handler)
+]
+
+
+async def delete_attachment_command_handler(uow: UOWDep, storage: OptionalStorageDep):
+    return DeleteAttachmentCommandHandler(uow, storage)
+
+
+DeleteAttachmentCommandHandlerDep = Annotated[
+    DeleteAttachmentCommandHandler, Depends(delete_attachment_command_handler)
+]
+
+
+async def get_attachment_url_query_handler(uow: UOWDep, storage: StorageDep):
+    return GetAttachmentUrlQueryHandler(uow, storage)
+
+
+GetAttachmentUrlQueryHandlerDep = Annotated[
+    GetAttachmentUrlQueryHandler, Depends(get_attachment_url_query_handler)
+]
+
+
+async def get_card_query_handler(uow: UOWDep, users_uow: UsersUOWDep):
+    return GetCardQueryHandler(uow, users_uow)
+
+
+GetCardQueryHandlerDep = Annotated[GetCardQueryHandler, Depends(get_card_query_handler)]

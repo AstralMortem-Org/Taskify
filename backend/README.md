@@ -146,9 +146,18 @@ Details in [ARCHITECTURE.md](ARCHITECTURE.md).
 | POST | `/api/v1/boards/{id}/lists` · `/lists/{id}/move` · `/lists/{id}/cards` | member |
 | PUT / DELETE | `/api/v1/lists/{id}` · `/api/v1/cards/{id}` | member / owner |
 | POST | `/api/v1/cards/{id}/move` | member |
+| POST | `/api/v1/boards/{id}/labels` | member |
+| PUT / DELETE | `/api/v1/labels/{id}` | member / owner |
+| GET | `/api/v1/cards/{id}` (checklist, comments, files, history) | member |
+| POST | `/api/v1/cards/{id}/checklist` · `/comments` · `/attachments` (multipart, 10 MB) | member |
+| PUT / DELETE | `/api/v1/checklist-items/{id}` | member |
+| PUT / DELETE | `/api/v1/comments/{id}` | author / author or owner |
+| GET / DELETE | `/api/v1/attachments/{id}/url` · `/api/v1/attachments/{id}` | member / uploader or owner |
 | PUT | `/api/v1/files/{key}` (multipart) | admin |
 
 "Member" includes the owner. Boards somebody has no access to answer 404, not 403.
+`PUT /cards/{id}` takes the `version` the caller was looking at and answers 409
+`card_changed` if the card has been saved since.
 
 Interactive docs at `/docs` outside prod. Errors share one shape:
 `{"error": {"code": "<snake_case_code>", "extra": {...}}}`.

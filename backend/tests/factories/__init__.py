@@ -17,6 +17,7 @@ from tests.factories.boards import (
     STRANGER_ID,
     make_board,
     make_card,
+    make_label,
     make_list,
 )
 from tests.factories.commands import (
@@ -56,6 +57,7 @@ __all__ = [
     "make_change_password_command",
     "make_confirm_password_reset_command",
     "make_current_user_query",
+    "make_label",
     "make_list",
     "make_login_command",
     "make_logout_command",

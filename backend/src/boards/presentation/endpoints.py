@@ -1,20 +1,36 @@
 import uuid
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, UploadFile, status
 
 from boards.application.commands import (
+    AddAttachmentCommand,
     AddMemberCommand,
+    DeleteAttachmentCommand,
     DeleteBoardCommand,
     DeleteCardCommand,
+    DeleteChecklistItemCommand,
+    DeleteCommentCommand,
+    DeleteLabelCommand,
     DeleteListCommand,
     RemoveMemberCommand,
 )
+from boards.application.handlers.add_attachment import MAX_ATTACHMENT_BYTES
 from boards.application.queries import (
+    GetAttachmentUrlQuery,
     GetBoardQuery,
+    GetCardQuery,
     GetPublicBoardQuery,
     ListBoardsQuery,
 )
-from boards.domain.ids import BoardID, CardID, ListID
+from boards.domain.ids import (
+    AttachmentID,
+    BoardID,
+    CardID,
+    ChecklistItemID,
+    CommentID,
+    LabelID,
+    ListID,
+)
 from boards.presentation import providers, schemas
 from users.domain.ids import UserID
 from users.presentation.security import UIDDep
@@ -22,6 +38,20 @@ from users.presentation.security import UIDDep
 boards_router = APIRouter(prefix="/boards", tags=["Boards"])
 lists_router = APIRouter(prefix="/lists", tags=["Lists"])
 cards_router = APIRouter(prefix="/cards", tags=["Cards"])
+labels_router = APIRouter(prefix="/labels", tags=["Labels"])
+checklist_router = APIRouter(prefix="/checklist-items", tags=["Cards"])
+comments_router = APIRouter(prefix="/comments", tags=["Comments"])
+attachments_router = APIRouter(prefix="/attachments", tags=["Attachments"])
+
+board_routers = (
+    boards_router,
+    lists_router,
+    cards_router,
+    labels_router,
+    checklist_router,
+    comments_router,
+    attachments_router,
+)
 
 
 @boards_router.get("", response_model=schemas.BoardsResponse)
@@ -204,3 +234,177 @@ async def delete_card(
     card_id: uuid.UUID, uid: UIDDep, handler: providers.DeleteCardCommandHandlerDep
 ):
     await handler.handle(DeleteCardCommand(user_id=uid, card_id=CardID(card_id)))
+
+
+@cards_router.get("/{card_id}", response_model=schemas.CardDetailResponse)
+async def get_card(
+    card_id: uuid.UUID, uid: UIDDep, handler: providers.GetCardQueryHandlerDep
+):
+    result = await handler.handle(GetCardQuery(user_id=uid, card_id=CardID(card_id)))
+    return schemas.CardDetailResponse.from_detail(result)
+
+
+@boards_router.post(
+    "/{board_id}/labels",
+    response_model=schemas.LabelResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_label(
+    board_id: uuid.UUID,
+    body: schemas.LabelRequest,
+    uid: UIDDep,
+    handler: providers.CreateLabelCommandHandlerDep,
+):
+    result = await handler.handle(body.to_create_dto(uid, board_id))
+    return schemas.LabelResponse.from_dto(result)
+
+
+@labels_router.put(
+    "/{label_id}",
+    response_model=schemas.LabelResponse,
+)
+async def edit_label(
+    label_id: uuid.UUID,
+    body: schemas.LabelRequest,
+    uid: UIDDep,
+    handler: providers.EditLabelCommandHandlerDep,
+):
+    result = await handler.handle(body.to_edit_dto(uid, label_id))
+    return schemas.LabelResponse.from_dto(result)
+
+
+@labels_router.delete("/{label_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_label(
+    label_id: uuid.UUID, uid: UIDDep, handler: providers.DeleteLabelCommandHandlerDep
+):
+    await handler.handle(DeleteLabelCommand(user_id=uid, label_id=LabelID(label_id)))
+
+
+@cards_router.post(
+    "/{card_id}/checklist",
+    response_model=schemas.ChecklistItemResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_checklist_item(
+    card_id: uuid.UUID,
+    body: schemas.AddChecklistItemRequest,
+    uid: UIDDep,
+    handler: providers.AddChecklistItemCommandHandlerDep,
+):
+    result = await handler.handle(body.to_dto(uid, card_id))
+    return schemas.ChecklistItemResponse.from_dto(result)
+
+
+@checklist_router.put(
+    "/{item_id}",
+    response_model=schemas.ChecklistItemResponse,
+)
+async def edit_checklist_item(
+    item_id: uuid.UUID,
+    body: schemas.EditChecklistItemRequest,
+    uid: UIDDep,
+    handler: providers.EditChecklistItemCommandHandlerDep,
+):
+    result = await handler.handle(body.to_dto(uid, item_id))
+    return schemas.ChecklistItemResponse.from_dto(result)
+
+
+@checklist_router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_checklist_item(
+    item_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.DeleteChecklistItemCommandHandlerDep,
+):
+    await handler.handle(
+        DeleteChecklistItemCommand(user_id=uid, item_id=ChecklistItemID(item_id))
+    )
+
+
+@cards_router.post(
+    "/{card_id}/comments",
+    response_model=schemas.CommentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_comment(
+    card_id: uuid.UUID,
+    body: schemas.CommentRequest,
+    uid: UIDDep,
+    handler: providers.AddCommentCommandHandlerDep,
+):
+    result = await handler.handle(body.to_create_dto(uid, card_id))
+    return schemas.CommentResponse.from_dto(result)
+
+
+@comments_router.put(
+    "/{comment_id}",
+    response_model=schemas.CommentResponse,
+)
+async def edit_comment(
+    comment_id: uuid.UUID,
+    body: schemas.CommentRequest,
+    uid: UIDDep,
+    handler: providers.EditCommentCommandHandlerDep,
+):
+    result = await handler.handle(body.to_edit_dto(uid, comment_id))
+    return schemas.CommentResponse.from_dto(result)
+
+
+@comments_router.delete("/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_comment(
+    comment_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.DeleteCommentCommandHandlerDep,
+):
+    await handler.handle(
+        DeleteCommentCommand(user_id=uid, comment_id=CommentID(comment_id))
+    )
+
+
+@cards_router.post(
+    "/{card_id}/attachments",
+    response_model=schemas.AttachmentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_attachment(
+    card_id: uuid.UUID,
+    file: UploadFile,
+    uid: UIDDep,
+    handler: providers.AddAttachmentCommandHandlerDep,
+):
+    result = await handler.handle(
+        AddAttachmentCommand(
+            user_id=uid,
+            card_id=CardID(card_id),
+            # Columns hold 255 characters; the end of a name carries the extension.
+            filename=(file.filename or "file")[-255:],
+            content_type=(file.content_type or "application/octet-stream")[:255],
+            data=await file.read(MAX_ATTACHMENT_BYTES + 1),
+        )
+    )
+    return schemas.AttachmentResponse.from_dto(result)
+
+
+# A link in the body, not a redirect: following one cannot carry the bearer token.
+@attachments_router.get(
+    "/{attachment_id}/url", response_model=schemas.AttachmentUrlResponse
+)
+async def get_attachment_url(
+    attachment_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.GetAttachmentUrlQueryHandlerDep,
+):
+    url = await handler.handle(
+        GetAttachmentUrlQuery(user_id=uid, attachment_id=AttachmentID(attachment_id))
+    )
+    return schemas.AttachmentUrlResponse(url=url)
+
+
+@attachments_router.delete("/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_attachment(
+    attachment_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.DeleteAttachmentCommandHandlerDep,
+):
+    await handler.handle(
+        DeleteAttachmentCommand(user_id=uid, attachment_id=AttachmentID(attachment_id))
+    )

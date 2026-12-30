@@ -84,7 +84,9 @@ pre-commit and CI).
 ### The `boards` module
 
 `Board` (with its member ids), `BoardList` and `Card` are separate aggregates in one
-UoW, so moving a card does not load the board. `domain/ordering.py` renumbers siblings
+UoW, so moving a card does not load the board. Labels, checklist items, comments,
+attachments and activity share that UoW: whatever changes a card also records an
+`Activity` in the same transaction, which history, notifications and reports read. `domain/ordering.py` renumbers siblings
 after a move. `application/access.py` loads an aggregate on behalf of a user:
 
 | Who | May |

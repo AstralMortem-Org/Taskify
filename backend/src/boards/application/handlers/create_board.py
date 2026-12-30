@@ -13,6 +13,7 @@ class CreateBoardCommandHandler(CommandHandler[CreateBoardCommand, BoardResultDT
         board = Board.create(
             owner_id=cmd.user_id,
             title=cmd.title,
+            key=cmd.key,
             description=cmd.description,
             background=cmd.background,
         )

@@ -1,7 +1,15 @@
 from dataclasses import dataclass
-from datetime import datetime
 
-from boards.domain.ids import BoardID, CardID, ListID
+from boards.domain.entities import CardFields
+from boards.domain.ids import (
+    AttachmentID,
+    BoardID,
+    CardID,
+    ChecklistItemID,
+    CommentID,
+    LabelID,
+    ListID,
+)
 from shared.application.commands import Command
 from users.domain.ids import UserID
 
@@ -10,6 +18,7 @@ from users.domain.ids import UserID
 class CreateBoardCommand(Command):
     user_id: UserID
     title: str
+    key: str | None
     description: str | None
     background: str | None
 
@@ -19,6 +28,7 @@ class EditBoardCommand(Command):
     user_id: UserID
     board_id: BoardID
     title: str
+    key: str | None
     description: str | None
     background: str | None
 
@@ -89,11 +99,9 @@ class CreateCardCommand(Command):
 class EditCardCommand(Command):
     user_id: UserID
     card_id: CardID
-    title: str
-    description: str
-    assigned_to_id: UserID | None
-    due_date: datetime | None
-    is_completed: bool
+    # The version of the card the user was looking at.
+    version: int
+    fields: CardFields
 
 
 @dataclass(slots=True, frozen=True)
@@ -108,3 +116,81 @@ class MoveCardCommand(Command):
 class DeleteCardCommand(Command):
     user_id: UserID
     card_id: CardID
+
+
+@dataclass(slots=True, frozen=True)
+class CreateLabelCommand(Command):
+    user_id: UserID
+    board_id: BoardID
+    name: str
+    color: str
+
+
+@dataclass(slots=True, frozen=True)
+class EditLabelCommand(Command):
+    user_id: UserID
+    label_id: LabelID
+    name: str
+    color: str
+
+
+@dataclass(slots=True, frozen=True)
+class DeleteLabelCommand(Command):
+    user_id: UserID
+    label_id: LabelID
+
+
+@dataclass(slots=True, frozen=True)
+class AddChecklistItemCommand(Command):
+    user_id: UserID
+    card_id: CardID
+    title: str
+
+
+@dataclass(slots=True, frozen=True)
+class EditChecklistItemCommand(Command):
+    user_id: UserID
+    item_id: ChecklistItemID
+    title: str
+    is_done: bool
+
+
+@dataclass(slots=True, frozen=True)
+class DeleteChecklistItemCommand(Command):
+    user_id: UserID
+    item_id: ChecklistItemID
+
+
+@dataclass(slots=True, frozen=True)
+class AddCommentCommand(Command):
+    user_id: UserID
+    card_id: CardID
+    body: str
+
+
+@dataclass(slots=True, frozen=True)
+class EditCommentCommand(Command):
+    user_id: UserID
+    comment_id: CommentID
+    body: str
+
+
+@dataclass(slots=True, frozen=True)
+class DeleteCommentCommand(Command):
+    user_id: UserID
+    comment_id: CommentID
+
+
+@dataclass(slots=True, frozen=True)
+class AddAttachmentCommand(Command):
+    user_id: UserID
+    card_id: CardID
+    filename: str
+    content_type: str
+    data: bytes
+
+
+@dataclass(slots=True, frozen=True)
+class DeleteAttachmentCommand(Command):
+    user_id: UserID
+    attachment_id: AttachmentID

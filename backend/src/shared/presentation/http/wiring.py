@@ -49,4 +49,11 @@ async def get_storage(container: ContainerDep):
     return S3Storage(container.s3_client, container.config.storage)
 
 
+async def get_optional_storage(container: ContainerDep):
+    if container.s3_client is None:
+        return None
+    return S3Storage(container.s3_client, container.config.storage)
+
+
+OptionalStorageDep = Annotated[IStorage | None, Depends(get_optional_storage)]
 StorageDep = Annotated[IStorage, Depends(get_storage)]

@@ -2,6 +2,8 @@ from boards.application import access
 from boards.application.commands import MoveCardCommand
 from boards.application.exceptions import ListNotFound
 from boards.application.ports.uow import IBoardUnitOfWork
+from boards.domain.entities import Activity
+from boards.domain.enums import ActivityKind
 from boards.domain.ordering import place
 from shared.application.handlers import CommandHandler
 
@@ -17,6 +19,18 @@ class MoveCardCommandHandler(CommandHandler[MoveCardCommand, None]):
             if target is None or target.board_id != board.id:
                 raise ListNotFound({"list_id": str(cmd.list_id)})
             siblings = await self._uow.cards.list_by_list(target.id)
+            source = await self._uow.lists.get(card.list_id)
             card.move_to(target.id)
             await self._uow.cards.save_positions(place(siblings, card, cmd.position))
+            if source is not None and source != target:
+                await self._uow.activities.add(
+                    Activity.record(
+                        card,
+                        cmd.user_id,
+                        ActivityKind.MOVED,
+                        **{"from": source.title, "to": target.title},
+                        from_list_id=str(source.id),
+                        to_list_id=str(target.id),
+                    )
+                )
             await self._uow.commit()

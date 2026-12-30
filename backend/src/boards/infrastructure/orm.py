@@ -1,7 +1,15 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import UUID, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    UUID,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from shared.infrastructure.db.orm import BaseORM
@@ -26,6 +34,8 @@ class BoardORM(BaseORM):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     title: Mapped[str]
+    key: Mapped[str] = mapped_column(String(10))
+    next_card_number: Mapped[int] = mapped_column(Integer, server_default="1")
     description: Mapped[str | None] = mapped_column(String)
     background: Mapped[str | None] = mapped_column(String)
     is_stared: Mapped[bool] = mapped_column(default=False)  # no feature uses it yet
@@ -49,35 +59,104 @@ class ListORM(BaseORM):
     position: Mapped[int] = mapped_column(Integer)
 
 
-class CardORM(BaseORM):
-    __tablename__ = "cards"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
-    list_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("lists.id", ondelete="CASCADE")
-    )
-    title: Mapped[str]
-    description: Mapped[str] = mapped_column(Text)
-    position: Mapped[int] = mapped_column(Integer)
-    assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
-    due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
-    is_completed: Mapped[bool]
-
-
-# Labels exist in the database only; mapped so alembic does not drop them.
 class LabelORM(BaseORM):
     __tablename__ = "labels"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    name: Mapped[str] = mapped_column(String)
-    color: Mapped[str] = mapped_column(String)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    board_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("boards.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str]
+    color: Mapped[str] = mapped_column(String(7))
 
 
 class CardLabelORM(BaseORM):
-    __tablename__ = "card_label_rel"
+    __tablename__ = "card_labels"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     card_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("cards.id", ondelete="CASCADE"), primary_key=True
     )
-    label_id: Mapped[int] = mapped_column(ForeignKey("labels.id"), primary_key=True)
+    label_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("labels.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
+class CardORM(BaseORM):
+    __tablename__ = "cards"
+    __table_args__ = (UniqueConstraint("board_id", "number"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    board_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("boards.id", ondelete="CASCADE")
+    )
+    list_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("lists.id", ondelete="CASCADE"), index=True
+    )
+    number: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str]
+    description: Mapped[str] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(Integer)
+    type: Mapped[str] = mapped_column(String(16))
+    priority: Mapped[str] = mapped_column(String(16))
+    assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
+    is_completed: Mapped[bool]
+    version: Mapped[int] = mapped_column(Integer)
+
+    labels: Mapped[list[CardLabelORM]] = relationship(
+        lazy="selectin", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class ChecklistItemORM(BaseORM):
+    __tablename__ = "checklist_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    card_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("cards.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str]
+    position: Mapped[int] = mapped_column(Integer)
+    is_done: Mapped[bool]
+
+
+class CommentORM(BaseORM):
+    __tablename__ = "comments"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    card_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("cards.id", ondelete="CASCADE"), index=True
+    )
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    body: Mapped[str] = mapped_column(Text)
+    edited_at: Mapped[datetime | None]
+
+
+class AttachmentORM(BaseORM):
+    __tablename__ = "attachments"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    card_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("cards.id", ondelete="CASCADE"), index=True
+    )
+    uploaded_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    filename: Mapped[str]
+    content_type: Mapped[str]
+    size: Mapped[int]
+    storage_key: Mapped[str]
+
+
+class ActivityORM(BaseORM):
+    __tablename__ = "activities"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    board_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("boards.id", ondelete="CASCADE"), index=True
+    )
+    # Outlives the card: reports still need what happened to it.
+    card_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("cards.id", ondelete="SET NULL"), index=True
+    )
+    actor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str] = mapped_column(String(32))
+    data: Mapped[dict]

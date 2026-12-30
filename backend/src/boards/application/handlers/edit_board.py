@@ -14,6 +14,7 @@ class EditBoardCommandHandler(CommandHandler[EditBoardCommand, BoardResultDTO]):
             board = await access.get_board(self._uow, cmd.board_id, cmd.user_id)
             board.edit(
                 title=cmd.title,
+                key=cmd.key,
                 description=cmd.description,
                 background=cmd.background,
             )

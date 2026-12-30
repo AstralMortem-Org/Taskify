@@ -1,13 +1,36 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Protocol
 
-from boards.domain.entities import Board, BoardList, Card
-from boards.domain.ids import BoardID, CardID, ListID
+from boards.domain.entities import (
+    Activity,
+    Attachment,
+    Board,
+    BoardList,
+    Card,
+    ChecklistItem,
+    Comment,
+    Label,
+)
+from boards.domain.ids import (
+    ActivityID,
+    AttachmentID,
+    BoardID,
+    CardID,
+    ChecklistItemID,
+    CommentID,
+    LabelID,
+    ListID,
+)
 from shared.domain.repository import IRepository
 from users.domain.ids import UserID
 
 
 class IBoardRepository(IRepository[Board, BoardID], Protocol):
+    async def take_card_number(self, board_id: BoardID) -> int:
+        """Reserves the next card number; concurrent callers get different ones."""
+        ...
+
     async def get_public(self, public_hash: str) -> Board | None: ...
     async def list_owned(self, user_id: UserID) -> list[Board]: ...
     async def list_joined(self, user_id: UserID) -> list[Board]: ...
@@ -20,11 +43,55 @@ class IListRepository(IRepository[BoardList, ListID], Protocol):
     async def save_positions(self, lists: Sequence[BoardList]) -> None: ...
 
 
+@dataclass(slots=True, frozen=True)
+class CardCounts:
+    comments: int = 0
+    attachments: int = 0
+    checklist_total: int = 0
+    checklist_done: int = 0
+
+
 class ICardRepository(IRepository[Card, CardID], Protocol):
     """Cards come back ordered by position."""
+
+    async def get_locked(self, id: CardID) -> Card | None:
+        """Like get(), but makes other get_locked() callers wait for the commit."""
+        ...
+
+    async def count_details(self, board_id: BoardID) -> dict[CardID, CardCounts]:
+        """Only cards that have any comments, attachments or checklist items."""
+        ...
 
     async def list_by_board(self, board_id: BoardID) -> list[Card]: ...
     async def list_by_list(self, list_id: ListID) -> list[Card]: ...
     async def save_positions(self, cards: Sequence[Card]) -> None:
         """Persists both the position and the list of every card."""
+        ...
+
+
+class ILabelRepository(IRepository[Label, LabelID], Protocol):
+    async def list_by_board(self, board_id: BoardID) -> list[Label]: ...
+
+
+class IChecklistRepository(IRepository[ChecklistItem, ChecklistItemID], Protocol):
+    async def list_by_card(self, card_id: CardID) -> list[ChecklistItem]: ...
+
+
+class ICommentRepository(IRepository[Comment, CommentID], Protocol):
+    """Oldest first."""
+
+    async def list_by_card(self, card_id: CardID) -> list[Comment]: ...
+
+
+class IAttachmentRepository(IRepository[Attachment, AttachmentID], Protocol):
+    """Oldest first."""
+
+    async def list_by_card(self, card_id: CardID) -> list[Attachment]: ...
+    async def list_by_list(self, list_id: ListID) -> list[Attachment]: ...
+    async def list_by_board(self, board_id: BoardID) -> list[Attachment]: ...
+
+
+class IActivityRepository(IRepository[Activity, ActivityID], Protocol):
+    async def list_by_card(self, card_id: CardID, limit: int) -> list[Activity]:
+        """Newest first."""
         ...

@@ -1,0 +1,53 @@
+from boards.application import access
+from boards.application.ports.uow import IBoardUnitOfWork
+from boards.application.queries import (
+    ActivityResultDTO,
+    AttachmentResultDTO,
+    CardDetailResultDTO,
+    CardResultDTO,
+    ChecklistItemResultDTO,
+    CommentResultDTO,
+    GetCardQuery,
+)
+from boards.domain.repository import CardCounts
+from shared.application.handlers import QueryHandler
+from users.application.ports.uow import IUserUnitOfWork
+from users.application.queries import UserSummaryResultDTO
+
+# shortcut: only the latest entries are shown, page them once somebody needs older ones
+ACTIVITY_LIMIT = 100
+
+
+class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
+    def __init__(self, uow: IBoardUnitOfWork, users_uow: IUserUnitOfWork):
+        self._uow = uow
+        self._users_uow = users_uow
+
+    async def handle(self, query: GetCardQuery) -> CardDetailResultDTO:
+        async with self._uow:
+            card, _ = await access.get_card(self._uow, query.card_id, query.user_id)
+            checklist = await self._uow.checklist.list_by_card(card.id)
+            comments = await self._uow.comments.list_by_card(card.id)
+            attachments = await self._uow.attachments.list_by_card(card.id)
+            activity = await self._uow.activities.list_by_card(card.id, ACTIVITY_LIMIT)
+        user_ids = (
+            {comment.author_id for comment in comments}
+            | {item.uploaded_by_id for item in attachments}
+            | {item.actor_id for item in activity}
+        )
+        async with self._users_uow:
+            people = await self._users_uow.users.list_by_ids(user_ids)
+        counts = CardCounts(
+            comments=len(comments),
+            attachments=len(attachments),
+            checklist_total=len(checklist),
+            checklist_done=sum(item.is_done for item in checklist),
+        )
+        return CardDetailResultDTO(
+            card=CardResultDTO.from_entity(card, counts),
+            checklist=[ChecklistItemResultDTO.from_entity(item) for item in checklist],
+            comments=[CommentResultDTO.from_entity(item) for item in comments],
+            attachments=[AttachmentResultDTO.from_entity(item) for item in attachments],
+            activity=[ActivityResultDTO.from_entity(item) for item in activity],
+            people=[UserSummaryResultDTO.from_entity(user) for user in people],
+        )

@@ -1,28 +1,50 @@
 import uuid
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Any
 
 from pydantic import Field, NaiveDatetime, StringConstraints
 
 from boards.application.commands import (
+    AddChecklistItemCommand,
+    AddCommentCommand,
     CreateBoardCommand,
     CreateCardCommand,
+    CreateLabelCommand,
     CreateListCommand,
     EditBoardCommand,
     EditCardCommand,
+    EditChecklistItemCommand,
+    EditCommentCommand,
+    EditLabelCommand,
     MoveCardCommand,
     MoveListCommand,
     RenameListCommand,
     SetBoardVisibilityCommand,
 )
 from boards.application.queries import (
+    ActivityResultDTO,
+    AttachmentResultDTO,
     BoardDetailResultDTO,
     BoardResultDTO,
     BoardsResultDTO,
+    CardDetailResultDTO,
     CardResultDTO,
+    ChecklistItemResultDTO,
+    CommentResultDTO,
+    LabelResultDTO,
     ListResultDTO,
     PublicBoardResultDTO,
 )
-from boards.domain.ids import BoardID, CardID, ListID
+from boards.domain.entities import CardFields
+from boards.domain.enums import ActivityKind, CardPriority, CardType
+from boards.domain.ids import (
+    BoardID,
+    CardID,
+    ChecklistItemID,
+    CommentID,
+    LabelID,
+    ListID,
+)
 from shared.presentation.http.schemas import Schema
 from users.domain.ids import UserID
 from users.presentation.schemas import UserSummaryResponse
@@ -30,13 +52,26 @@ from users.presentation.schemas import UserSummaryResponse
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
 ]
+BoardKey = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_upper=True, pattern=r"^[^\W\d_][^\W_]{1,9}$"
+    ),
+]
+CommentBody = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000)
+]
 HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
 
 class BoardRequest(Schema):
-    """The whole editable state: a null description or background clears it."""
+    """The whole editable state: a null description or background clears it.
+
+    Without a key a new board gets one from its title, an existing one keeps its own.
+    """
 
     title: Title
+    key: BoardKey | None = None
     description: str | None = None
     background: HexColor | None = None
 
@@ -44,6 +79,7 @@ class BoardRequest(Schema):
         return CreateBoardCommand(
             user_id=user_id,
             title=self.title,
+            key=self.key,
             description=self.description,
             background=self.background,
         )
@@ -53,6 +89,7 @@ class BoardRequest(Schema):
             user_id=user_id,
             board_id=BoardID(board_id),
             title=self.title,
+            key=self.key,
             description=self.description,
             background=self.background,
         )
@@ -106,23 +143,90 @@ class CreateCardRequest(Schema):
 class EditCardRequest(Schema):
     """The whole editable state: a null assignee or due date clears it."""
 
+    version: int
     title: Title
     description: str
+    type: CardType
+    priority: CardPriority
     assigned_to_id: uuid.UUID | None
     due_date: NaiveDatetime | None
     is_completed: bool
+    label_ids: list[uuid.UUID]
 
     def to_dto(self, user_id: UserID, card_id: uuid.UUID) -> EditCardCommand:
         return EditCardCommand(
             user_id=user_id,
             card_id=CardID(card_id),
-            title=self.title,
-            description=self.description,
-            assigned_to_id=(
-                UserID(self.assigned_to_id) if self.assigned_to_id else None
+            version=self.version,
+            fields=CardFields(
+                title=self.title,
+                description=self.description,
+                type=self.type,
+                priority=self.priority,
+                assigned_to_id=(
+                    UserID(self.assigned_to_id) if self.assigned_to_id else None
+                ),
+                due_date=self.due_date,
+                is_completed=self.is_completed,
+                label_ids=frozenset(LabelID(id) for id in self.label_ids),
             ),
-            due_date=self.due_date,
-            is_completed=self.is_completed,
+        )
+
+
+class LabelRequest(Schema):
+    name: Title
+    color: HexColor
+
+    def to_create_dto(self, user_id: UserID, board_id: uuid.UUID) -> CreateLabelCommand:
+        return CreateLabelCommand(
+            user_id=user_id,
+            board_id=BoardID(board_id),
+            name=self.name,
+            color=self.color,
+        )
+
+    def to_edit_dto(self, user_id: UserID, label_id: uuid.UUID) -> EditLabelCommand:
+        return EditLabelCommand(
+            user_id=user_id,
+            label_id=LabelID(label_id),
+            name=self.name,
+            color=self.color,
+        )
+
+
+class AddChecklistItemRequest(Schema):
+    title: Title
+
+    def to_dto(self, user_id: UserID, card_id: uuid.UUID) -> AddChecklistItemCommand:
+        return AddChecklistItemCommand(
+            user_id=user_id, card_id=CardID(card_id), title=self.title
+        )
+
+
+class EditChecklistItemRequest(Schema):
+    title: Title
+    is_done: bool
+
+    def to_dto(self, user_id: UserID, item_id: uuid.UUID) -> EditChecklistItemCommand:
+        return EditChecklistItemCommand(
+            user_id=user_id,
+            item_id=ChecklistItemID(item_id),
+            title=self.title,
+            is_done=self.is_done,
+        )
+
+
+class CommentRequest(Schema):
+    body: CommentBody
+
+    def to_create_dto(self, user_id: UserID, card_id: uuid.UUID) -> AddCommentCommand:
+        return AddCommentCommand(
+            user_id=user_id, card_id=CardID(card_id), body=self.body
+        )
+
+    def to_edit_dto(self, user_id: UserID, comment_id: uuid.UUID) -> EditCommentCommand:
+        return EditCommentCommand(
+            user_id=user_id, comment_id=CommentID(comment_id), body=self.body
         )
 
 
@@ -142,6 +246,7 @@ class MoveCardRequest(Schema):
 class BoardResponse(Schema):
     id: uuid.UUID
     title: str
+    key: str
     description: str | None
     background: str | None
     owner_id: uuid.UUID
@@ -153,6 +258,7 @@ class BoardResponse(Schema):
         return cls(
             id=dto.id.value,
             title=dto.title,
+            key=dto.key,
             description=dto.description,
             background=dto.background,
             owner_id=dto.owner_id.value,
@@ -173,10 +279,24 @@ class BoardsResponse(Schema):
         )
 
 
+class LabelResponse(Schema):
+    id: uuid.UUID
+    name: str
+    color: str
+
+    @classmethod
+    def from_dto(cls, dto: LabelResultDTO) -> LabelResponse:
+        return cls(id=dto.id.value, name=dto.name, color=dto.color)
+
+
 class PublicCardResponse(Schema):
     id: uuid.UUID
+    number: int
     title: str
     description: str
+    type: CardType
+    priority: CardPriority
+    label_ids: list[uuid.UUID]
     due_date: NaiveDatetime | None
     is_completed: bool
 
@@ -184,32 +304,47 @@ class PublicCardResponse(Schema):
     def from_dto(cls, dto: CardResultDTO) -> PublicCardResponse:
         return cls(
             id=dto.id.value,
+            number=dto.number,
             title=dto.title,
             description=dto.description,
+            type=dto.type,
+            priority=dto.priority,
+            label_ids=[id.value for id in dto.label_ids],
             due_date=dto.due_date,
             is_completed=dto.is_completed,
         )
 
 
-class CardResponse(Schema):
-    id: uuid.UUID
+class CardCountsResponse(Schema):
+    comments: int
+    attachments: int
+    checklist_total: int
+    checklist_done: int
+
+
+class CardResponse(PublicCardResponse):
     list_id: uuid.UUID
-    title: str
-    description: str
     assigned_to_id: uuid.UUID | None
-    due_date: NaiveDatetime | None
-    is_completed: bool
+    version: int
+    counts: CardCountsResponse | None  # null: not loaded
 
     @classmethod
     def from_dto(cls, dto: CardResultDTO) -> CardResponse:
         return cls(
-            id=dto.id.value,
+            **PublicCardResponse.from_dto(dto).model_dump(),
             list_id=dto.list_id.value,
-            title=dto.title,
-            description=dto.description,
             assigned_to_id=dto.assigned_to_id.value if dto.assigned_to_id else None,
-            due_date=dto.due_date,
-            is_completed=dto.is_completed,
+            version=dto.version,
+            counts=(
+                CardCountsResponse(
+                    comments=dto.counts.comments,
+                    attachments=dto.counts.attachments,
+                    checklist_total=dto.counts.checklist_total,
+                    checklist_done=dto.counts.checklist_done,
+                )
+                if dto.counts
+                else None
+            ),
         )
 
 
@@ -243,6 +378,7 @@ class PublicListResponse(Schema):
 
 class BoardDetailResponse(BoardResponse):
     lists: list[ListResponse]
+    labels: list[LabelResponse]
     owner: UserSummaryResponse
     members: list[UserSummaryResponse]
 
@@ -251,6 +387,7 @@ class BoardDetailResponse(BoardResponse):
         return cls(
             **BoardResponse.from_dto(dto.board).model_dump(),
             lists=[ListResponse.from_dto(item) for item in dto.lists],
+            labels=[LabelResponse.from_dto(label) for label in dto.labels],
             owner=UserSummaryResponse.from_dto(dto.owner),
             members=[UserSummaryResponse.from_dto(user) for user in dto.members],
         )
@@ -258,15 +395,112 @@ class BoardDetailResponse(BoardResponse):
 
 class PublicBoardResponse(Schema):
     title: str
+    key: str
     description: str | None
     background: str | None
     lists: list[PublicListResponse]
+    labels: list[LabelResponse]
 
     @classmethod
     def from_dto(cls, dto: PublicBoardResultDTO) -> PublicBoardResponse:
         return cls(
             title=dto.board.title,
+            key=dto.board.key,
             description=dto.board.description,
             background=dto.board.background,
             lists=[PublicListResponse.from_dto(item) for item in dto.lists],
+            labels=[LabelResponse.from_dto(label) for label in dto.labels],
+        )
+
+
+class ChecklistItemResponse(Schema):
+    id: uuid.UUID
+    title: str
+    is_done: bool
+
+    @classmethod
+    def from_dto(cls, dto: ChecklistItemResultDTO) -> ChecklistItemResponse:
+        return cls(
+            id=dto.id.value,
+            title=dto.title,
+            is_done=dto.is_done,
+        )
+
+
+class CommentResponse(Schema):
+    id: uuid.UUID
+    author_id: uuid.UUID
+    body: str
+    created_at: datetime
+    edited_at: datetime | None
+
+    @classmethod
+    def from_dto(cls, dto: CommentResultDTO) -> CommentResponse:
+        return cls(
+            id=dto.id.value,
+            author_id=dto.author_id.value,
+            body=dto.body,
+            created_at=dto.created_at,
+            edited_at=dto.edited_at,
+        )
+
+
+class AttachmentResponse(Schema):
+    id: uuid.UUID
+    uploaded_by_id: uuid.UUID
+    filename: str
+    content_type: str
+    size: int
+    created_at: datetime
+
+    @classmethod
+    def from_dto(cls, dto: AttachmentResultDTO) -> AttachmentResponse:
+        return cls(
+            id=dto.id.value,
+            uploaded_by_id=dto.uploaded_by_id.value,
+            filename=dto.filename,
+            content_type=dto.content_type,
+            size=dto.size,
+            created_at=dto.created_at,
+        )
+
+
+class ActivityResponse(Schema):
+    id: uuid.UUID
+    actor_id: uuid.UUID
+    kind: ActivityKind
+    data: dict[str, Any]
+    created_at: datetime
+
+    @classmethod
+    def from_dto(cls, dto: ActivityResultDTO) -> ActivityResponse:
+        return cls(
+            id=dto.id.value,
+            actor_id=dto.actor_id.value,
+            kind=dto.kind,
+            data=dto.data,
+            created_at=dto.created_at,
+        )
+
+
+class AttachmentUrlResponse(Schema):
+    url: str
+
+
+class CardDetailResponse(CardResponse):
+    checklist: list[ChecklistItemResponse]
+    comments: list[CommentResponse]
+    attachments: list[AttachmentResponse]
+    activity: list[ActivityResponse]
+    people: list[UserSummaryResponse]
+
+    @classmethod
+    def from_detail(cls, dto: CardDetailResultDTO) -> CardDetailResponse:
+        return cls(
+            **CardResponse.from_dto(dto.card).model_dump(),
+            checklist=[ChecklistItemResponse.from_dto(i) for i in dto.checklist],
+            comments=[CommentResponse.from_dto(item) for item in dto.comments],
+            attachments=[AttachmentResponse.from_dto(i) for i in dto.attachments],
+            activity=[ActivityResponse.from_dto(item) for item in dto.activity],
+            people=[UserSummaryResponse.from_dto(user) for user in dto.people],
         )

@@ -1,6 +1,6 @@
 """Composition root: the only place that knows every module."""
 
-from boards.presentation.endpoints import boards_router, cards_router, lists_router
+from boards.presentation.endpoints import board_routers
 from boards.presentation.errors import ERROR_STATUS as BOARDS_ERROR_STATUS
 from files.presentation.endpoints import router as files_router
 from health.presentation.endpoints import router as health_router
@@ -13,9 +13,7 @@ app = create_app(
     api_routers=[
         auth_router,
         users_router,
-        boards_router,
-        lists_router,
-        cards_router,
+        *board_routers,
         files_router,
     ],
     root_routers=[health_router],

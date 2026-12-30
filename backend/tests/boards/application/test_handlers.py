@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -42,20 +43,18 @@ def todo(boards_uow, board):
     return todo
 
 
-def _edit(card, **changes) -> c.EditCardCommand:
-    fields = {
-        "title": card.title,
-        "description": card.description,
-        "assigned_to_id": card.assigned_to_id,
-        "due_date": card.due_date,
-        "is_completed": card.is_completed,
-    }
-    return c.EditCardCommand(f.USER_ID, card.id, **(fields | changes))
+def _edit(card, *, version=None, **changes) -> c.EditCardCommand:
+    return c.EditCardCommand(
+        f.USER_ID,
+        card.id,
+        card.version if version is None else version,
+        replace(card.fields, **changes),
+    )
 
 
 async def test_boards_are_split_into_owned_and_joined(boards_uow, board):
     await CreateBoardCommandHandler(boards_uow).handle(
-        c.CreateBoardCommand(MEMBER, "Mine", None, "#ffffff")
+        c.CreateBoardCommand(MEMBER, "Mine", None, None, "#ffffff")
     )
 
     result = await ListBoardsQueryHandler(boards_uow).handle(ListBoardsQuery(MEMBER))
@@ -120,7 +119,9 @@ async def test_card_fields_can_be_set_and_cleared(boards_uow, todo):
     result = await handler.handle(_edit(card, assigned_to_id=MEMBER, due_date=due))
     assert (result.assigned_to_id, result.due_date) == (MEMBER, due)
 
-    result = await handler.handle(_edit(card, assigned_to_id=None, due_date=None))
+    result = await handler.handle(
+        _edit(card, version=2, assigned_to_id=None, due_date=None)
+    )
     assert (result.assigned_to_id, result.due_date) == (None, None)
 
 

@@ -11,18 +11,44 @@ Seed data through the repositories' public ``seed`` helper — never touch ``._r
 """
 
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from types import TracebackType
 from typing import Self
 
 from boards.application.ports.uow import IBoardUnitOfWork
-from boards.domain.entities import Board, BoardList, Card
-from boards.domain.ids import BoardID, CardID, ListID
+from boards.domain.entities import (
+    Activity,
+    Attachment,
+    Board,
+    BoardList,
+    Card,
+    ChecklistItem,
+    Comment,
+    Label,
+)
+from boards.domain.ids import (
+    ActivityID,
+    AttachmentID,
+    BoardID,
+    CardID,
+    ChecklistItemID,
+    CommentID,
+    LabelID,
+    ListID,
+)
 from boards.domain.repository import (
+    CardCounts,
+    IActivityRepository,
+    IAttachmentRepository,
     IBoardRepository,
     ICardRepository,
+    IChecklistRepository,
+    ICommentRepository,
+    ILabelRepository,
     IListRepository,
 )
 from shared.application.ports.uow import IUnitOfWork
+from shared.domain.entities import IDEntity
 from users.application.ports.uow import IUserUnitOfWork
 from users.domain.entities import User
 from users.domain.enums import OAuthProvider
@@ -31,7 +57,7 @@ from users.domain.repository import IUserRepository
 from users.domain.value_objects import Email
 
 
-class _FakeRepository[TEntity: (User, Board, BoardList, Card), TID]:
+class _FakeRepository[TEntity: IDEntity, TID]:
     def __init__(self) -> None:
         self._rows: dict[TID, TEntity] = {}
 
@@ -89,6 +115,14 @@ class FakeUserRepository(_FakeRepository[User, UserID], IUserRepository):
 
 
 class FakeBoardRepository(_FakeRepository[Board, BoardID], IBoardRepository):
+    def __init__(self) -> None:
+        super().__init__()
+        self._taken: dict[BoardID, int] = {}
+
+    async def take_card_number(self, board_id: BoardID) -> int:
+        self._taken[board_id] = self._taken.get(board_id, 0) + 1
+        return self._taken[board_id]
+
     async def get_public(self, public_hash: str) -> Board | None:
         return next(
             (
@@ -116,16 +150,24 @@ class FakeListRepository(_FakeRepository[BoardList, ListID], IListRepository):
 
 
 class FakeCardRepository(_FakeRepository[Card, CardID], ICardRepository):
-    def __init__(self, lists: FakeListRepository) -> None:
+    def __init__(self) -> None:
         super().__init__()
-        self._lists = lists
+        self.counts: dict[CardID, CardCounts] = {}
+
+    async def get(self, id: CardID) -> Card | None:
+        # A copy, as from a database: two readers must not share one entity.
+        card = self._rows.get(id)
+        return replace(card) if card else None
+
+    async def get_locked(self, id: CardID) -> Card | None:
+        return await self.get(id)
+
+    async def count_details(self, board_id: BoardID) -> dict[CardID, CardCounts]:
+        return self.counts
 
     async def list_by_board(self, board_id: BoardID) -> list[Card]:
-        return [
-            card
-            for item in await self._lists.list_by_board(board_id)
-            for card in await self.list_by_list(item.id)
-        ]
+        rows = [card for card in self._rows.values() if card.board_id == board_id]
+        return sorted(rows, key=lambda card: card.position)
 
     async def list_by_list(self, list_id: ListID) -> list[Card]:
         rows = [card for card in self._rows.values() if card.list_id == list_id]
@@ -133,6 +175,55 @@ class FakeCardRepository(_FakeRepository[Card, CardID], ICardRepository):
 
     async def save_positions(self, cards: Sequence[Card]) -> None:
         self.seed(*cards)
+
+
+class FakeLabelRepository(_FakeRepository[Label, LabelID], ILabelRepository):
+    async def list_by_board(self, board_id: BoardID) -> list[Label]:
+        return [row for row in self._rows.values() if row.board_id == board_id]
+
+
+class FakeChecklistRepository(
+    _FakeRepository[ChecklistItem, ChecklistItemID], IChecklistRepository
+):
+    async def list_by_card(self, card_id: CardID) -> list[ChecklistItem]:
+        return [row for row in self._rows.values() if row.card_id == card_id]
+
+
+class FakeCommentRepository(_FakeRepository[Comment, CommentID], ICommentRepository):
+    async def list_by_card(self, card_id: CardID) -> list[Comment]:
+        return [row for row in self._rows.values() if row.card_id == card_id]
+
+
+class FakeAttachmentRepository(
+    _FakeRepository[Attachment, AttachmentID], IAttachmentRepository
+):
+    def __init__(self, cards: FakeCardRepository) -> None:
+        super().__init__()
+        self._cards = cards
+
+    async def list_by_card(self, card_id: CardID) -> list[Attachment]:
+        return [row for row in self._rows.values() if row.card_id == card_id]
+
+    async def list_by_list(self, list_id: ListID) -> list[Attachment]:
+        cards = await self._cards.list_by_list(list_id)
+        return [row for card in cards for row in await self.list_by_card(card.id)]
+
+    async def list_by_board(self, board_id: BoardID) -> list[Attachment]:
+        cards = await self._cards.list_by_board(board_id)
+        return [row for card in cards for row in await self.list_by_card(card.id)]
+
+
+class FakeActivityRepository(
+    _FakeRepository[Activity, ActivityID], IActivityRepository
+):
+    @property
+    def recorded(self) -> list[Activity]:
+        """Everything recorded, oldest first."""
+        return list(self._rows.values())
+
+    async def list_by_card(self, card_id: CardID, limit: int) -> list[Activity]:
+        rows = [row for row in self._rows.values() if row.card_id == card_id]
+        return rows[::-1][:limit]
 
 
 class _FakeTransaction(IUnitOfWork):
@@ -180,7 +271,12 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
         super().__init__()
         self._boards = FakeBoardRepository()
         self._lists = FakeListRepository()
-        self._cards = FakeCardRepository(self._lists)
+        self._cards = FakeCardRepository()
+        self._labels = FakeLabelRepository()
+        self._checklist = FakeChecklistRepository()
+        self._comments = FakeCommentRepository()
+        self._attachments = FakeAttachmentRepository(self._cards)
+        self._activities = FakeActivityRepository()
 
     @property
     def boards(self) -> FakeBoardRepository:
@@ -193,3 +289,23 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
     @property
     def cards(self) -> FakeCardRepository:
         return self._cards
+
+    @property
+    def labels(self) -> FakeLabelRepository:
+        return self._labels
+
+    @property
+    def checklist(self) -> FakeChecklistRepository:
+        return self._checklist
+
+    @property
+    def comments(self) -> FakeCommentRepository:
+        return self._comments
+
+    @property
+    def attachments(self) -> FakeAttachmentRepository:
+        return self._attachments
+
+    @property
+    def activities(self) -> FakeActivityRepository:
+        return self._activities

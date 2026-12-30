@@ -2,8 +2,8 @@
 
 import uuid
 
-from boards.domain.entities import Board, BoardList, Card
-from boards.domain.ids import BoardID, CardID, ListID
+from boards.domain.entities import Board, BoardList, Card, Label
+from boards.domain.ids import BoardID, CardID, LabelID, ListID
 from tests.factories import users as u
 from users.domain.ids import UserID
 
@@ -21,6 +21,7 @@ def make_board(
     return Board(
         id=id,
         title=title,
+        key="ROAD",
         description=None,
         background=None,
         owner_id=owner_id,
@@ -40,12 +41,20 @@ def make_card(
     title: str = "Task",
     position: int = 0,
     assigned_to_id: UserID | None = None,
+    board_id: BoardID = BOARD_ID,
+    number: int = 1,
 ) -> Card:
     return Card(
         id=CardID(),
+        board_id=board_id,
         list_id=list_id,
+        number=number,
         title=title,
         description="",
         position=position,
         assigned_to_id=assigned_to_id,
     )
+
+
+def make_label(*, name: str = "Urgent", board_id: BoardID = BOARD_ID) -> Label:
+    return Label(id=LabelID(), board_id=board_id, name=name, color="#ff0000")

@@ -1,4 +1,5 @@
 from typing import Any
+from urllib.parse import quote
 
 from shared.application.ports.storage import IStorage
 from shared.domain.storage import MediaKey, UploadFileForm
@@ -29,10 +30,17 @@ class S3Storage(IStorage):
         )
         return UploadFileForm(url=resp["url"], fields=resp["fields"])
 
-    async def create_download_url(self, key: MediaKey) -> str:
+    async def create_download_url(
+        self, key: MediaKey, *, filename: str | None = None
+    ) -> str:
+        params = {"Bucket": self._config.bucket, "Key": key.value}
+        if filename is not None:
+            params["ResponseContentDisposition"] = (
+                f"attachment; filename*=UTF-8''{quote(filename, safe='')}"
+            )
         return await self._client.generate_presigned_url(
             "get_object",
-            Params={"Bucket": self._config.bucket, "Key": key.value},
+            Params=params,
             ExpiresIn=self._config.download_expiry,
         )
 

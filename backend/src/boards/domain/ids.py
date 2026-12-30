@@ -16,3 +16,28 @@ class ListID(UuidVO):
 @dataclass(slots=True, frozen=True)
 class CardID(UuidVO):
     pass
+
+
+@dataclass(slots=True, frozen=True)
+class LabelID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
+class ChecklistItemID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
+class CommentID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
+class AttachmentID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
+class ActivityID(UuidVO):
+    pass
