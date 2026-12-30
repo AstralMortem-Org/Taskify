@@ -35,6 +35,9 @@ from boards.application.handlers.get_card import GetCardQueryHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
 from boards.application.handlers.move_list import MoveListCommandHandler
 from boards.application.handlers.remove_member import RemoveMemberCommandHandler
+from boards.application.handlers.set_background_image import (
+    SetBackgroundImageCommandHandler,
+)
 from boards.application.handlers.set_board_visibility import (
     SetBoardVisibilityCommandHandler,
 )
@@ -68,6 +71,11 @@ def _shared_actions(user, board, board_list, card):
         (
             EditBoardCommandHandler,
             c.EditBoardCommand(user, board.id, "T", None, None, None),
+            BoardNotFound,
+        ),
+        (
+            _with_storage(SetBackgroundImageCommandHandler),
+            c.SetBackgroundImageCommand(user, board.id, None),
             BoardNotFound,
         ),
         (
@@ -132,7 +140,7 @@ async def test_members_may_edit(boards_uow, seeded):
     for handler, command, _ in _shared_actions(MEMBER, *seeded):
         await handler(boards_uow).handle(command)
 
-    assert boards_uow.commits == 6
+    assert boards_uow.commits == 7
 
 
 async def test_members_may_not_manage_or_delete(boards_uow, seeded):

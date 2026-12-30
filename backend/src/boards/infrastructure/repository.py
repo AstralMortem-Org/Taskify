@@ -134,6 +134,7 @@ class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardReposi
             key=model.key,
             description=model.description,
             background=model.background or None,
+            background_image=model.background_image,
             owner_id=UserID(model.owner_id),
             is_public=bool(model.is_public),
             public_hash=model.public_hash,
@@ -157,6 +158,7 @@ class SABoardRepository(BaseSARepository[Board, BoardORM, BoardID], IBoardReposi
         model.key = entity.key
         model.description = entity.description
         model.background = entity.background
+        model.background_image = entity.background_image
         model.is_public = entity.is_public
         model.public_hash = entity.public_hash
         model.hidden_card_fields = sorted(entity.hidden_card_fields)

@@ -3,6 +3,14 @@ from pathlib import PurePosixPath
 
 from shared.domain.value_objects import DefaultVO
 
+# Images people may upload, and what their files are called.
+IMAGE_EXTENSIONS = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/gif": "gif",
+    "image/webp": "webp",
+}
+
 
 @dataclass(slots=True, frozen=True)
 class MediaKey(DefaultVO[str]):

@@ -70,6 +70,11 @@ class GetBoardQuery(Query):
 
 
 @dataclass(slots=True, frozen=True)
+class GetBackgroundUrlQuery(Query):
+    name: str
+
+
+@dataclass(slots=True, frozen=True)
 class GetPublicBoardQuery(Query):
     public_hash: str
 
@@ -105,6 +110,7 @@ class BoardResultDTO(QueryResultDTO):
     is_public: bool
     public_hash: str | None
     hidden_card_fields: frozenset[CardField]
+    background_image: str | None
 
     @classmethod
     def from_entity(cls, board: Board) -> BoardResultDTO:
@@ -120,6 +126,7 @@ class BoardResultDTO(QueryResultDTO):
             is_public=board.is_public,
             public_hash=board.public_hash if board.is_public else None,
             hidden_card_fields=board.hidden_card_fields,
+            background_image=board.background_image,
         )
 
 

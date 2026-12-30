@@ -59,6 +59,8 @@ class Board(IDEntity[BoardID]):
     public_hash: str | None = None
     # Hidden rather than shown, so that fields added later appear by themselves.
     hidden_card_fields: frozenset[CardField] = frozenset()
+    # Storage key. Shown instead of the background colour.
+    background_image: str | None = None
     members: dict[UserID, BoardRole] = field(default_factory=dict)
 
     @classmethod

@@ -43,6 +43,7 @@ class BoardErrorCode(StrEnum):
     COMMENT_AUTHOR_REQUIRED = auto()
     ATTACHMENT_NOT_FOUND = auto()
     ATTACHMENT_TOO_LARGE = auto()
+    UNSUPPORTED_BACKGROUND = auto()
 
 
 class BoardNotFound(NotFound):
@@ -105,6 +106,10 @@ class AttachmentNotFound(NotFound):
 
 class AttachmentTooLarge(ApplicationError):
     code: StrEnum = BoardErrorCode.ATTACHMENT_TOO_LARGE
+
+
+class UnsupportedBackground(ApplicationError):
+    code: StrEnum = BoardErrorCode.UNSUPPORTED_BACKGROUND
 
 
 class CardArchived(Conflict):

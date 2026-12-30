@@ -43,6 +43,7 @@ from boards.application.handlers.edit_label import EditLabelCommandHandler
 from boards.application.handlers.edit_list import EditListCommandHandler
 from boards.application.handlers.edit_sprint import EditSprintCommandHandler
 from boards.application.handlers.get_attachment_url import GetAttachmentUrlQueryHandler
+from boards.application.handlers.get_background_url import GetBackgroundUrlQueryHandler
 from boards.application.handlers.get_board import GetBoardQueryHandler
 from boards.application.handlers.get_burndown import GetBurndownQueryHandler
 from boards.application.handlers.get_card import GetCardQueryHandler
@@ -70,6 +71,9 @@ from boards.application.handlers.remind_due_cards import RemindDueCardsCommandHa
 from boards.application.handlers.remove_member import RemoveMemberCommandHandler
 from boards.application.handlers.save_view import SaveViewCommandHandler
 from boards.application.handlers.search_cards import SearchCardsQueryHandler
+from boards.application.handlers.set_background_image import (
+    SetBackgroundImageCommandHandler,
+)
 from boards.application.handlers.set_board_visibility import (
     SetBoardVisibilityCommandHandler,
 )
@@ -139,6 +143,24 @@ async def set_board_visibility_command_handler(uow: UOWDep):
 
 SetBoardVisibilityCommandHandlerDep = Annotated[
     SetBoardVisibilityCommandHandler, Depends(set_board_visibility_command_handler)
+]
+
+
+async def set_background_image_command_handler(uow: UOWDep, storage: StorageDep):
+    return SetBackgroundImageCommandHandler(uow, storage)
+
+
+SetBackgroundImageCommandHandlerDep = Annotated[
+    SetBackgroundImageCommandHandler, Depends(set_background_image_command_handler)
+]
+
+
+async def get_background_url_query_handler(storage: StorageDep):
+    return GetBackgroundUrlQueryHandler(storage)
+
+
+GetBackgroundUrlQueryHandlerDep = Annotated[
+    GetBackgroundUrlQueryHandler, Depends(get_background_url_query_handler)
 ]
 
 

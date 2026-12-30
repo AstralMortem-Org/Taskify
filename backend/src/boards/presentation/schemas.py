@@ -85,6 +85,7 @@ from boards.domain.ids import (
     SprintID,
 )
 from boards.domain.reports import Totals
+from shared.domain.storage import MediaKey
 from shared.presentation.http.schemas import Schema
 from users.domain.ids import UserID
 from users.presentation.schemas import UserSummaryResponse
@@ -103,6 +104,11 @@ CommentBody = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000)
 ]
 HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
+
+
+def background_url(key: str | None) -> str | None:
+    """A stable path: it redirects to a fresh storage link."""
+    return key and f"/api/v1/boards/backgrounds/{MediaKey(key).filename}"
 
 
 class BoardRequest(Schema):
@@ -376,6 +382,7 @@ class BoardResponse(Schema):
     is_public: bool
     public_hash: str | None
     hidden_card_fields: list[CardField]
+    background_url: str | None
 
     @classmethod
     def from_dto(cls, dto: BoardResultDTO) -> BoardResponse:
@@ -391,6 +398,7 @@ class BoardResponse(Schema):
             is_public=dto.is_public,
             public_hash=dto.public_hash,
             hidden_card_fields=sorted(dto.hidden_card_fields),
+            background_url=background_url(dto.background_image),
         )
 
 
@@ -755,6 +763,7 @@ class PublicBoardResponse(Schema):
     description: str | None
     background: str | None
     hidden_card_fields: list[CardField]
+    background_url: str | None
     lists: list[PublicListResponse]
     labels: list[LabelResponse]
 
@@ -766,6 +775,7 @@ class PublicBoardResponse(Schema):
             description=dto.board.description,
             background=dto.board.background,
             hidden_card_fields=sorted(dto.board.hidden_card_fields),
+            background_url=background_url(dto.board.background_image),
             lists=[PublicListResponse.from_dto(item) for item in dto.lists],
             labels=[LabelResponse.from_dto(label) for label in dto.labels],
         )

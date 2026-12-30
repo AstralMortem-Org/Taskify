@@ -1,7 +1,7 @@
 from boards.application import access
 from boards.application.commands import DeleteBoardCommand
 from boards.application.ports.uow import IBoardUnitOfWork
-from boards.application.stored_files import delete_files
+from boards.application.stored_files import delete_files, delete_keys
 from shared.application.handlers import CommandHandler
 from shared.application.ports.storage import IStorage
 
@@ -19,3 +19,5 @@ class DeleteBoardCommandHandler(CommandHandler[DeleteBoardCommand, None]):
             await self._uow.boards.delete(board)
             await self._uow.commit()
         await delete_files(self._storage, files)
+        if board.background_image:
+            await delete_keys(self._storage, [board.background_image])

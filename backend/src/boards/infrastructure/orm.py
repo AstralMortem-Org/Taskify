@@ -46,6 +46,7 @@ class BoardORM(BaseORM):
     next_card_number: Mapped[int] = mapped_column(Integer, server_default="1")
     description: Mapped[str | None] = mapped_column(String)
     background: Mapped[str | None] = mapped_column(String)
+    background_image: Mapped[str | None] = mapped_column(String)
     is_stared: Mapped[bool] = mapped_column(default=False)  # no feature uses it yet
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     public_hash: Mapped[str | None] = mapped_column(String, unique=True, index=True)

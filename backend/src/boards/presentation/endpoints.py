@@ -3,7 +3,7 @@ from typing import Annotated
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Form, Header, Path, Query, Request, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 
 from boards.application.commands import (
     AddAttachmentCommand,
@@ -26,15 +26,19 @@ from boards.application.commands import (
     ImportBoardCommand,
     ReceiveGitHubEventCommand,
     RemoveMemberCommand,
+    SetBackgroundImageCommand,
     StartSprintCommand,
     UnlinkCardsCommand,
+    UploadedImage,
     WatchCardCommand,
 )
 from boards.application.exceptions import ImportTooLarge
 from boards.application.handlers.add_attachment import MAX_ATTACHMENT_BYTES
 from boards.application.handlers.import_board import MAX_IMPORT_BYTES
+from boards.application.handlers.set_background_image import MAX_BACKGROUND_BYTES
 from boards.application.queries import (
     GetAttachmentUrlQuery,
+    GetBackgroundUrlQuery,
     GetBoardQuery,
     GetBurndownQuery,
     GetCardByNumberQuery,
@@ -167,6 +171,47 @@ async def set_board_visibility(
 ):
     result = await handler.handle(body.to_dto(uid, board_id))
     return schemas.BoardResponse.from_dto(result)
+
+
+@boards_router.put("/{board_id}/background-image", response_model=schemas.BoardResponse)
+async def set_background_image(
+    board_id: uuid.UUID,
+    file: UploadFile,
+    uid: UIDDep,
+    handler: providers.SetBackgroundImageCommandHandlerDep,
+):
+    image = UploadedImage(
+        data=await file.read(MAX_BACKGROUND_BYTES + 1),
+        content_type=file.content_type or "",
+    )
+    result = await handler.handle(
+        SetBackgroundImageCommand(uid, BoardID(board_id), image)
+    )
+    return schemas.BoardResponse.from_dto(result)
+
+
+@boards_router.delete(
+    "/{board_id}/background-image", response_model=schemas.BoardResponse
+)
+async def remove_background_image(
+    board_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.SetBackgroundImageCommandHandlerDep,
+):
+    result = await handler.handle(
+        SetBackgroundImageCommand(uid, BoardID(board_id), None)
+    )
+    return schemas.BoardResponse.from_dto(result)
+
+
+# No auth: CSS cannot send a bearer token, and public boards have none.
+@boards_router.get("/backgrounds/{name}", response_class=RedirectResponse)
+async def get_background_image(
+    name: Annotated[str, Path(pattern=r"^[0-9a-f]{32}\.[a-z]{3,4}$")],
+    handler: providers.GetBackgroundUrlQueryHandlerDep,
+):
+    url = await handler.handle(GetBackgroundUrlQuery(name=name))
+    return RedirectResponse(url, headers={"Cache-Control": "private, max-age=300"})
 
 
 @boards_router.put("/{board_id}/card-look", response_model=schemas.BoardResponse)

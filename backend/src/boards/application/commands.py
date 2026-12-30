@@ -69,6 +69,19 @@ class SetBoardVisibilityCommand(Command):
 
 
 @dataclass(slots=True, frozen=True)
+class UploadedImage:
+    data: bytes
+    content_type: str
+
+
+@dataclass(slots=True, frozen=True)
+class SetBackgroundImageCommand(Command):
+    user_id: UserID
+    board_id: BoardID
+    image: UploadedImage | None  # None: back to the colour
+
+
+@dataclass(slots=True, frozen=True)
 class SetCardLookCommand(Command):
     user_id: UserID
     board_id: BoardID

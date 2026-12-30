@@ -3,7 +3,7 @@ import uuid
 
 from shared.application.handlers import CommandHandler
 from shared.application.ports.storage import IStorage
-from shared.domain.storage import MediaKey
+from shared.domain.storage import IMAGE_EXTENSIONS, MediaKey
 from users.application.commands import UploadAvatarCommand
 from users.application.exceptions import UnsupportedAvatar, UserNotFound
 from users.application.ports.uow import IUserUnitOfWork
@@ -12,12 +12,6 @@ from users.domain.entities import User
 from users.domain.ids import UserID
 
 MAX_AVATAR_BYTES = 5 * 1024 * 1024
-_EXTENSIONS = {
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/gif": "gif",
-    "image/webp": "webp",
-}
 
 
 class UploadAvatarCommandHandler(CommandHandler[UploadAvatarCommand, UserResultDTO]):
@@ -41,9 +35,9 @@ class UploadAvatarCommandHandler(CommandHandler[UploadAvatarCommand, UserResultD
         return UserResultDTO.from_entity(user)
 
     def _new_key(self, cmd: UploadAvatarCommand) -> MediaKey:
-        extension = _EXTENSIONS.get(cmd.content_type)
+        extension = IMAGE_EXTENSIONS.get(cmd.content_type)
         if extension is None:
-            raise UnsupportedAvatar({"allowed_types": sorted(_EXTENSIONS)})
+            raise UnsupportedAvatar({"allowed_types": sorted(IMAGE_EXTENSIONS)})
         if len(cmd.data) > MAX_AVATAR_BYTES:
             raise UnsupportedAvatar({"max_bytes": MAX_AVATAR_BYTES})
         # A fresh name per upload, so browsers never show a cached old picture.
