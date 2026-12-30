@@ -35,7 +35,7 @@ function describe({ kind, data }: Activity): string[] {
     case 'unlinked': return [t(`history.${kind}`, { link: describeLink(data.link!, data.is_source!), other: data.other! })]
     case 'pull_request': return [t({ open: 'history.prOpen', merged: 'history.prMerged', closed: 'history.prClosed' }[data.state!], { title: data.title! })]
     case 'edited': return data.changes?.map(describeChange) ?? []
-    default: return [t(`history.${kind}`, { list: data.list ?? '', file: data.filename ?? '' })]
+    default: return [t(`history.${kind}`, { list: data.list ?? '', file: data.filename ?? '', time: formatMinutes(data.minutes ?? 0) })]
   }
 }
 </script>

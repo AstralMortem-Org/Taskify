@@ -426,6 +426,10 @@ const tabs = computed(() => [
         class="mt-6 flex flex-col gap-6 border-t border-default pt-6"
       >
         <template v-if="detail?.id === card.id">
+          <TaskTime
+            :card="card"
+            :board-key="boardKey"
+          />
           <TaskChildren
             v-if="card.type !== 'subtask'"
             :card="card"

@@ -31,6 +31,7 @@ watch(() => route.path, () => {
       </template>
       <template #right>
         <NavSearch />
+        <NavTimers />
         <NavNotifications />
       </template>
     </NavTopBar>

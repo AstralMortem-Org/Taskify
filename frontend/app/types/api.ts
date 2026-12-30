@@ -236,6 +236,26 @@ export interface CardComment {
   edited_at: string | null
 }
 
+export interface Worklog {
+  id: string
+  author_id: string
+  minutes: number
+  note: string
+  created_at: string
+}
+
+// The current user's own.
+export interface CardTimer {
+  card_id: string
+  card_number: number
+  card_title: string
+  board_id: string
+  board_key: string
+  // When it was loaded.
+  seconds: number
+  is_running: boolean
+}
+
 export interface Attachment {
   id: string
   uploaded_by_id: string
@@ -254,8 +274,8 @@ export interface FieldChange {
 export interface Activity {
   id: string
   actor_id: string
-  kind: 'created' | 'edited' | 'moved' | 'deleted' | 'commented' | 'attached' | 'detached' | 'archived' | 'restored' | 'planned' | 'linked' | 'unlinked' | 'pull_request'
-  data: { title?: string, state?: PullRequestState, automated?: boolean, link?: LinkKind, is_source?: boolean, other?: string, list?: string, from?: string, to?: string, filename?: string, changes?: FieldChange[] }
+  kind: 'created' | 'edited' | 'moved' | 'deleted' | 'commented' | 'attached' | 'detached' | 'archived' | 'restored' | 'planned' | 'linked' | 'unlinked' | 'pull_request' | 'logged'
+  data: { minutes?: number, title?: string, state?: PullRequestState, automated?: boolean, link?: LinkKind, is_source?: boolean, other?: string, list?: string, from?: string, to?: string, filename?: string, changes?: FieldChange[] }
   created_at: string
 }
 
@@ -318,6 +338,8 @@ export type NewApiToken = ApiToken & { token: string }
 export interface CardDetail extends Card {
   checklist: ChecklistItem[]
   comments: CardComment[]
+  // Oldest first.
+  worklogs: Worklog[]
   attachments: Attachment[]
   // Newest first.
   activity: Activity[]

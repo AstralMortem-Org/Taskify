@@ -1,4 +1,4 @@
-import type { Attachment, Card, CardComment, CardDetail, CardLink, ChecklistItem, LinkKind } from '~/types/api'
+import type { Attachment, Card, CardComment, CardDetail, CardLink, ChecklistItem, LinkKind, Worklog } from '~/types/api'
 
 // What the open card dialog shows beyond the card itself. The counts on the board follow along.
 export function useCard() {
@@ -9,7 +9,7 @@ export function useCard() {
     if (detail.value?.id !== card.id) detail.value = null
     const loaded = await api<CardDetail>(`/cards/${card.id}`)
     detail.value = loaded
-    const { checklist, comments, attachments, activity, people, is_watching, parent, children, links, ...fresh } = loaded
+    const { checklist, comments, worklogs, attachments, activity, people, is_watching, parent, children, links, ...fresh } = loaded
     Object.assign(card, fresh)
   }
 
@@ -62,6 +62,11 @@ export function useCard() {
     recount(card)
   }
 
+  async function removeWorklog(card: Card, worklog: Worklog) {
+    await api(`/worklogs/${worklog.id}`, { method: 'DELETE' })
+    await load(card)
+  }
+
   async function addAttachment(card: Card, file: File) {
     const body = new FormData()
     body.append('file', file)
@@ -90,5 +95,5 @@ export function useCard() {
     await load(card)
   }
 
-  return { addLink, removeLink, detail, load, watchCard, addItem, editItem, removeItem, addComment, editComment, removeComment, addAttachment, removeAttachment, download }
+  return { addLink, removeLink, detail, load, watchCard, addItem, editItem, removeItem, addComment, editComment, removeComment, removeWorklog, addAttachment, removeAttachment, download }
 }

@@ -44,6 +44,7 @@
     "point": "{count} point | {count} points"
   },
   "confirm": {
+    "clearTimer": "Clear the timer of {name}? Its time will not be logged.",
     "delete": "Are you sure you want to delete {name}? This cannot be undone.",
     "leave": "Are you sure you want to leave {name}?",
     "remove": "Are you sure you want to remove {name}?",
@@ -516,6 +517,24 @@
     "closed": "Closed",
     "open": "Open"
   },
+  "time": {
+    "title": "Time tracking",
+    "h": "{count}h",
+    "m": "{count}m",
+    "total": "{time} logged",
+    "start": "Start timer",
+    "resume": "Resume",
+    "stop": "Stop",
+    "log": "Log work",
+    "clear": "Clear timer",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "note": "What was done",
+    "delete": "Delete logged time",
+    "mine": "My timers",
+    "mineRunning": "My timers, one is running",
+    "none": "No timers"
+  },
   "history": {
     "title": "History",
     "empty": "Nothing has been recorded for this card yet.",
@@ -540,7 +559,8 @@
     "detached": "deleted the file {file}",
     "deleted": "deleted the card",
     "archived": "archived the card",
-    "restored": "restored the card"
+    "restored": "restored the card",
+    "logged": "logged {time}"
   },
   "field": {
     "title": "title",
@@ -751,6 +771,7 @@
     "checklist_item_not_found": "Checklist item not found",
     "comment_author_required": "Only its author can edit a comment",
     "comment_not_found": "Comment not found",
+    "worklog_not_found": "Time entry not found",
     "email_not_verified": "An account with this email exists, but the email is not confirmed. Log in with your password and confirm it in your profile first.",
     "expired_token": "This link has expired",
     "forbidden": "You are not allowed to do that",

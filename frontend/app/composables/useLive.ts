@@ -6,6 +6,7 @@ export function useLive() {
   const { accessToken, refresh: refreshToken } = useAuth()
   const { board, refresh: refreshBoard } = useBoard()
   const { load: loadNotifications } = useNotifications()
+  const { load: loadTimers } = useTimers()
   const { apiBase } = useRuntimeConfig().public
 
   const visible = ref(true)
@@ -13,8 +14,13 @@ export function useLive() {
   let followed: string | undefined // the board that may have changed while not connected
   let connection: AbortController | undefined
 
+  function loadOwn() {
+    loadNotifications().catch(() => {})
+    loadTimers().catch(() => {})
+  }
+
   function onEvent(topic: string) {
-    if (topic.startsWith('user:')) loadNotifications().catch(() => {})
+    if (topic.startsWith('user:')) loadOwn()
     else refreshBoard()
   }
 
@@ -28,7 +34,7 @@ export function useLive() {
         if (response.status === 401 && !await refreshToken()) return
         if (response.status === 404) return
         if (response.ok && response.body) {
-          loadNotifications().catch(() => {})
+          loadOwn()
           if (id && followed === id) refreshBoard()
           followed = id
           await read(response.body, onEvent)

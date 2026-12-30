@@ -19,3 +19,15 @@ export function describeDaysLeft(endDay: string) {
   if (days < 0) return t('sprint.ended', {}, -days)
   return days ? t('sprint.left', {}, days) : t('sprint.lastDay')
 }
+
+export function formatMinutes(minutes: number) {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return [hours && t('time.h', { count: hours }), (rest || !hours) && t('time.m', { count: rest })].filter(Boolean).join(' ')
+}
+
+// 1:05:09
+export function formatClock(seconds: number) {
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`
+}
