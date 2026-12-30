@@ -6,6 +6,11 @@ const { board, canEdit, load } = useBoard()
 const error = ref('')
 useSeoMeta({ title: () => board.value?.title ?? 'Board' })
 
+// Gone while it was open: deleted, or no longer shared.
+watch(board, (now, before) => {
+  if (before && !now) error.value = 'Board not found'
+})
+
 onMounted(async () => {
   try {
     await load(route.params.id as string)

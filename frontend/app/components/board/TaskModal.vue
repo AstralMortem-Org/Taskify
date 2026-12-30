@@ -4,8 +4,10 @@ import type { ApiErrorBody, BoardList, Card, Label } from '~/types/api'
 const props = defineProps<{ card: Card, list: BoardList, lists: BoardList[], labels: Label[], boardKey: string, readonly?: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
 const { people, canManage, editCard, moveCard, removeCard, addLabel } = useBoard()
-const { detail, load } = useCard()
+const { detail, load, watchCard } = useCard()
 const attempt = useErrorToast()
+const toast = useToast()
+const route = useRoute()
 const formId = useId()
 // Public boards show the card alone; people who may only view a board see all of it.
 const isPublic = computed(() => props.card.version === undefined)
@@ -25,12 +27,14 @@ function savedState() {
   }
 }
 const state = reactive(savedState())
+let filled = JSON.stringify(state)
 // The version this form was filled from; somebody else may have saved a newer one since.
 let version = props.card.version
 const outdated = ref(false)
 
 function fill() {
   Object.assign(state, savedState())
+  filled = JSON.stringify(state)
   version = props.card.version
   outdated.value = false
 }
@@ -39,10 +43,29 @@ watch(open, async (isOpen) => {
   if (!isOpen) return
   fill()
   if (isPublic.value) return
-  const untouched = JSON.stringify(state)
   // The board may have been open for hours: show what the card looks like now.
-  if (await attempt(() => load(props.card)) && JSON.stringify(state) === untouched) fill()
+  if (await attempt(() => load(props.card))) follow()
+}, { immediate: true })
+
+// Keeps up with other people's changes, unless that would throw away something typed here.
+function follow() {
+  if (JSON.stringify(state) === filled) fill()
+  else if (version !== props.card.version) outdated.value = true
+}
+
+// The board has been loaded again, as somebody changed something on it.
+watch(() => props.card, async (card) => {
+  if (!open.value || isPublic.value) return
+  await load(card).catch(() => {})
+  follow()
 })
+
+function copyLink() {
+  return attempt(async () => {
+    await navigator.clipboard.writeText(`${location.origin}${route.path}?card=${props.card.number}`)
+    toast.add({ title: 'Link copied', color: 'success' })
+  })
+}
 
 const columns = computed(() => props.lists.map(list => ({ label: list.title, value: list.id })))
 const labelItems = computed(() => props.labels.map(label => ({ label: label.name, value: label.id, color: label.color })))
@@ -81,20 +104,14 @@ async function submit() {
     }
   })
   if (!saved || outdated.value) return
-  target = props.lists.find(list => list.id === list_id && list.id !== props.list.id)
+  const { card, list, lists } = props
+  const target = lists.find(item => item.id === list_id && item.id !== list.id)
   open.value = false
+  if (target) await attempt(() => moveCard(card, list, target))
 }
 
 async function loadLatest() {
   if (await attempt(() => load(props.card))) fill()
-}
-
-// Moving the card redraws it, and this dialog with it, so that waits until the dialog has closed.
-let target: BoardList | undefined
-function move() {
-  const to = target
-  target = undefined
-  if (to) attempt(() => moveCard(props.card, props.list, to))
 }
 
 const tabs = computed(() => [
@@ -109,8 +126,30 @@ const tabs = computed(() => [
     :title="`${boardKey}-${card.number}`"
     :description="readonly ? 'Task' : 'Edit task'"
     :ui="{ content: isPublic ? 'max-w-xl' : 'max-w-4xl', footer: 'justify-end' }"
-    @after:leave="move"
   >
+    <template
+      v-if="!isPublic"
+      #actions
+    >
+      <UButton
+        v-if="detail?.id === card.id"
+        :label="detail.is_watching ? 'Watching' : 'Watch'"
+        :icon="detail.is_watching ? 'i-lucide-bell-ring' : 'i-lucide-bell'"
+        :aria-pressed="detail.is_watching"
+        color="neutral"
+        :variant="detail.is_watching ? 'soft' : 'ghost'"
+        size="sm"
+        @click="attempt(() => watchCard(card, !detail!.is_watching))"
+      />
+      <UButton
+        icon="i-lucide-link"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        aria-label="Copy link to this card"
+        @click="copyLink"
+      />
+    </template>
     <template #body>
       <UAlert
         v-if="outdated"

@@ -18,6 +18,8 @@ const security = [
       <ProfileVerifyEmail />
       <ProfileAvatar />
       <ProfileForm />
+      <USeparator label="Notifications" />
+      <ProfileNotifications />
       <USeparator label="Security" />
       <UAccordion :items="security">
         <template #password>

@@ -4,7 +4,7 @@ import draggable from 'vuedraggable'
 import type { BoardList, Card, Label } from '~/types/api'
 
 const props = defineProps<{ list: BoardList, lists: BoardList[], background: string | null, labels: Label[], boardKey: string, readonly?: boolean }>()
-const { canManage, renameList, removeList, moveList, addCard, saveCardPosition } = useBoard()
+const { canManage, renameList, removeList, moveList, addCard, saveCardPosition, startMove, endMove } = useBoard()
 const attempt = useErrorToast()
 const renaming = ref(false)
 const deleting = ref(false)
@@ -91,16 +91,15 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
       :delay="150"
       :delay-on-touch-only="true"
       class="-m-1 flex max-h-[53vh] min-h-4 flex-col gap-2 overflow-y-auto p-1"
+      @start="startMove"
+      @end="endMove"
       @change="onChange"
     >
       <template #item="{ element }">
         <BoardTask
           :card="element"
-          :list="list"
-          :lists="lists"
           :labels="labels"
           :board-key="boardKey"
-          :readonly="readonly"
         />
       </template>
     </draggable>

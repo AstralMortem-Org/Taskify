@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import type { BoardList, Card, Label } from '~/types/api'
+import type { Card, Label } from '~/types/api'
 
-const props = defineProps<{ card: Card, list: BoardList, lists: BoardList[], labels: Label[], boardKey: string, readonly?: boolean }>()
+const props = defineProps<{ card: Card, labels: Label[], boardKey: string }>()
 const { people } = useBoard()
-const open = ref(false)
+const route = useRoute()
+
+function open() {
+  return navigateTo({ query: { ...route.query, card: props.card.number } })
+}
 
 // The root is not a <button>, as Firefox does not let those be dragged, and must stay the only
 // root node (not even a comment beside it), or vuedraggable cannot find the card behind it.
@@ -21,9 +25,9 @@ const overdue = computed(() => !!due.value && !props.card.is_completed && due.va
     role="button"
     tabindex="0"
     class="flex cursor-pointer flex-col gap-1 rounded-[10px] bg-default p-2 text-sm text-default outline-primary hover:ring hover:ring-accented focus-visible:outline-2"
-    @click="open = true"
-    @keydown.enter.self.prevent="open = true"
-    @keydown.space.self.prevent="open = true"
+    @click="open"
+    @keydown.enter.self.prevent="open"
+    @keydown.space.self.prevent="open"
   >
     <span
       v-if="shownLabels.length"
@@ -104,14 +108,5 @@ const overdue = computed(() => !!due.value && !props.card.is_completed && due.va
         class="ml-auto"
       />
     </span>
-    <BoardTaskModal
-      v-model:open="open"
-      :card="card"
-      :list="list"
-      :lists="lists"
-      :labels="labels"
-      :board-key="boardKey"
-      :readonly="readonly"
-    />
   </div>
 </template>

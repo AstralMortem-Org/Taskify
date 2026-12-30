@@ -9,8 +9,13 @@ export function useCard() {
     if (detail.value?.id !== card.id) detail.value = null
     const loaded = await api<CardDetail>(`/cards/${card.id}`)
     detail.value = loaded
-    const { checklist, comments, attachments, activity, people, ...fresh } = loaded
+    const { checklist, comments, attachments, activity, people, is_watching, ...fresh } = loaded
     Object.assign(card, fresh)
+  }
+
+  async function watchCard(card: Card, on: boolean) {
+    await api(`/cards/${card.id}/watch`, { method: on ? 'PUT' : 'DELETE' })
+    detail.value!.is_watching = on
   }
 
   function recount(card: Card) {
@@ -73,5 +78,5 @@ export function useCard() {
     location.href = (await api<{ url: string }>(`/attachments/${attachment.id}/url`)).url
   }
 
-  return { detail, load, addItem, editItem, removeItem, addComment, editComment, removeComment, addAttachment, removeAttachment, download }
+  return { detail, load, watchCard, addItem, editItem, removeItem, addComment, editComment, removeComment, addAttachment, removeAttachment, download }
 }

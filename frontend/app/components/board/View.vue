@@ -3,14 +3,44 @@ import draggable from 'vuedraggable'
 import type { BoardDetail, BoardList, PublicBoard } from '~/types/api'
 
 const props = defineProps<{ board: PublicBoard | BoardDetail, readonly?: boolean }>()
-const { addList, saveListPosition } = useBoard()
+const { addList, saveListPosition, startMove, endMove } = useBoard()
 const attempt = useErrorToast()
+const toast = useToast()
+const route = useRoute()
 const adding = ref(false)
 
 function onChange(event: { moved?: { element: BoardList } }) {
   const list = event.moved?.element
   if (list) attempt(() => saveListPosition(list))
 }
+
+// The address names the open card (?card=42), so that it can be shared.
+const opened = computed(() => {
+  const number = Number(route.query.card)
+  for (const list of number ? props.board.lists : []) {
+    const card = list.cards.find(card => card.number === number)
+    if (card) return { list, card }
+  }
+  return null
+})
+const shown = shallowRef(opened.value) // stays while the dialog fades out
+watch(opened, (now) => {
+  if (now) shown.value = now
+})
+const open = computed({
+  get: () => !!opened.value,
+  set: () => closeCard()
+})
+
+function closeCard() {
+  return navigateTo({ query: { ...route.query, card: undefined } }, { replace: true })
+}
+
+watch(() => route.query.card, async (card) => {
+  if (!card || opened.value) return
+  toast.add({ title: 'This card does not exist any more', color: 'error' })
+  await closeCard()
+}, { immediate: true })
 
 const columnStyle = computed(() => tint(props.board.background, 0.8))
 </script>
@@ -73,6 +103,8 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
       :delay="150"
       :delay-on-touch-only="true"
       class="flex flex-col gap-4 overflow-x-auto pb-4 md:flex-row md:items-start"
+      @start="startMove"
+      @end="endMove"
       @change="onChange"
     >
       <template #item="{ element }">
@@ -113,5 +145,16 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
         </div>
       </template>
     </draggable>
+    <BoardTaskModal
+      v-if="shown"
+      :key="shown.card.id"
+      v-model:open="open"
+      :card="shown.card"
+      :list="shown.list"
+      :lists="board.lists"
+      :labels="board.labels"
+      :board-key="board.key"
+      :readonly="readonly"
+    />
   </UCard>
 </template>

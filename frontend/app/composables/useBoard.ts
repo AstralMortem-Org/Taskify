@@ -1,5 +1,11 @@
 import type { Board, BoardDetail, BoardList, BoardRole, Card, CardFields, Label, LabelFields, Person } from '~/types/api'
 
+// Moves show on screen before the server knows of them, so a board loaded meanwhile would undo
+// them for a moment. While any is under way, refresh() waits for it to finish.
+let moving = 0
+let moves = 0
+let outdated = false
+
 // The board open on the board page.
 export function useBoard() {
   const api = useApi()
@@ -15,11 +21,41 @@ export function useBoard() {
 
   // Runs a change already shown on screen; if the server refuses it, shows the truth again.
   async function sync(change: Promise<unknown>) {
+    startMove()
     try {
       await change
     } catch (err) {
       if (board.value) await load(board.value.id).catch(() => {})
       throw err
+    } finally {
+      endMove()
+    }
+  }
+
+  function startMove() {
+    moving++
+    moves++
+  }
+
+  function endMove() {
+    moving--
+    if (outdated) refresh()
+  }
+
+  // Shows what other people have changed.
+  async function refresh() {
+    outdated = moving > 0
+    const id = board.value?.id
+    if (outdated || !id) return
+    const before = moves
+    try {
+      const fresh = await api<BoardDetail>(`/boards/${id}`)
+      if (board.value?.id !== id) return
+      if (moves === before) board.value = fresh
+      else if (moving) outdated = true
+      else await refresh()
+    } catch (err) {
+      if ((err as { statusCode?: number }).statusCode === 404 && board.value?.id === id) board.value = null
     }
   }
 
@@ -112,7 +148,7 @@ export function useBoard() {
   }
 
   return {
-    board, people, canEdit, canManage, load, setVisibility, setMember, removeMember,
+    board, people, canEdit, canManage, load, refresh, startMove, endMove, setVisibility, setMember, removeMember,
     addList, renameList, removeList, saveListPosition, moveList,
     addLabel, editLabel, removeLabel,
     addCard, editCard, removeCard, saveCardPosition, moveCard

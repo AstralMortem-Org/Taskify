@@ -1,4 +1,4 @@
-// Mirrors backend/src/{users,workspaces,boards}/presentation/schemas.py
+// Mirrors backend/src/{users,workspaces,boards,notifications}/presentation/schemas.py
 export interface Tokens {
   access_token: string
   refresh_token: string
@@ -29,6 +29,7 @@ export interface Person {
 export interface User extends Person {
   role: 'admin' | 'user'
   is_active: boolean
+  email_notifications: boolean
   oauth_accounts: OAuthAccount[]
 }
 
@@ -161,8 +162,26 @@ export interface CardDetail extends Card {
   attachments: Attachment[]
   // Newest first.
   activity: Activity[]
+  // The current user is.
+  is_watching: boolean
   // Authors and actors, including people who have left the board.
   people: Person[]
+}
+
+export interface Notification {
+  id: string
+  kind: 'mentioned' | 'assigned' | 'commented' | 'edited' | 'moved' | 'attached' | 'deleted' | 'due'
+  // Whose name the text goes on after, if anybody's.
+  actor: Person | null
+  text: string
+  link: string
+  created_at: string
+  is_read: boolean
+}
+
+export interface Notifications {
+  items: Notification[]
+  unread: number
 }
 
 export interface BoardList {
