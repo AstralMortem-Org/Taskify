@@ -15,11 +15,15 @@ function onChange(event: { moved?: { element: BoardList } }) {
 }
 
 const isMember = computed(() => 'people' in props.board)
-const isPlanning = computed(() => isMember.value && route.query.view === 'backlog')
+const view = computed(() => isMember.value ? String(route.query.view ?? '') : '')
+// These show cards that are not on the board as well.
+const isPlanning = computed(() => ['backlog', 'timeline'].includes(view.value))
 const sprint = computed(() => 'sprints' in props.board ? props.board.sprints.find(sprint => sprint.status === 'active') : undefined)
 const views = [
   { label: 'Board', icon: 'i-lucide-square-kanban', view: undefined },
-  { label: 'Backlog', icon: 'i-lucide-list-ordered', view: 'backlog' }
+  { label: 'Backlog', icon: 'i-lucide-list-ordered', view: 'backlog' },
+  { label: 'Timeline', icon: 'i-lucide-chart-gantt', view: 'timeline' },
+  { label: 'Reports', icon: 'i-lucide-chart-line', view: 'reports' }
 ]
 
 // The address names the open card (?card=42), so that it can be shared.
@@ -114,7 +118,7 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
       class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3"
     >
       <nav
-        class="flex gap-1"
+        class="-mx-1 flex max-w-full gap-1 overflow-x-auto p-1"
         aria-label="Views of the board"
       >
         <UButton
@@ -130,7 +134,7 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
         />
       </nav>
       <div
-        v-if="sprint && !isPlanning"
+        v-if="sprint && !view"
         class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm"
       >
         <span class="font-semibold">{{ sprint.name }}</span>
@@ -147,16 +151,21 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
       </div>
     </div>
     <BoardFilters
-      v-if="isMember"
+      v-if="isMember && view !== 'reports'"
       :cards="cards"
       :matches="matches!"
       class="mb-4"
     />
 
     <BoardBacklog
-      v-if="isPlanning"
+      v-if="view === 'backlog'"
       :matches="matches!"
     />
+    <BoardTimeline
+      v-else-if="view === 'timeline'"
+      :matches="matches!"
+    />
+    <BoardReports v-else-if="view === 'reports'" />
     <p
       v-else-if="readonly && !board.lists.length"
       class="py-10 text-center"
@@ -165,7 +174,7 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
     </p>
     <!-- eslint-disable-next-line vue/no-mutating-props -- the list is shared state that draggable reorders in place -->
     <draggable
-      v-if="!isPlanning"
+      v-if="!view"
       :list="board.lists"
       group="lists"
       item-key="id"

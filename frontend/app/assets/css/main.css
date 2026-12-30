@@ -6,6 +6,10 @@
 
   /* Columns of a board without its own background */
   --color-column: #DBEAFE;
+
+  /* Two series of a chart, told apart by colour-blind readers too */
+  --color-series-1: #155DFC;
+  --color-series-2: #EB6834;
 }
 
 /* Unlayered, to win over the values Nuxt UI injects at runtime. */

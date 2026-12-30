@@ -111,6 +111,7 @@ export interface Card {
   // The rest is left out of public boards.
   list_id?: string
   estimate?: number | null
+  start_date?: string | null
   parent_id?: string | null
   // Without a sprint a card is in the backlog or simply on the board.
   sprint_id?: string | null
@@ -144,6 +145,32 @@ export interface Sprint {
   start_date: string | null
   end_date: string | null
   status: 'planned' | 'active' | 'completed'
+}
+
+export interface Totals {
+  cards: number
+  points: number
+  done_cards: number
+  done_points: number
+}
+
+export interface Burndown {
+  // As planned.
+  ends_at: string | null
+  // The start of the sprint, then the end of every day so far.
+  points: (Totals & { moment: string })[]
+}
+
+export interface SprintVelocity {
+  sprint: Sprint
+  at_start: Totals
+  at_end: Totals
+}
+
+export interface CardCycle {
+  card: CardBrief
+  started_at: string
+  completed_at: string
 }
 
 // Where a card is planned; neither means simply on the board.

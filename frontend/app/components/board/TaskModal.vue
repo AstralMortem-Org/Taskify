@@ -27,6 +27,7 @@ function savedState() {
     priority: card.priority,
     label_ids: [...card.label_ids],
     is_completed: card.is_completed,
+    start_date: card.start_date ?? '',
     due_date: card.due_date?.slice(0, 16) ?? '', // what datetime-local accepts
     assigned_to_id: card.assigned_to_id ?? undefined,
     list_id: props.list.id,
@@ -127,6 +128,7 @@ async function submit() {
       await editCard(props.card, {
         ...fields,
         version,
+        start_date: fields.start_date || null,
         due_date: fields.due_date || null,
         assigned_to_id: fields.assigned_to_id ?? null,
         parent_id: (keepsParent && parent) || null
@@ -158,6 +160,12 @@ async function remove() {
 async function archive() {
   const { card } = props
   if (await attempt(() => archiveCard(card))) open.value = false
+}
+
+function validate() {
+  return state.start_date && state.due_date && state.due_date.slice(0, 10) < state.start_date
+    ? [{ name: 'due_date', message: 'The card cannot be due before it starts' }]
+    : []
 }
 
 const tabs = computed(() => [
@@ -229,6 +237,7 @@ const tabs = computed(() => [
       <UForm
         :id="formId"
         :state="state"
+        :validate="validate"
         :disabled="locked"
         class="grid gap-6"
         :class="{ 'md:grid-cols-[1fr_16rem]': !isPublic }"
@@ -312,6 +321,17 @@ const tabs = computed(() => [
                 />
               </template>
             </USelectMenu>
+          </UFormField>
+          <UFormField
+            v-if="!isPublic"
+            label="Start date"
+            name="start_date"
+          >
+            <UInput
+              v-model="state.start_date"
+              type="date"
+              class="w-full"
+            />
           </UFormField>
           <UFormField
             label="Due date"

@@ -11,12 +11,13 @@ function nameOf(id: unknown) {
 
 const fieldNames: Record<string, string> = {
   title: 'title', description: 'description', type: 'type', priority: 'priority',
-  assigned_to_id: 'assignee', due_date: 'due date', label_ids: 'labels', estimate: 'estimate', parent_id: 'parent'
+  assigned_to_id: 'assignee', due_date: 'due date', start_date: 'start date', label_ids: 'labels', estimate: 'estimate', parent_id: 'parent'
 }
 
 function show(field: string, value: unknown) {
   if (value === null || (Array.isArray(value) && !value.length)) return 'nothing'
   if (field === 'assigned_to_id') return nameOf(value)
+  if (field === 'start_date') return formatDay(String(value))
   if (field === 'due_date') return formatMoment(String(value))
   return Array.isArray(value) ? value.join(', ') : `“${value}”`
 }
