@@ -18,6 +18,7 @@ from boards.domain.entities import (
     SavedView,
     Sprint,
     Webhook,
+    Worklog,
 )
 from boards.domain.enums import (
     ActivityKind,
@@ -49,6 +50,7 @@ from boards.domain.ids import (
     SprintID,
     ViewID,
     WebhookID,
+    WorklogID,
 )
 from boards.domain.reports import Totals
 from boards.domain.repository import CardCounts, FoundCard
@@ -343,6 +345,41 @@ class CommentResultDTO(QueryResultDTO):
 
 
 @dataclass(slots=True, frozen=True)
+class WorklogResultDTO(QueryResultDTO):
+    id: WorklogID
+    author_id: UserID
+    minutes: int
+    note: str
+    created_at: datetime
+
+    @classmethod
+    def from_entity(cls, entity: Worklog) -> WorklogResultDTO:
+        return cls(
+            id=entity.id,
+            author_id=entity.author_id,
+            minutes=entity.minutes,
+            note=entity.note,
+            created_at=entity.created_at,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class ListTimersQuery(Query):
+    user_id: UserID
+
+
+@dataclass(slots=True, frozen=True)
+class TimerResultDTO(QueryResultDTO):
+    card_id: CardID
+    card_number: int
+    card_title: str
+    board_id: BoardID
+    board_key: str
+    seconds: int  # until now
+    is_running: bool
+
+
+@dataclass(slots=True, frozen=True)
 class AttachmentResultDTO(QueryResultDTO):
     id: AttachmentID
     uploaded_by_id: UserID
@@ -387,6 +424,7 @@ class CardDetailResultDTO(QueryResultDTO):
     card: CardResultDTO
     checklist: list[ChecklistItemResultDTO]
     comments: list[CommentResultDTO]
+    worklogs: list[WorklogResultDTO]
     attachments: list[AttachmentResultDTO]
     activity: list[ActivityResultDTO]
     is_watching: bool  # the user who asked

@@ -24,7 +24,9 @@ from boards.domain.entities import (
     Label,
     SavedView,
     Sprint,
+    Timer,
     Webhook,
+    Worklog,
 )
 from boards.domain.enums import (
     ActivityKind,
@@ -57,6 +59,7 @@ from boards.domain.ids import (
     SprintID,
     ViewID,
     WebhookID,
+    WorklogID,
 )
 from boards.domain.repository import (
     CardCounts,
@@ -75,9 +78,11 @@ from boards.domain.repository import (
     ILinkRepository,
     IListRepository,
     ISprintRepository,
+    ITimerRepository,
     IViewRepository,
     IWatcherRepository,
     IWebhookRepository,
+    IWorklogRepository,
 )
 from boards.infrastructure.orm import (
     ActivityORM,
@@ -88,6 +93,7 @@ from boards.infrastructure.orm import (
     CardLabelORM,
     CardLinkORM,
     CardORM,
+    CardTimerORM,
     CardWatcherORM,
     ChecklistItemORM,
     CommentORM,
@@ -99,6 +105,7 @@ from boards.infrastructure.orm import (
     SprintORM,
     WebhookDeliveryORM,
     WebhookORM,
+    WorklogORM,
 )
 from shared.domain import clock
 from shared.infrastructure.db.repository import BaseSARepository
@@ -816,6 +823,82 @@ class SACommentRepository(
             .order_by(CommentORM.created_at, CommentORM.id)
         )
         return [self.map_to_entity(row) for row in rows]
+
+
+class SAWorklogRepository(
+    BaseSARepository[Worklog, WorklogORM, WorklogID], IWorklogRepository
+):
+    orm_model = WorklogORM
+
+    def map_to_entity(self, model: WorklogORM) -> Worklog:
+        return Worklog(
+            id=WorklogID(model.id),
+            card_id=CardID(model.card_id),
+            author_id=UserID(model.author_id),
+            minutes=model.minutes,
+            note=model.note,
+            created_at=model.created_at,
+        )
+
+    def map_to_model(self, entity: Worklog) -> WorklogORM:
+        return WorklogORM(
+            id=entity.id.value,
+            card_id=entity.card_id.value,
+            author_id=entity.author_id.value,
+            minutes=entity.minutes,
+            note=entity.note,
+            created_at=entity.created_at,
+        )
+
+    async def list_by_card(self, card_id: CardID) -> list[Worklog]:
+        rows = await self._session.scalars(
+            select(WorklogORM)
+            .where(WorklogORM.card_id == card_id.value)
+            .order_by(WorklogORM.created_at, WorklogORM.id)
+        )
+        return [self.map_to_entity(row) for row in rows]
+
+
+class SATimerRepository(ITimerRepository):
+    def __init__(self, session: AsyncSession):
+        self._session = session
+
+    def _map(self, model: CardTimerORM) -> Timer:
+        return Timer(
+            card_id=CardID(model.card_id),
+            user_id=UserID(model.user_id),
+            seconds=model.seconds,
+            started_at=model.started_at,
+        )
+
+    async def get(self, card_id: CardID, user_id: UserID) -> Timer | None:
+        model = await self._session.get(CardTimerORM, (user_id.value, card_id.value))
+        return self._map(model) if model else None
+
+    async def save(self, timer: Timer) -> None:
+        state = {"seconds": timer.seconds, "started_at": timer.started_at}
+        # An upsert, as two tabs may start the same timer at once.
+        await self._session.execute(
+            insert(CardTimerORM)
+            .values(user_id=timer.user_id.value, card_id=timer.card_id.value, **state)
+            .on_conflict_do_update(index_elements=["user_id", "card_id"], set_=state)
+        )
+
+    async def delete(self, card_id: CardID, user_id: UserID) -> None:
+        await self._session.execute(
+            delete(CardTimerORM).where(
+                CardTimerORM.card_id == card_id.value,
+                CardTimerORM.user_id == user_id.value,
+            )
+        )
+
+    async def list_by_user(self, user_id: UserID) -> list[Timer]:
+        rows = await self._session.scalars(
+            select(CardTimerORM)
+            .where(CardTimerORM.user_id == user_id.value)
+            .order_by(CardTimerORM.created_at, CardTimerORM.card_id)
+        )
+        return [self._map(row) for row in rows]
 
 
 class SAAttachmentRepository(

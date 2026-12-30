@@ -26,6 +26,7 @@ from boards.domain.ids import (
     SprintID,
     ViewID,
     WebhookID,
+    WorklogID,
 )
 from shared.application.commands import Command
 from users.domain.ids import UserID
@@ -236,6 +237,34 @@ class EditCommentCommand(Command):
 class DeleteCommentCommand(Command):
     user_id: UserID
     comment_id: CommentID
+
+
+@dataclass(slots=True, frozen=True)
+class LogWorkCommand(Command):
+    user_id: UserID
+    card_id: CardID
+    minutes: int
+    note: str
+    clear_timer: bool
+
+
+@dataclass(slots=True, frozen=True)
+class DeleteWorklogCommand(Command):
+    user_id: UserID
+    worklog_id: WorklogID
+
+
+@dataclass(slots=True, frozen=True)
+class RunTimerCommand(Command):
+    user_id: UserID
+    card_id: CardID
+    run: bool  # or stop
+
+
+@dataclass(slots=True, frozen=True)
+class ClearTimerCommand(Command):
+    user_id: UserID
+    card_id: CardID
 
 
 @dataclass(slots=True, frozen=True)

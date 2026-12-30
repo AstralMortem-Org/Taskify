@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse, StreamingResponse
 from boards.application.commands import (
     AddAttachmentCommand,
     ArchiveCardCommand,
+    ClearTimerCommand,
     CompleteSprintCommand,
     ConnectGitHubCommand,
     CreateSprintCommand,
@@ -22,10 +23,12 @@ from boards.application.commands import (
     DeleteSprintCommand,
     DeleteViewCommand,
     DeleteWebhookCommand,
+    DeleteWorklogCommand,
     DisconnectGitHubCommand,
     ImportBoardCommand,
     ReceiveGitHubEventCommand,
     RemoveMemberCommand,
+    RunTimerCommand,
     SetBackgroundImageCommand,
     StartSprintCommand,
     UnlinkCardsCommand,
@@ -51,6 +54,7 @@ from boards.application.queries import (
     ListArchivedCardsQuery,
     ListBoardsQuery,
     ListCardsToPlanQuery,
+    ListTimersQuery,
     SearchCardsQuery,
 )
 from boards.domain.enums import ImportSource
@@ -68,6 +72,7 @@ from boards.domain.ids import (
     SprintID,
     ViewID,
     WebhookID,
+    WorklogID,
 )
 from boards.presentation import providers, schemas
 from shared.presentation.http.wiring import ContainerDep
@@ -81,6 +86,8 @@ cards_router = APIRouter(prefix="/cards", tags=["Cards"])
 labels_router = APIRouter(prefix="/labels", tags=["Labels"])
 checklist_router = APIRouter(prefix="/checklist-items", tags=["Cards"])
 comments_router = APIRouter(prefix="/comments", tags=["Comments"])
+worklogs_router = APIRouter(prefix="/worklogs", tags=["Time tracking"])
+timers_router = APIRouter(prefix="/timers", tags=["Time tracking"])
 attachments_router = APIRouter(prefix="/attachments", tags=["Attachments"])
 views_router = APIRouter(prefix="/views", tags=["Boards"])
 sprints_router = APIRouter(prefix="/sprints", tags=["Sprints"])
@@ -97,6 +104,8 @@ board_routers = (
     labels_router,
     checklist_router,
     comments_router,
+    worklogs_router,
+    timers_router,
     attachments_router,
     views_router,
     sprints_router,
@@ -473,6 +482,59 @@ async def delete_comment(
     await handler.handle(
         DeleteCommentCommand(user_id=uid, comment_id=CommentID(comment_id))
     )
+
+
+@cards_router.post(
+    "/{card_id}/worklogs",
+    response_model=schemas.WorklogResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Time tracking"],
+)
+async def log_work(
+    card_id: uuid.UUID,
+    body: schemas.WorklogRequest,
+    uid: UIDDep,
+    handler: providers.LogWorkCommandHandlerDep,
+):
+    result = await handler.handle(body.to_dto(uid, card_id))
+    return schemas.WorklogResponse.from_dto(result)
+
+
+@worklogs_router.delete("/{worklog_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_worklog(
+    worklog_id: uuid.UUID,
+    uid: UIDDep,
+    handler: providers.DeleteWorklogCommandHandlerDep,
+):
+    await handler.handle(
+        DeleteWorklogCommand(user_id=uid, worklog_id=WorklogID(worklog_id))
+    )
+
+
+@timers_router.get("", response_model=list[schemas.TimerResponse])
+async def list_timers(uid: UIDDep, handler: providers.ListTimersQueryHandlerDep):
+    result = await handler.handle(ListTimersQuery(user_id=uid))
+    return [schemas.TimerResponse.from_dto(item) for item in result]
+
+
+@timers_router.put("/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def run_timer(
+    card_id: uuid.UUID,
+    body: schemas.TimerRequest,
+    uid: UIDDep,
+    handler: providers.RunTimerCommandHandlerDep,
+):
+    """Starts or stops the user's own timer; starting again goes on counting."""
+    await handler.handle(
+        RunTimerCommand(user_id=uid, card_id=CardID(card_id), run=body.is_running)
+    )
+
+
+@timers_router.delete("/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_timer(
+    card_id: uuid.UUID, uid: UIDDep, handler: providers.ClearTimerCommandHandlerDep
+):
+    await handler.handle(ClearTimerCommand(user_id=uid, card_id=CardID(card_id)))
 
 
 @cards_router.post(

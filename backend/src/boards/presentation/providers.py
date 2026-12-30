@@ -11,6 +11,7 @@ from boards.application.handlers.add_comment import AddCommentCommandHandler
 from boards.application.handlers.add_member import AddMemberCommandHandler
 from boards.application.handlers.add_webhook import AddWebhookCommandHandler
 from boards.application.handlers.archive_card import ArchiveCardCommandHandler
+from boards.application.handlers.clear_timer import ClearTimerCommandHandler
 from boards.application.handlers.complete_sprint import CompleteSprintCommandHandler
 from boards.application.handlers.connect_github import ConnectGitHubCommandHandler
 from boards.application.handlers.create_board import CreateBoardCommandHandler
@@ -31,6 +32,7 @@ from boards.application.handlers.delete_list import DeleteListCommandHandler
 from boards.application.handlers.delete_sprint import DeleteSprintCommandHandler
 from boards.application.handlers.delete_view import DeleteViewCommandHandler
 from boards.application.handlers.delete_webhook import DeleteWebhookCommandHandler
+from boards.application.handlers.delete_worklog import DeleteWorklogCommandHandler
 from boards.application.handlers.deliver_webhooks import DeliverWebhooksCommandHandler
 from boards.application.handlers.disconnect_github import DisconnectGitHubCommandHandler
 from boards.application.handlers.edit_board import EditBoardCommandHandler
@@ -60,6 +62,8 @@ from boards.application.handlers.list_archived_cards import (
 )
 from boards.application.handlers.list_boards import ListBoardsQueryHandler
 from boards.application.handlers.list_cards_to_plan import ListCardsToPlanQueryHandler
+from boards.application.handlers.list_timers import ListTimersQueryHandler
+from boards.application.handlers.log_work import LogWorkCommandHandler
 from boards.application.handlers.move_board import MoveBoardCommandHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
 from boards.application.handlers.move_list import MoveListCommandHandler
@@ -69,6 +73,7 @@ from boards.application.handlers.receive_github_event import (
 )
 from boards.application.handlers.remind_due_cards import RemindDueCardsCommandHandler
 from boards.application.handlers.remove_member import RemoveMemberCommandHandler
+from boards.application.handlers.run_timer import RunTimerCommandHandler
 from boards.application.handlers.save_view import SaveViewCommandHandler
 from boards.application.handlers.search_cards import SearchCardsQueryHandler
 from boards.application.handlers.set_background_image import (
@@ -708,4 +713,49 @@ async def get_integrations_handler(uow: UOWDep):
 
 GetIntegrationsQueryHandlerDep = Annotated[
     GetIntegrationsQueryHandler, Depends(get_integrations_handler)
+]
+
+
+async def log_work_command_handler(uow: UOWDep):
+    return LogWorkCommandHandler(uow)
+
+
+LogWorkCommandHandlerDep = Annotated[
+    LogWorkCommandHandler, Depends(log_work_command_handler)
+]
+
+
+async def delete_worklog_command_handler(uow: UOWDep):
+    return DeleteWorklogCommandHandler(uow)
+
+
+DeleteWorklogCommandHandlerDep = Annotated[
+    DeleteWorklogCommandHandler, Depends(delete_worklog_command_handler)
+]
+
+
+async def run_timer_command_handler(uow: UOWDep):
+    return RunTimerCommandHandler(uow)
+
+
+RunTimerCommandHandlerDep = Annotated[
+    RunTimerCommandHandler, Depends(run_timer_command_handler)
+]
+
+
+async def clear_timer_command_handler(uow: UOWDep):
+    return ClearTimerCommandHandler(uow)
+
+
+ClearTimerCommandHandlerDep = Annotated[
+    ClearTimerCommandHandler, Depends(clear_timer_command_handler)
+]
+
+
+async def list_timers_query_handler(uow: UOWDep):
+    return ListTimersQueryHandler(uow)
+
+
+ListTimersQueryHandlerDep = Annotated[
+    ListTimersQueryHandler, Depends(list_timers_query_handler)
 ]

@@ -11,6 +11,7 @@ from boards.application.queries import (
     CommentResultDTO,
     DevLinkResultDTO,
     GetCardQuery,
+    WorklogResultDTO,
 )
 from boards.domain.enums import BoardRight, LinkKind
 from boards.domain.repository import CardCounts
@@ -34,6 +35,7 @@ class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
             )
             checklist = await self._uow.checklist.list_by_card(card.id)
             comments = await self._uow.comments.list_by_card(card.id)
+            worklogs = await self._uow.worklogs.list_by_card(card.id)
             attachments = await self._uow.attachments.list_by_card(card.id)
             watchers = await self._uow.watchers.list_by_card(card.id)
             children = await self._uow.cards.list_children(card.id)
@@ -52,6 +54,7 @@ class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
             activity = await self._uow.activities.list_by_card(card.id, ACTIVITY_LIMIT)
         user_ids = (
             {comment.author_id for comment in comments}
+            | {item.author_id for item in worklogs}
             | {item.uploaded_by_id for item in attachments}
             | {item.actor_id for item in activity}
         )
@@ -75,6 +78,7 @@ class GetCardQueryHandler(QueryHandler[GetCardQuery, CardDetailResultDTO]):
             card=CardResultDTO.from_entity(card, counts),
             checklist=[ChecklistItemResultDTO.from_entity(item) for item in checklist],
             comments=[CommentResultDTO.from_entity(item) for item in comments],
+            worklogs=[WorklogResultDTO.from_entity(item) for item in worklogs],
             attachments=[AttachmentResultDTO.from_entity(item) for item in attachments],
             activity=[ActivityResultDTO.from_entity(item) for item in activity],
             parent=related.get(card.parent_id) if card.parent_id else None,

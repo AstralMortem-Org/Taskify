@@ -287,6 +287,31 @@ class CommentORM(BaseORM):
     edited_at: Mapped[datetime | None]
 
 
+class WorklogORM(BaseORM):
+    __tablename__ = "worklogs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    card_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("cards.id", ondelete="CASCADE"), index=True
+    )
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    minutes: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text)
+
+
+class CardTimerORM(BaseORM):
+    __tablename__ = "card_timers"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    card_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("cards.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    seconds: Mapped[int] = mapped_column(Integer)
+    started_at: Mapped[datetime | None]
+
+
 class AttachmentORM(BaseORM):
     __tablename__ = "attachments"
 

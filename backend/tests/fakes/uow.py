@@ -33,7 +33,9 @@ from boards.domain.entities import (
     Label,
     SavedView,
     Sprint,
+    Timer,
     Webhook,
+    Worklog,
 )
 from boards.domain.enums import CardType, SprintStatus
 from boards.domain.ids import (
@@ -52,6 +54,7 @@ from boards.domain.ids import (
     SprintID,
     ViewID,
     WebhookID,
+    WorklogID,
 )
 from boards.domain.repository import (
     CardCounts,
@@ -70,9 +73,11 @@ from boards.domain.repository import (
     ILinkRepository,
     IListRepository,
     ISprintRepository,
+    ITimerRepository,
     IViewRepository,
     IWatcherRepository,
     IWebhookRepository,
+    IWorklogRepository,
 )
 from notifications.application.ports.notifier import INotifier
 from notifications.application.ports.uow import INotificationUnitOfWork
@@ -489,6 +494,28 @@ class FakeCommentRepository(_FakeRepository[Comment, CommentID], ICommentReposit
         return [row for row in self._rows.values() if row.card_id == card_id]
 
 
+class FakeWorklogRepository(_FakeRepository[Worklog, WorklogID], IWorklogRepository):
+    async def list_by_card(self, card_id: CardID) -> list[Worklog]:
+        return [row for row in self._rows.values() if row.card_id == card_id]
+
+
+class FakeTimerRepository(ITimerRepository):
+    def __init__(self) -> None:
+        self._rows: dict[tuple[CardID, UserID], Timer] = {}
+
+    async def get(self, card_id: CardID, user_id: UserID) -> Timer | None:
+        return self._rows.get((card_id, user_id))
+
+    async def save(self, timer: Timer) -> None:
+        self._rows[timer.card_id, timer.user_id] = timer
+
+    async def delete(self, card_id: CardID, user_id: UserID) -> None:
+        self._rows.pop((card_id, user_id), None)
+
+    async def list_by_user(self, user_id: UserID) -> list[Timer]:
+        return [row for row in self._rows.values() if row.user_id == user_id]
+
+
 class FakeAttachmentRepository(
     _FakeRepository[Attachment, AttachmentID], IAttachmentRepository
 ):
@@ -658,6 +685,8 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
         self.announced: set[str] = set()
         self._checklist = FakeChecklistRepository()
         self._comments = FakeCommentRepository()
+        self._worklogs = FakeWorklogRepository()
+        self._timers = FakeTimerRepository()
         self._attachments = FakeAttachmentRepository(self._cards)
         self._activities = FakeActivityRepository()
 
@@ -723,6 +752,14 @@ class FakeBoardUnitOfWork(_FakeTransaction, IBoardUnitOfWork):
     @property
     def comments(self) -> FakeCommentRepository:
         return self._comments
+
+    @property
+    def worklogs(self) -> FakeWorklogRepository:
+        return self._worklogs
+
+    @property
+    def timers(self) -> FakeTimerRepository:
+        return self._timers
 
     @property
     def attachments(self) -> FakeAttachmentRepository:

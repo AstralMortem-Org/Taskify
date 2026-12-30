@@ -19,7 +19,9 @@ from boards.domain.entities import (
     Label,
     SavedView,
     Sprint,
+    Timer,
     Webhook,
+    Worklog,
 )
 from boards.domain.ids import (
     ActivityID,
@@ -37,6 +39,7 @@ from boards.domain.ids import (
     SprintID,
     ViewID,
     WebhookID,
+    WorklogID,
 )
 from shared.domain.repository import IRepository
 from users.domain.ids import UserID
@@ -201,6 +204,21 @@ class ICommentRepository(IRepository[Comment, CommentID], Protocol):
     """Oldest first."""
 
     async def list_by_card(self, card_id: CardID) -> list[Comment]: ...
+
+
+class IWorklogRepository(IRepository[Worklog, WorklogID], Protocol):
+    """Oldest first."""
+
+    async def list_by_card(self, card_id: CardID) -> list[Worklog]: ...
+
+
+class ITimerRepository(Protocol):
+    async def get(self, card_id: CardID, user_id: UserID) -> Timer | None: ...
+    async def save(self, timer: Timer) -> None: ...
+    async def delete(self, card_id: CardID, user_id: UserID) -> None: ...
+    async def list_by_user(self, user_id: UserID) -> list[Timer]:
+        """Oldest first."""
+        ...
 
 
 class IAttachmentRepository(IRepository[Attachment, AttachmentID], Protocol):

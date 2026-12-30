@@ -12,6 +12,7 @@ from boards.application.exceptions import (
     CommentNotFound,
     LabelNotFound,
     ListNotFound,
+    WorklogNotFound,
 )
 from boards.application.handlers.add_attachment import AddAttachmentCommandHandler
 from boards.application.handlers.add_checklist_item import (
@@ -23,6 +24,7 @@ from boards.application.handlers.create_list import CreateListCommandHandler
 from boards.application.handlers.delete_board import DeleteBoardCommandHandler
 from boards.application.handlers.delete_card import DeleteCardCommandHandler
 from boards.application.handlers.delete_list import DeleteListCommandHandler
+from boards.application.handlers.delete_worklog import DeleteWorklogCommandHandler
 from boards.application.handlers.edit_board import EditBoardCommandHandler
 from boards.application.handlers.edit_checklist_item import (
     EditChecklistItemCommandHandler,
@@ -32,9 +34,11 @@ from boards.application.handlers.edit_label import EditLabelCommandHandler
 from boards.application.handlers.edit_list import EditListCommandHandler
 from boards.application.handlers.get_attachment_url import GetAttachmentUrlQueryHandler
 from boards.application.handlers.get_card import GetCardQueryHandler
+from boards.application.handlers.log_work import LogWorkCommandHandler
 from boards.application.handlers.move_card import MoveCardCommandHandler
 from boards.application.handlers.move_list import MoveListCommandHandler
 from boards.application.handlers.remove_member import RemoveMemberCommandHandler
+from boards.application.handlers.run_timer import RunTimerCommandHandler
 from boards.application.handlers.set_background_image import (
     SetBackgroundImageCommandHandler,
 )
@@ -43,7 +47,7 @@ from boards.application.handlers.set_board_visibility import (
 )
 from boards.application.handlers.set_card_look import SetCardLookCommandHandler
 from boards.application.queries import GetAttachmentUrlQuery, GetCardQuery
-from boards.domain.entities import Attachment, ChecklistItem, Comment
+from boards.domain.entities import Attachment, ChecklistItem, Comment, Worklog
 from boards.domain.enums import CardField, ListCategory
 from tests import factories as f
 from tests.fakes import FakeStorage
@@ -184,7 +188,9 @@ async def test_strangers_see_nothing_inside_a_card(boards_uow, uow, storage, see
     boards_uow.labels.seed(label)
     boards_uow.checklist.seed(item)
     boards_uow.comments.seed(comment)
+    worklog = Worklog.create(card_id=card.id, author_id=f.USER_ID, minutes=5, note="")
     boards_uow.attachments.seed(attachment)
+    boards_uow.worklogs.seed(worklog)
 
     attempts = [
         (
@@ -221,6 +227,21 @@ async def test_strangers_see_nothing_inside_a_card(boards_uow, uow, storage, see
             EditCommentCommandHandler(boards_uow),
             c.EditCommentCommand(stranger, comment.id, "T"),
             CommentNotFound,
+        ),
+        (
+            LogWorkCommandHandler(boards_uow),
+            c.LogWorkCommand(stranger, card.id, 5, "", False),
+            CardNotFound,
+        ),
+        (
+            DeleteWorklogCommandHandler(boards_uow),
+            c.DeleteWorklogCommand(stranger, worklog.id),
+            WorklogNotFound,
+        ),
+        (
+            RunTimerCommandHandler(boards_uow),
+            c.RunTimerCommand(stranger, card.id, True),
+            CardNotFound,
         ),
         (
             AddAttachmentCommandHandler(boards_uow, storage),

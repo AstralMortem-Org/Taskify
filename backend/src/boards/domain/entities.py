@@ -35,6 +35,7 @@ from boards.domain.ids import (
     SprintID,
     ViewID,
     WebhookID,
+    WorklogID,
 )
 from boards.domain.keys import key_from_title
 from shared.domain import clock
@@ -371,6 +372,53 @@ class Comment(IDEntity[CommentID]):
         if body != self.body:
             self.body = body
             self.edited_at = clock.now()
+
+
+@dataclass(slots=True, eq=False)
+class Worklog(IDEntity[WorklogID]):
+    """Time somebody has spent on a card."""
+
+    card_id: CardID
+    author_id: UserID
+    minutes: int
+    note: str
+    created_at: datetime
+
+    @classmethod
+    def create(
+        cls, *, card_id: CardID, author_id: UserID, minutes: int, note: str
+    ) -> Worklog:
+        return cls(
+            id=WorklogID(),
+            card_id=card_id,
+            author_id=author_id,
+            minutes=minutes,
+            note=note,
+            created_at=clock.now(),
+        )
+
+
+@dataclass(slots=True)
+class Timer:
+    """Measures the work of one person on one card, until it is logged or cleared."""
+
+    card_id: CardID
+    user_id: UserID
+    seconds: int = 0  # before it was last started
+    started_at: datetime | None = None  # None while stopped
+
+    @property
+    def elapsed(self) -> int:
+        if self.started_at is None:
+            return self.seconds
+        return self.seconds + int((clock.now() - self.started_at).total_seconds())
+
+    def start(self) -> None:
+        self.started_at = self.started_at or clock.now()
+
+    def stop(self) -> None:
+        self.seconds = self.elapsed
+        self.started_at = None
 
 
 @dataclass(slots=True, eq=False)

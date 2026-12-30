@@ -87,6 +87,7 @@ class ActivityKind(StrEnum):
     COMMENTED = "commented"
     ATTACHED = "attached"
     DETACHED = "detached"
+    LOGGED = "logged"
 
 
 class DueFilter(StrEnum):

@@ -39,6 +39,11 @@ class CommentID(UuidVO):
 
 
 @dataclass(slots=True, frozen=True)
+class WorklogID(UuidVO):
+    pass
+
+
+@dataclass(slots=True, frozen=True)
 class AttachmentID(UuidVO):
     pass
 

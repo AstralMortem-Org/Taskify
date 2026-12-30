@@ -18,9 +18,11 @@ from boards.infrastructure.repository import (
     SALinkRepository,
     SAListRepository,
     SASprintRepository,
+    SATimerRepository,
     SAViewRepository,
     SAWatcherRepository,
     SAWebhookRepository,
+    SAWorklogRepository,
 )
 from notifications.application.ports.notifier import INotifier
 from shared.application.ports.events import IEventPublisher
@@ -50,6 +52,8 @@ class SABoardUnitOfWork(SAUnitOfWork, IBoardUnitOfWork):
         self._labels = SALabelRepository(self.session)
         self._checklist = SAChecklistRepository(self.session)
         self._comments = SACommentRepository(self.session)
+        self._worklogs = SAWorklogRepository(self.session)
+        self._timers = SATimerRepository(self.session)
         self._attachments = SAAttachmentRepository(self.session)
         self._activities = SAActivityRepository(self.session)
         self._sprints = SASprintRepository(self.session)
@@ -132,6 +136,14 @@ class SABoardUnitOfWork(SAUnitOfWork, IBoardUnitOfWork):
     @property
     def comments(self) -> SACommentRepository:
         return self._comments
+
+    @property
+    def worklogs(self) -> SAWorklogRepository:
+        return self._worklogs
+
+    @property
+    def timers(self) -> SATimerRepository:
+        return self._timers
 
     @property
     def attachments(self) -> SAAttachmentRepository:

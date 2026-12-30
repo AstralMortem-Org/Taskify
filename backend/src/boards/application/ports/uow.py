@@ -14,9 +14,11 @@ from boards.domain.repository import (
     ILinkRepository,
     IListRepository,
     ISprintRepository,
+    ITimerRepository,
     IViewRepository,
     IWatcherRepository,
     IWebhookRepository,
+    IWorklogRepository,
 )
 from notifications.application.ports.notifier import INotifier
 from shared.application.ports.uow import IUnitOfWork
@@ -36,6 +38,10 @@ class IBoardUnitOfWork(IUnitOfWork, Protocol):
     def checklist(self) -> IChecklistRepository: ...
     @property
     def comments(self) -> ICommentRepository: ...
+    @property
+    def worklogs(self) -> IWorklogRepository: ...
+    @property
+    def timers(self) -> ITimerRepository: ...
     @property
     def attachments(self) -> IAttachmentRepository: ...
     @property

@@ -41,6 +41,7 @@ class BoardErrorCode(StrEnum):
     CHECKLIST_ITEM_NOT_FOUND = auto()
     COMMENT_NOT_FOUND = auto()
     COMMENT_AUTHOR_REQUIRED = auto()
+    WORKLOG_NOT_FOUND = auto()
     ATTACHMENT_NOT_FOUND = auto()
     ATTACHMENT_TOO_LARGE = auto()
     UNSUPPORTED_BACKGROUND = auto()
@@ -98,6 +99,10 @@ class CommentNotFound(NotFound):
 
 class CommentAuthorRequired(Forbidden):
     code: StrEnum = BoardErrorCode.COMMENT_AUTHOR_REQUIRED
+
+
+class WorklogNotFound(NotFound):
+    code: StrEnum = BoardErrorCode.WORKLOG_NOT_FOUND
 
 
 class AttachmentNotFound(NotFound):

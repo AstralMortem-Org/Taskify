@@ -18,6 +18,7 @@ from boards.application.exceptions import (
     LinkNotFound,
     ListNotFound,
     SprintNotFound,
+    WorklogNotFound,
 )
 from boards.application.ports.uow import IBoardUnitOfWork
 from boards.domain.entities import (
@@ -30,6 +31,7 @@ from boards.domain.entities import (
     Comment,
     Label,
     Sprint,
+    Worklog,
 )
 from boards.domain.enums import BoardRight
 from boards.domain.ids import (
@@ -42,6 +44,7 @@ from boards.domain.ids import (
     LinkID,
     ListID,
     SprintID,
+    WorklogID,
 )
 from users.domain.ids import UserID
 
@@ -177,6 +180,17 @@ async def get_comment(
     if comment is None or found is None:
         raise CommentNotFound({"comment_id": str(comment_id)})
     return comment, found[1]
+
+
+async def get_worklog(
+    uow: IBoardUnitOfWork, worklog_id: WorklogID, user_id: UserID
+) -> tuple[Worklog, Board]:
+    worklog = await uow.worklogs.get(worklog_id)
+    card = await uow.cards.get(worklog.card_id) if worklog else None
+    found = await _find_card(uow, card, user_id, BoardRight.EDIT)
+    if worklog is None or found is None:
+        raise WorklogNotFound({"worklog_id": str(worklog_id)})
+    return worklog, found[1]
 
 
 async def get_attachment(

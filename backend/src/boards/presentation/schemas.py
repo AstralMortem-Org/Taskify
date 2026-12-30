@@ -22,6 +22,7 @@ from boards.application.commands import (
     EditListCommand,
     EditSprintCommand,
     LinkCardsCommand,
+    LogWorkCommand,
     MoveBoardCommand,
     MoveCardCommand,
     MoveListCommand,
@@ -55,8 +56,10 @@ from boards.application.queries import (
     PublicBoardResultDTO,
     SprintResultDTO,
     SprintVelocityResultDTO,
+    TimerResultDTO,
     ViewResultDTO,
     WebhookResultDTO,
+    WorklogResultDTO,
 )
 from boards.domain.entities import CardFields, CardFilter
 from boards.domain.enums import (
@@ -355,6 +358,25 @@ class CommentRequest(Schema):
         return EditCommentCommand(
             user_id=user_id, comment_id=CommentID(comment_id), body=self.body
         )
+
+
+class WorklogRequest(Schema):
+    minutes: int = Field(ge=1, le=60_000)
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
+    clear_timer: bool = False  # the time comes from it
+
+    def to_dto(self, user_id: UserID, card_id: uuid.UUID) -> LogWorkCommand:
+        return LogWorkCommand(
+            user_id=user_id,
+            card_id=CardID(card_id),
+            minutes=self.minutes,
+            note=self.note,
+            clear_timer=self.clear_timer,
+        )
+
+
+class TimerRequest(Schema):
+    is_running: bool
 
 
 class MoveCardRequest(Schema):
@@ -813,6 +835,46 @@ class CommentResponse(Schema):
         )
 
 
+class WorklogResponse(Schema):
+    id: uuid.UUID
+    author_id: uuid.UUID
+    minutes: int
+    note: str
+    created_at: datetime
+
+    @classmethod
+    def from_dto(cls, dto: WorklogResultDTO) -> WorklogResponse:
+        return cls(
+            id=dto.id.value,
+            author_id=dto.author_id.value,
+            minutes=dto.minutes,
+            note=dto.note,
+            created_at=dto.created_at,
+        )
+
+
+class TimerResponse(Schema):
+    card_id: uuid.UUID
+    card_number: int
+    card_title: str
+    board_id: uuid.UUID
+    board_key: str
+    seconds: int
+    is_running: bool
+
+    @classmethod
+    def from_dto(cls, dto: TimerResultDTO) -> TimerResponse:
+        return cls(
+            card_id=dto.card_id.value,
+            card_number=dto.card_number,
+            card_title=dto.card_title,
+            board_id=dto.board_id.value,
+            board_key=dto.board_key,
+            seconds=dto.seconds,
+            is_running=dto.is_running,
+        )
+
+
 class AttachmentResponse(Schema):
     id: uuid.UUID
     uploaded_by_id: uuid.UUID
@@ -858,6 +920,7 @@ class AttachmentUrlResponse(Schema):
 class CardDetailResponse(CardResponse):
     checklist: list[ChecklistItemResponse]
     comments: list[CommentResponse]
+    worklogs: list[WorklogResponse]
     attachments: list[AttachmentResponse]
     activity: list[ActivityResponse]
     is_watching: bool
@@ -873,6 +936,7 @@ class CardDetailResponse(CardResponse):
             **CardResponse.from_dto(dto.card).model_dump(),
             checklist=[ChecklistItemResponse.from_dto(i) for i in dto.checklist],
             comments=[CommentResponse.from_dto(item) for item in dto.comments],
+            worklogs=[WorklogResponse.from_dto(item) for item in dto.worklogs],
             attachments=[AttachmentResponse.from_dto(i) for i in dto.attachments],
             activity=[ActivityResponse.from_dto(item) for item in dto.activity],
             is_watching=dto.is_watching,
