@@ -3,7 +3,7 @@ import type { ApiErrorBody, BoardList, Card, Label } from '~/types/api'
 
 const props = defineProps<{ card: Card, list: BoardList, lists: BoardList[], labels: Label[], boardKey: string, readonly?: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
-const { people, canManage, editCard, moveCard, removeCard, archiveCard, restoreCard, canEdit, addLabel } = useBoard()
+const { board, people, planCard, canManage, editCard, moveCard, removeCard, archiveCard, restoreCard, canEdit, addLabel } = useBoard()
 const { detail, load, watchCard } = useCard()
 const attempt = useErrorToast()
 const toast = useToast()
@@ -13,6 +13,10 @@ const formId = useId()
 const isPublic = computed(() => props.card.version === undefined)
 
 const locked = computed(() => props.readonly || props.card.is_archived)
+
+function placeOf(card: Card) {
+  return card.sprint_id ?? (card.in_backlog ? 'backlog' : 'board')
+}
 
 function savedState() {
   const { card } = props
@@ -25,7 +29,10 @@ function savedState() {
     is_completed: card.is_completed,
     due_date: card.due_date?.slice(0, 16) ?? '', // what datetime-local accepts
     assigned_to_id: card.assigned_to_id ?? undefined,
-    list_id: props.list.id
+    list_id: props.list.id,
+    estimate: card.estimate ?? null,
+    parent_id: card.parent_id ?? undefined,
+    place: placeOf(card)
   }
 }
 const state = reactive(savedState())
@@ -83,6 +90,25 @@ const assignees = computed(() => {
     : items
 })
 
+const typeItems = computed(() => toItems(cardTypes).filter(item => item.value !== 'subtask' || props.card.type === 'subtask'))
+const epicItems = computed(() => {
+  const items = board.value?.epics.map(epic => ({ value: epic.id, label: epic.title })) ?? []
+  const parent = detail.value?.parent // may be archived
+  return parent?.type === 'epic' && !items.some(item => item.value === parent.id)
+    ? [...items, { value: parent.id, label: parent.title }]
+    : items
+})
+const placeItems = computed(() => {
+  const items = [
+    { value: 'board', label: 'None, on the board' },
+    { value: 'backlog', label: 'Backlog' },
+    ...board.value?.sprints.map(sprint => ({ value: sprint.id, label: sprint.name })) ?? []
+  ]
+  return items.some(item => item.value === state.place)
+    ? items
+    : [...items, { value: state.place, label: 'Completed sprint' }]
+})
+
 async function createLabel(name: string) {
   await attempt(async () => {
     const label = await addLabel({ name, color: nextLabelColor(props.labels) })
@@ -91,14 +117,19 @@ async function createLabel(name: string) {
 }
 
 async function submit() {
-  const { list_id, ...fields } = state
+  const { list_id, place, ...fields } = state
+  const before = placeOf(props.card)
+  const sameLevel = cardLevel(fields.type) === cardLevel(props.card.type)
+  const parent = sameLevel || cardLevel(fields.type) === 1 ? fields.parent_id : undefined
+  const keepsParent = parent === props.card.parent_id ? sameLevel : epicItems.value.some(item => item.value === parent)
   const saved = await attempt(async () => {
     try {
       await editCard(props.card, {
         ...fields,
         version,
         due_date: fields.due_date || null,
-        assigned_to_id: fields.assigned_to_id ?? null
+        assigned_to_id: fields.assigned_to_id ?? null,
+        parent_id: (keepsParent && parent) || null
       })
     } catch (err) {
       if ((err as { data?: ApiErrorBody }).data?.error?.code !== 'card_changed') throw err
@@ -109,11 +140,19 @@ async function submit() {
   const { card, list, lists } = props
   const target = lists.find(item => item.id === list_id && item.id !== list.id)
   open.value = false
-  if (target) await attempt(() => moveCard(card, list, target))
+  if (target && !await attempt(() => moveCard(card, list, target))) return
+  if (place !== before) {
+    await attempt(() => planCard(card, { sprint_id: ['board', 'backlog'].includes(place) ? null : place, in_backlog: place === 'backlog' }))
+  }
 }
 
 async function loadLatest() {
   if (await attempt(() => load(props.card))) fill()
+}
+
+async function remove() {
+  open.value = false // first, or the live update reports the open card as missing
+  await removeCard(props.card)
 }
 
 async function archive() {
@@ -177,6 +216,16 @@ const tabs = computed(() => [
         :actions="[{ label: 'Load latest version', color: 'warning', onClick: loadLatest }]"
         class="mb-4"
       />
+      <p
+        v-if="detail?.id === card.id && detail.parent && card.type === 'subtask'"
+        class="mb-4 text-sm"
+      >
+        Subtask of
+        <ULink
+          :to="{ query: { ...route.query, card: detail.parent.number } }"
+          class="font-medium text-primary"
+        >{{ boardKey }}-{{ detail.parent.number }} {{ detail.parent.title }}</ULink>
+      </p>
       <UForm
         :id="formId"
         :state="state"
@@ -225,7 +274,7 @@ const tabs = computed(() => [
             >
               <USelect
                 v-model="state.type"
-                :items="toItems(cardTypes)"
+                :items="isPublic ? toItems(cardTypes) : typeItems"
                 :icon="cardTypes[state.type].icon"
                 class="w-full"
               />
@@ -308,6 +357,44 @@ const tabs = computed(() => [
                 class="w-full"
               />
             </UFormField>
+            <UFormField
+              v-if="cardLevel(state.type) === 1 && epicItems.length"
+              label="Epic"
+              name="parent_id"
+            >
+              <USelectMenu
+                v-model="state.parent_id"
+                :items="epicItems"
+                value-key="value"
+                placeholder="None"
+                :clear="!locked"
+                class="w-full"
+              />
+            </UFormField>
+            <div class="grid grid-cols-2 gap-4 md:grid-cols-1">
+              <UFormField
+                label="Sprint"
+                name="place"
+              >
+                <USelect
+                  v-model="state.place"
+                  :items="placeItems"
+                  class="w-full"
+                />
+              </UFormField>
+              <UFormField
+                label="Estimate"
+                name="estimate"
+              >
+                <UInputNumber
+                  v-model="state.estimate"
+                  :min="0"
+                  :max="999"
+                  placeholder="Points"
+                  class="w-full"
+                />
+              </UFormField>
+            </div>
           </template>
         </div>
       </UForm>
@@ -317,7 +404,16 @@ const tabs = computed(() => [
         class="mt-6 flex flex-col gap-6 border-t border-default pt-6"
       >
         <template v-if="detail?.id === card.id">
+          <TaskChildren
+            v-if="card.type !== 'subtask'"
+            :card="card"
+            :board-key="boardKey"
+          />
           <TaskChecklist :card="card" />
+          <TaskLinks
+            :card="card"
+            :board-key="boardKey"
+          />
           <TaskAttachments :card="card" />
           <UTabs
             :items="tabs"
@@ -348,7 +444,7 @@ const tabs = computed(() => [
         v-if="canManage"
         kind="task"
         :name="card.title"
-        :action="() => removeCard(list, card)"
+        :action="remove"
       >
         <UButton
           label="Delete"

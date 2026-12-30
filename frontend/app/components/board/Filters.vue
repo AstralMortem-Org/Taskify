@@ -2,12 +2,11 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Card, SavedView } from '~/types/api'
 
-const props = defineProps<{ matches: (card: Card) => boolean }>()
+const props = defineProps<{ cards: Card[], matches: (card: Card) => boolean }>()
 const { board, filter, people, canEdit, saveView, removeView } = useBoard()
 const naming = ref(false)
 const deleting = ref<SavedView | null>(null)
 
-const cards = computed(() => board.value?.lists.flatMap(list => list.cards) ?? [])
 const count = computed(() => countFilters(filter.value))
 const isActive = computed(() => count.value > 0 || !!filter.value.text.trim())
 
@@ -15,6 +14,7 @@ const personItems = computed(() => people.value.map(person => ({
   value: person.id, label: personName(person), avatar: { src: avatarSrc(person), alt: personName(person) }
 })))
 const labelItems = computed(() => board.value?.labels.map(label => ({ value: label.id, label: label.name })) ?? [])
+const epicItems = computed(() => board.value?.epics.map(epic => ({ value: epic.id, label: epic.title })) ?? [])
 const dueItems = [
   { value: 'overdue' as const, label: 'Overdue' },
   { value: 'week' as const, label: 'Within a week' },
@@ -85,6 +85,19 @@ const viewItems = computed<DropdownMenuItem[][]>(() => [
             <USelectMenu
               v-model="filter.label_ids"
               :items="labelItems"
+              value-key="value"
+              multiple
+              placeholder="Any"
+              class="w-full"
+            />
+          </UFormField>
+          <UFormField
+            v-if="epicItems.length"
+            label="Epic"
+          >
+            <USelectMenu
+              v-model="filter.parent_ids"
+              :items="epicItems"
               value-key="value"
               multiple
               placeholder="Any"

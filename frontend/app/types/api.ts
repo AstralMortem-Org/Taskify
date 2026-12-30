@@ -87,7 +87,9 @@ export interface BoardPerson extends Person {
   role: BoardRole | null
 }
 
-export type CardType = 'task' | 'story' | 'bug'
+export type CardType = 'epic' | 'task' | 'story' | 'bug' | 'subtask'
+export type ListCategory = 'todo' | 'in_progress' | 'done'
+export type LinkKind = 'blocks' | 'duplicates' | 'relates'
 export type CardPriority = 'low' | 'medium' | 'high' | 'urgent'
 
 export interface Label {
@@ -108,10 +110,46 @@ export interface Card {
   is_completed: boolean
   // The rest is left out of public boards.
   list_id?: string
+  estimate?: number | null
+  parent_id?: string | null
+  // Without a sprint a card is in the backlog or simply on the board.
+  sprint_id?: string | null
+  in_backlog?: boolean
   assigned_to_id?: string | null
   version?: number
   is_archived?: boolean
   counts?: CardCounts | null
+}
+
+export interface CardBrief {
+  id: string
+  number: number
+  title: string
+  type: CardType
+  is_completed: boolean
+}
+
+export interface CardLink {
+  id: string
+  kind: LinkKind
+  // Reads from the card it is shown on: this card blocks the other.
+  is_source: boolean
+  card: CardBrief
+}
+
+export interface Sprint {
+  id: string
+  name: string
+  goal: string
+  start_date: string | null
+  end_date: string | null
+  status: 'planned' | 'active' | 'completed'
+}
+
+// Where a card is planned; neither means simply on the board.
+export interface Place {
+  sprint_id: string | null
+  in_backlog: boolean
 }
 
 export interface CardFilter {
@@ -120,6 +158,7 @@ export interface CardFilter {
   label_ids: string[]
   types: CardType[]
   priorities: CardPriority[]
+  parent_ids: string[]
   due: 'overdue' | 'week' | 'none' | null
 }
 
@@ -142,6 +181,11 @@ export interface CardCounts {
   attachments: number
   checklist_total: number
   checklist_done: number
+  // Of an epic: all cards in it.
+  subtasks_total: number
+  subtasks_done: number
+  // Open cards.
+  blocked_by: number
 }
 
 export interface ChecklistItem {
@@ -176,8 +220,8 @@ export interface FieldChange {
 export interface Activity {
   id: string
   actor_id: string
-  kind: 'created' | 'edited' | 'moved' | 'deleted' | 'commented' | 'attached' | 'detached' | 'archived' | 'restored'
-  data: { list?: string, from?: string, to?: string, filename?: string, changes?: FieldChange[] }
+  kind: 'created' | 'edited' | 'moved' | 'deleted' | 'commented' | 'attached' | 'detached' | 'archived' | 'restored' | 'planned' | 'linked' | 'unlinked'
+  data: { link?: LinkKind, is_source?: boolean, other?: string, list?: string, from?: string, to?: string, filename?: string, changes?: FieldChange[] }
   created_at: string
 }
 
@@ -189,6 +233,9 @@ export interface CardDetail extends Card {
   activity: Activity[]
   // The current user is.
   is_watching: boolean
+  parent: CardBrief | null
+  children: CardBrief[]
+  links: CardLink[]
   // Authors and actors, including people who have left the board.
   people: Person[]
 }
@@ -212,6 +259,9 @@ export interface Notifications {
 export interface BoardList {
   id: string
   title: string
+  // Left out of public boards.
+  category?: ListCategory
+  card_limit?: number | null
   cards: Card[]
 }
 
@@ -228,12 +278,15 @@ export interface PublicBoard {
 export interface BoardDetail extends ListedBoard, PublicBoard {
   people: BoardPerson[]
   views: SavedView[]
+  // Completed ones left out.
+  sprints: Sprint[]
+  epics: CardBrief[]
 }
 
 export type BoardFields = Pick<Board, 'title' | 'description' | 'background'> & { key?: string | null }
 export type NewBoardFields = BoardFields & { workspace_id: string | null, is_shared: boolean }
 export type LabelFields = Omit<Label, 'id'>
-export type CardFields = Omit<Card, 'id' | 'number' | 'counts' | 'is_archived' | 'list_id'>
+export type CardFields = Omit<Card, 'id' | 'number' | 'counts' | 'is_archived' | 'list_id' | 'sprint_id' | 'in_backlog'>
 
 // Backend error body: { error: { code, extra } }; FastAPI request validation: { detail: [...] }
 export interface ApiErrorBody {

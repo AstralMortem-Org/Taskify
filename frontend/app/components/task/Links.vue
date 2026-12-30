@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import type { Card, LinkKind } from '~/types/api'
+
+const props = defineProps<{ card: Card, boardKey: string }>()
+const { detail, addLink, removeLink } = useCard()
+const { board, canEdit } = useBoard()
+const api = useApi()
+const attempt = useErrorToast()
+const route = useRoute()
+
+const relations = (['blocks', 'relates', 'duplicates'] as LinkKind[]).flatMap(kind =>
+  (kind === 'relates' ? [true] : [true, false]).map(isSource => ({ value: `${kind}:${isSource}`, label: describeLink(kind, isSource) })))
+const relation = ref('blocks:true')
+const other = ref<string>()
+const candidates = ref<Card[] | null>(null)
+const items = computed(() => (candidates.value ?? [])
+  .filter(card => card.id !== props.card.id)
+  .map(card => ({ value: card.id, label: `${props.boardKey}-${card.number} ${card.title}` })))
+
+function loadCandidates(isOpen: boolean) {
+  if (isOpen) attempt(async () => {
+    candidates.value = await api<Card[]>(`/boards/${board.value!.id}/plan`)
+  })
+}
+
+async function add() {
+  const id = other.value
+  const [kind, isSource] = relation.value.split(':') as [LinkKind, string]
+  if (id && await attempt(() => addLink(props.card, kind, isSource === 'true', id))) other.value = undefined
+}
+</script>
+
+<template>
+  <section
+    v-if="detail && (detail.links.length || canEdit)"
+    class="flex flex-col gap-2"
+    aria-label="Linked cards"
+  >
+    <h3 class="font-semibold">
+      Linked cards
+    </h3>
+    <ul class="flex flex-col gap-1">
+      <li
+        v-for="link in detail.links"
+        :key="link.id"
+        class="flex items-center gap-2 text-sm"
+      >
+        <span class="shrink-0">{{ describeLink(link.kind, link.is_source) }}</span>
+        <TaskBrief
+          :card="link.card"
+          :board-key="boardKey"
+          :to="{ query: { ...route.query, card: link.card.number } }"
+          class="flex-1"
+        />
+        <UButton
+          v-if="canEdit"
+          icon="i-lucide-x"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          :aria-label="`Remove the link to ${link.card.title}`"
+          @click="attempt(() => removeLink(card, link))"
+        />
+      </li>
+    </ul>
+    <form
+      v-if="canEdit"
+      class="flex flex-wrap gap-2"
+      @submit.prevent="add"
+    >
+      <USelect
+        v-model="relation"
+        :items="relations"
+        aria-label="Kind of link"
+        class="w-40"
+      />
+      <USelectMenu
+        v-model="other"
+        :items="items"
+        value-key="value"
+        :loading="!candidates"
+        placeholder="Choose a card"
+        aria-label="Card to link"
+        class="min-w-40 flex-1"
+        @update:open="loadCandidates"
+      />
+      <UButton
+        type="submit"
+        label="Link"
+        color="neutral"
+        variant="outline"
+        :disabled="!other"
+      />
+    </form>
+  </section>
+</template>

@@ -11,7 +11,7 @@ function nameOf(id: unknown) {
 
 const fieldNames: Record<string, string> = {
   title: 'title', description: 'description', type: 'type', priority: 'priority',
-  assigned_to_id: 'assignee', due_date: 'due date', label_ids: 'labels'
+  assigned_to_id: 'assignee', due_date: 'due date', label_ids: 'labels', estimate: 'estimate', parent_id: 'parent'
 }
 
 function show(field: string, value: unknown) {
@@ -31,6 +31,9 @@ function describe({ kind, data }: Activity): string[] {
   switch (kind) {
     case 'created': return [`created the card in ${data.list}`]
     case 'moved': return [`moved it from ${data.from} to ${data.to}`]
+    case 'planned': return [`moved it from ${data.from} to ${data.to}`]
+    case 'linked': return [`added a link: ${describeLink(data.link!, data.is_source!)} ${data.other}`]
+    case 'unlinked': return [`removed a link: ${describeLink(data.link!, data.is_source!)} ${data.other}`]
     case 'commented': return ['commented']
     case 'attached': return [`attached ${data.filename}`]
     case 'detached': return [`deleted the file ${data.filename}`]

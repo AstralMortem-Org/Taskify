@@ -4,10 +4,12 @@ import draggable from 'vuedraggable'
 import type { BoardList, Card, Label } from '~/types/api'
 
 const props = defineProps<{ list: BoardList, lists: BoardList[], background: string | null, labels: Label[], boardKey: string, readonly?: boolean, matches?: (card: Card) => boolean }>()
-const { canManage, renameList, removeList, moveList, addCard, saveCardPosition, startMove, endMove } = useBoard()
+const { canManage, editList, removeList, moveList, addCard, saveCardPosition, startMove, endMove } = useBoard()
 const attempt = useErrorToast()
 const renaming = ref(false)
 const deleting = ref(false)
+const configuring = ref(false)
+const isOver = computed(() => !!props.list.card_limit && props.list.cards.length > props.list.card_limit)
 const adding = ref(false)
 
 const index = computed(() => props.lists.findIndex(item => item.id === props.list.id))
@@ -16,6 +18,9 @@ const items = computed<DropdownMenuItem[][]>(() => [
   [
     { label: 'Rename', icon: 'i-lucide-pencil', onSelect: () => {
       renaming.value = true
+    } },
+    { label: 'Settings', icon: 'i-lucide-settings-2', onSelect: () => {
+      configuring.value = true
     } },
     { label: 'Move back', icon: 'i-lucide-arrow-left', disabled: index.value === 0, onSelect: () => move(-1) },
     { label: 'Move forward', icon: 'i-lucide-arrow-right', disabled: index.value === props.lists.length - 1, onSelect: () => move(1) }
@@ -47,7 +52,7 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
         v-if="renaming"
         label="Column title"
         :initial="list.title"
-        :save="title => renameList(list, title)"
+        :save="title => editList(list, { title })"
         @close="renaming = false"
       />
       <h2
@@ -60,6 +65,14 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
       >
         {{ list.title }}
       </h2>
+      <UBadge
+        v-if="list.card_limit"
+        :label="`${list.cards.length}/${list.card_limit}`"
+        :color="isOver ? 'error' : 'neutral'"
+        variant="subtle"
+        size="sm"
+        :aria-label="`${list.cards.length} cards of ${list.card_limit} at most`"
+      />
       <UDropdownMenu
         v-if="!readonly"
         :items="items"
@@ -73,11 +86,15 @@ function onChange(event: { moved?: { element: Card }, added?: { element: Card } 
           :aria-label="`Actions for ${list.title}`"
         />
       </UDropdownMenu>
+      <BoardColumnForm
+        v-model:open="configuring"
+        :list="list"
+      />
       <DeleteModal
         v-model:open="deleting"
         kind="column"
         :name="list.title"
-        note="Its cards are deleted too, archived ones included."
+        note="Its cards are deleted too, including archived ones and those in the backlog or a sprint."
         :action="() => removeList(list)"
       />
     </div>

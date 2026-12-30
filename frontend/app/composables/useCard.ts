@@ -1,4 +1,4 @@
-import type { Attachment, Card, CardComment, CardDetail, ChecklistItem } from '~/types/api'
+import type { Attachment, Card, CardComment, CardDetail, CardLink, ChecklistItem, LinkKind } from '~/types/api'
 
 // What the open card dialog shows beyond the card itself. The counts on the board follow along.
 export function useCard() {
@@ -9,7 +9,7 @@ export function useCard() {
     if (detail.value?.id !== card.id) detail.value = null
     const loaded = await api<CardDetail>(`/cards/${card.id}`)
     detail.value = loaded
-    const { checklist, comments, attachments, activity, people, is_watching, ...fresh } = loaded
+    const { checklist, comments, attachments, activity, people, is_watching, parent, children, links, ...fresh } = loaded
     Object.assign(card, fresh)
   }
 
@@ -21,6 +21,7 @@ export function useCard() {
   function recount(card: Card) {
     const { checklist, comments, attachments } = detail.value!
     card.counts = {
+      ...card.counts!,
       comments: comments.length,
       attachments: attachments.length,
       checklist_total: checklist.length,
@@ -78,5 +79,16 @@ export function useCard() {
     location.href = (await api<{ url: string }>(`/attachments/${attachment.id}/url`)).url
   }
 
-  return { detail, load, watchCard, addItem, editItem, removeItem, addComment, editComment, removeComment, addAttachment, removeAttachment, download }
+  async function addLink(card: Card, kind: LinkKind, isSource: boolean, otherId: string) {
+    const [source, target] = isSource ? [card.id, otherId] : [otherId, card.id]
+    await api(`/cards/${source}/links`, { method: 'POST', body: { kind, target_id: target } })
+    await load(card)
+  }
+
+  async function removeLink(card: Card, link: CardLink) {
+    await api(`/links/${link.id}`, { method: 'DELETE' })
+    await load(card)
+  }
+
+  return { addLink, removeLink, detail, load, watchCard, addItem, editItem, removeItem, addComment, editComment, removeComment, addAttachment, removeAttachment, download }
 }

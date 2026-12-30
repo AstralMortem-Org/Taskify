@@ -1,17 +1,18 @@
-import type { Card, CardFilter, Label, Person } from '~/types/api'
+import type { Card, CardBrief, CardFilter, Label, Person } from '~/types/api'
 
 export function emptyFilter(): CardFilter {
-  return { text: '', assignee_ids: [], label_ids: [], types: [], priorities: [], due: null }
+  return { text: '', assignee_ids: [], label_ids: [], types: [], priorities: [], parent_ids: [], due: null }
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 // Turns a filter into a test for cards. People and labels the board no longer has are ignored,
 // or a saved view that names one would find nothing for ever.
-export function cardMatcher(filter: CardFilter, boardKey: string, people: Person[], labels: Label[]) {
+export function cardMatcher(filter: CardFilter, boardKey: string, people: Person[], labels: Label[], epics: CardBrief[]) {
   const words = filter.text.toLowerCase().split(/\s+/).filter(Boolean)
   const assignees = filter.assignee_ids.filter(id => people.some(person => person.id === id))
   const wanted = filter.label_ids.filter(id => labels.some(label => label.id === id))
+  const parents = filter.parent_ids.filter(id => epics.some(epic => epic.id === id))
   const now = Date.now()
 
   function isDue(card: Card) {
@@ -29,6 +30,7 @@ export function cardMatcher(filter: CardFilter, boardKey: string, people: Person
       && (!wanted.length || card.label_ids.some(id => wanted.includes(id)))
       && (!filter.types.length || filter.types.includes(card.type))
       && (!filter.priorities.length || filter.priorities.includes(card.priority))
+      && (!parents.length || parents.includes(card.parent_id ?? ''))
       && isDue(card)
   }
 }

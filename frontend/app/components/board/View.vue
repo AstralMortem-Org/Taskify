@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import draggable from 'vuedraggable'
-import type { BoardDetail, BoardList, PublicBoard } from '~/types/api'
+import type { BoardDetail, BoardList, Card, PublicBoard } from '~/types/api'
 
 const props = defineProps<{ board: PublicBoard | BoardDetail, readonly?: boolean }>()
-const { archive, filter, people, addList, saveListPosition, startMove, endMove, loadArchive } = useBoard()
+const { aside, plan, filter, people, addList, saveListPosition, startMove, endMove, loadAside } = useBoard()
 const attempt = useErrorToast()
 const toast = useToast()
 const route = useRoute()
@@ -14,17 +14,33 @@ function onChange(event: { moved?: { element: BoardList } }) {
   if (list) attempt(() => saveListPosition(list))
 }
 
+const isMember = computed(() => 'people' in props.board)
+const isPlanning = computed(() => isMember.value && route.query.view === 'backlog')
+const sprint = computed(() => 'sprints' in props.board ? props.board.sprints.find(sprint => sprint.status === 'active') : undefined)
+const views = [
+  { label: 'Board', icon: 'i-lucide-square-kanban', view: undefined },
+  { label: 'Backlog', icon: 'i-lucide-list-ordered', view: 'backlog' }
+]
+
 // The address names the open card (?card=42), so that it can be shared.
 const opened = computed(() => {
   const number = Number(route.query.card)
-  for (const list of number ? props.board.lists : []) {
+  if (!number) return null
+  if (isPlanning.value) {
+    const planned = withList(plan.value.find(card => card.number === number))
+    if (planned) return planned
+  }
+  for (const list of props.board.lists) {
     const card = list.cards.find(card => card.number === number)
     if (card) return { list, card }
   }
-  const card = number ? archive.value.find(card => card.number === number) : undefined
+  return aside.value?.number === number ? withList(aside.value) : null
+})
+function withList(card: Card | undefined) {
   const list = card && props.board.lists.find(list => list.id === card.list_id)
   return list ? { list, card } : null
-})
+}
+
 const shown = shallowRef(opened.value) // stays while the dialog fades out
 watch(opened, (now) => {
   if (now) shown.value = now
@@ -40,14 +56,14 @@ function closeCard() {
 
 watch([() => route.query.card, opened], async ([number, found]) => {
   if (!number || found) return
-  if ('people' in props.board) await loadArchive().catch(() => {})
+  if (isMember.value) await loadAside(Number(number)).catch(() => {})
   if (opened.value || route.query.card !== number) return
   toast.add({ title: 'This card does not exist any more', color: 'error' })
   await closeCard()
 }, { immediate: true })
 
-const isMember = computed(() => 'people' in props.board)
-const matches = computed(() => isMember.value ? cardMatcher(filter.value, props.board.key, people.value, props.board.labels) : undefined)
+const matches = computed(() => isMember.value ? cardMatcher(filter.value, props.board.key, people.value, props.board.labels, 'epics' in props.board ? props.board.epics : []) : undefined)
+const cards = computed(() => isPlanning.value ? plan.value : props.board.lists.flatMap(list => list.cards))
 
 const columnStyle = computed(() => tint(props.board.background, 0.8))
 </script>
@@ -93,20 +109,63 @@ const columnStyle = computed(() => tint(props.board.background, 0.8))
         <BoardMembers />
       </div>
     </div>
+    <div
+      v-if="isMember"
+      class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3"
+    >
+      <nav
+        class="flex gap-1"
+        aria-label="Views of the board"
+      >
+        <UButton
+          v-for="item in views"
+          :key="item.label"
+          :label="item.label"
+          :icon="item.icon"
+          color="neutral"
+          :variant="route.query.view === item.view ? 'soft' : 'ghost'"
+          :aria-current="route.query.view === item.view ? 'page' : undefined"
+          :to="{ query: { view: item.view } }"
+          :active="false"
+        />
+      </nav>
+      <div
+        v-if="sprint && !isPlanning"
+        class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm"
+      >
+        <span class="font-semibold">{{ sprint.name }}</span>
+        <span
+          v-if="sprint.goal"
+          class="truncate"
+          :title="sprint.goal"
+        >{{ sprint.goal }}</span>
+        <span v-if="sprint.end_date">{{ describeDaysLeft(sprint.end_date) }}</span>
+        <BoardSprintActions
+          v-if="!readonly"
+          :sprint="sprint"
+        />
+      </div>
+    </div>
     <BoardFilters
       v-if="isMember"
+      :cards="cards"
       :matches="matches!"
       class="mb-4"
     />
 
+    <BoardBacklog
+      v-if="isPlanning"
+      :matches="matches!"
+    />
     <p
-      v-if="readonly && !board.lists.length"
+      v-else-if="readonly && !board.lists.length"
       class="py-10 text-center"
     >
       This board is empty.
     </p>
     <!-- eslint-disable-next-line vue/no-mutating-props -- the list is shared state that draggable reorders in place -->
     <draggable
+      v-if="!isPlanning"
       :list="board.lists"
       group="lists"
       item-key="id"

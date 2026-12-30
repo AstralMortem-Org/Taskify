@@ -2,7 +2,7 @@
 import type { Card, Label } from '~/types/api'
 
 const props = defineProps<{ card: Card, labels: Label[], boardKey: string }>()
-const { people } = useBoard()
+const { board, people } = useBoard()
 const route = useRoute()
 
 function open() {
@@ -15,6 +15,7 @@ function open() {
 
 const assignee = computed(() => people.value.find(person => person.id === props.card.assigned_to_id))
 const shownLabels = computed(() => props.labels.filter(label => props.card.label_ids.includes(label.id)))
+const epic = computed(() => props.card.parent_id ? board.value?.epics.find(epic => epic.id === props.card.parent_id) : undefined)
 const counts = computed(() => props.card.counts)
 const due = computed(() => props.card.due_date ? new Date(props.card.due_date) : null)
 const overdue = computed(() => !!due.value && !props.card.is_completed && due.value.getTime() < Date.now())
@@ -30,9 +31,18 @@ const overdue = computed(() => !!due.value && !props.card.is_completed && due.va
     @keydown.space.self.prevent="open"
   >
     <span
-      v-if="shownLabels.length"
+      v-if="shownLabels.length || epic"
       class="flex flex-wrap gap-1"
     >
+      <UBadge
+        v-if="epic"
+        :label="epic.title"
+        icon="i-lucide-zap"
+        color="secondary"
+        variant="subtle"
+        size="sm"
+        class="max-w-full"
+      />
       <TaskLabel
         v-for="label in shownLabels"
         :key="label.id"
@@ -52,7 +62,7 @@ const overdue = computed(() => !!due.value && !props.card.is_completed && due.va
       >{{ card.title }}</span>
     </span>
     <span
-      v-if="due || counts?.comments || counts?.attachments || counts?.checklist_total"
+      v-if="due || counts?.comments || counts?.attachments || counts?.checklist_total || counts?.subtasks_total || counts?.blocked_by"
       class="flex flex-wrap items-center gap-x-2 text-xs text-muted"
     >
       <span
@@ -66,6 +76,20 @@ const overdue = computed(() => !!due.value && !props.card.is_completed && due.va
           v-if="overdue"
           class="sr-only"
         >(overdue)</span>
+      </span>
+      <span
+        v-if="counts?.blocked_by && !card.is_completed"
+        class="flex items-center gap-1 text-error"
+        :title="`Blocked by ${countOf(counts.blocked_by, 'card')}`"
+      >
+        <UIcon name="i-lucide-octagon-minus" /> Blocked
+      </span>
+      <span
+        v-if="counts?.subtasks_total"
+        class="flex items-center gap-1"
+        :aria-label="`${counts.subtasks_done} of ${countOf(counts.subtasks_total, 'card')} inside done`"
+      >
+        <UIcon name="i-lucide-network" /> {{ counts.subtasks_done }}/{{ counts.subtasks_total }}
       </span>
       <span
         v-if="counts?.checklist_total"
@@ -101,12 +125,21 @@ const overdue = computed(() => !!due.value && !props.card.is_completed && due.va
         :class="cardPriorities[card.priority].color"
         :aria-label="`Priority: ${cardPriorities[card.priority].label}`"
       />
-      <UserAvatar
-        v-if="assignee"
-        :person="assignee"
-        size="3xs"
-        class="ml-auto"
-      />
+      <span class="ml-auto flex items-center gap-1.5">
+        <UBadge
+          v-if="card.estimate != null"
+          :label="String(card.estimate)"
+          color="neutral"
+          variant="soft"
+          size="sm"
+          :aria-label="`Estimate: ${card.estimate}`"
+        />
+        <UserAvatar
+          v-if="assignee"
+          :person="assignee"
+          size="3xs"
+        />
+      </span>
     </span>
   </div>
 </template>

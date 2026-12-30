@@ -1,9 +1,28 @@
-import type { CardComment, CardPriority, CardType, FoundCard, Label, Person } from '~/types/api'
+import type { CardComment, LinkKind, ListCategory, CardPriority, CardType, FoundCard, Label, Person } from '~/types/api'
 
 export const cardTypes: Record<CardType, { label: string, icon: string, color: string }> = {
+  epic: { label: 'Epic', icon: 'i-lucide-zap', color: 'text-secondary' },
   task: { label: 'Task', icon: 'i-lucide-square-check', color: 'text-primary' },
   story: { label: 'Story', icon: 'i-lucide-bookmark', color: 'text-success' },
-  bug: { label: 'Bug', icon: 'i-lucide-bug', color: 'text-error' }
+  bug: { label: 'Bug', icon: 'i-lucide-bug', color: 'text-error' },
+  subtask: { label: 'Subtask', icon: 'i-lucide-corner-down-right', color: 'text-primary' }
+}
+
+// Epics hold tasks, tasks hold subtasks.
+export function cardLevel(type: CardType) {
+  return type === 'epic' ? 2 : type === 'subtask' ? 0 : 1
+}
+
+export const listCategories: Record<ListCategory, { label: string, icon: string }> = {
+  todo: { label: 'To do', icon: 'i-lucide-circle' },
+  in_progress: { label: 'In progress', icon: 'i-lucide-circle-dot' },
+  done: { label: 'Done', icon: 'i-lucide-circle-check' }
+}
+
+export function describeLink(kind: LinkKind, isSource: boolean) {
+  if (kind === 'relates') return 'relates to'
+  if (kind === 'blocks') return isSource ? 'blocks' : 'is blocked by'
+  return isSource ? 'duplicates' : 'is duplicated by'
 }
 
 export const cardPriorities: Record<CardPriority, { label: string, icon: string, color: string }> = {
@@ -40,4 +59,12 @@ export function formatMoment(date: string) {
 
 export function cardLink(card: FoundCard) {
   return `/boards/${card.board_id}?card=${card.number}`
+}
+
+export function sumEstimates(cards: { estimate?: number | null }[]) {
+  return cards.reduce((sum, card) => sum + (card.estimate ?? 0), 0)
+}
+
+export function countOf(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`
 }

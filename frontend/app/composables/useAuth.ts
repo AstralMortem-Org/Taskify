@@ -91,7 +91,7 @@ export function useAuth() {
       await useApi()('/auth/logout', { method: 'POST', body: { refresh_token: refreshToken.value } }).catch(() => {})
     }
     clear()
-    clearNuxtState(['workspaces', 'boards', 'board', 'card', 'archive', 'filter', 'notifications'])
+    clearNuxtState(['workspaces', 'boards', 'board', 'card', 'archive', 'aside', 'plan', 'filter', 'notifications'])
     await navigateTo({ path: '/auth/login', query: { redirect } })
   }
 

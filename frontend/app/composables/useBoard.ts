@@ -1,10 +1,11 @@
-import type { Board, BoardDetail, BoardList, BoardRole, Card, CardFields, CardFilter, SavedView, Label, LabelFields, Person } from '~/types/api'
+import type { Board, BoardDetail, BoardList, BoardRole, Card, CardFields, CardFilter, CardType, Place, SavedView, Sprint, Label, LabelFields, Person } from '~/types/api'
 
 // Moves show on screen before the server knows of them, so a board loaded meanwhile would undo
 // them for a moment. While any is under way, refresh() waits for it to finish.
 let moving = 0
 let moves = 0
 let outdated = false
+let planLoads = 0
 
 // The board open on the board page.
 export function useBoard() {
@@ -12,6 +13,10 @@ export function useBoard() {
   const board = useState<BoardDetail | null>('board', () => null)
   // Archived cards, once somebody has asked for them.
   const archive = useState<Card[]>('archive', () => [])
+  // Cards to plan, loaded for the backlog.
+  const plan = useState<Card[]>('plan', () => [])
+  // The card open in the dialog, when it is not on the board: archived, or planned for later.
+  const aside = useState<Card | null>('aside', () => null)
   const filter = useState<CardFilter>('filter', emptyFilter)
   const people = computed(() => board.value?.people ?? [])
   const canManage = computed(() => board.value?.right === 'manage')
@@ -21,6 +26,8 @@ export function useBoard() {
     if (board.value?.id !== id) {
       board.value = null
       archive.value = []
+      plan.value = []
+      aside.value = null
       filter.value = emptyFilter()
     }
     board.value = await api<BoardDetail>(`/boards/${id}`)
@@ -58,6 +65,9 @@ export function useBoard() {
     try {
       const fresh = await api<BoardDetail>(`/boards/${id}`)
       if (board.value?.id !== id) return
+      if (aside.value) loadAside(aside.value.number).catch(() => {
+        aside.value = null
+      })
       if (moves === before) board.value = fresh
       else if (moving) outdated = true
       else await refresh()
@@ -89,9 +99,10 @@ export function useBoard() {
     board.value!.lists.push(await api<BoardList>(`/boards/${board.value!.id}/lists`, { method: 'POST', body: { title } }))
   }
 
-  async function renameList(list: BoardList, title: string) {
-    await api(`/lists/${list.id}`, { method: 'PUT', body: { title } })
-    list.title = title
+  async function editList(list: BoardList, changes: Partial<Pick<BoardList, 'title' | 'category' | 'card_limit'>>) {
+    const { title, category, card_limit } = { ...list, ...changes }
+    await api(`/lists/${list.id}`, { method: 'PUT', body: { title, category, card_limit } })
+    Object.assign(list, { title, category, card_limit })
   }
 
   async function removeList(list: BoardList) {
@@ -138,9 +149,58 @@ export function useBoard() {
     }
   }
 
-  async function removeCard(list: BoardList, card: Card) {
+  function forget(card: Card) {
+    for (const list of board.value!.lists) list.cards = list.cards.filter(item => item.id !== card.id)
+    plan.value = plan.value.filter(item => item.id !== card.id)
+    if (aside.value?.id === card.id) aside.value = null
+  }
+
+  async function removeCard(card: Card) {
     await api(`/cards/${card.id}`, { method: 'DELETE' })
-    list.cards = list.cards.filter(item => item.id !== card.id)
+    forget(card)
+  }
+
+  async function loadAside(number: number) {
+    aside.value = await api<Card>(`/boards/${board.value!.id}/cards/${number}`)
+  }
+
+  async function loadPlan() {
+    const mine = ++planLoads
+    const cards = await api<Card[]>(`/boards/${board.value!.id}/plan`)
+    if (mine === planLoads) plan.value = cards
+  }
+
+  // Straight into a sprint or the backlog, or inside another card.
+  async function addPlanned(title: string, body: Partial<Place> & { type?: CardType, parent_id?: string }, listId = board.value!.lists[0]!.id) {
+    await api<Card>(`/lists/${listId}/cards`, { method: 'POST', body: { title, ...body } })
+    await load(board.value!.id)
+  }
+
+  async function planCard(card: Card, place: Place, position?: number) {
+    await sync(api(`/cards/${card.id}/plan`, { method: 'PUT', body: { ...place, position } }))
+    if (aside.value?.id === card.id) Object.assign(aside.value, place)
+    await load(board.value!.id)
+  }
+
+  async function addSprint(name: string) {
+    await api(`/boards/${board.value!.id}/sprints`, { method: 'POST', body: { name } })
+    await load(board.value!.id)
+  }
+
+  async function editSprint(sprint: Sprint, body: Omit<Sprint, 'id' | 'status'>, start = false) {
+    await api(`/sprints/${sprint.id}`, { method: 'PUT', body })
+    if (start) await api(`/sprints/${sprint.id}/start`, { method: 'POST' })
+    await load(board.value!.id)
+  }
+
+  async function completeSprint(sprint: Sprint, moveOpenTo: string | null) {
+    await api(`/sprints/${sprint.id}/complete`, { method: 'POST', body: { move_open_to: moveOpenTo } })
+    await load(board.value!.id)
+  }
+
+  async function removeSprint(sprint: Sprint) {
+    await api(`/sprints/${sprint.id}`, { method: 'DELETE' })
+    await load(board.value!.id)
   }
 
   async function loadArchive() {
@@ -149,7 +209,7 @@ export function useBoard() {
 
   async function archiveCard(card: Card) {
     await api(`/cards/${card.id}/archive`, { method: 'POST' })
-    for (const list of board.value!.lists) list.cards = list.cards.filter(item => item.id !== card.id)
+    forget(card)
   }
 
   async function restoreCard(card: Card) {
@@ -175,19 +235,26 @@ export function useBoard() {
 
   function saveCardPosition(list: BoardList, card: Card) {
     const position = list.cards.findIndex(item => item.id === card.id)
-    return sync(api(`/cards/${card.id}/move`, { method: 'POST', body: { list_id: list.id, position } }))
+    return sync(sendMove(card, list, position))
+  }
+
+  // A column may complete the card, which makes it a new version.
+  async function sendMove(card: Card, list: BoardList, position: number) {
+    const { counts } = card
+    Object.assign(card, await api<Card>(`/cards/${card.id}/move`, { method: 'POST', body: { list_id: list.id, position } }), { counts })
   }
 
   function moveCard(card: Card, from: BoardList, to: BoardList) {
+    if (!from.cards.some(item => item.id === card.id)) return sendMove(card, to, to.cards.length) // not on the board
     from.cards = from.cards.filter(item => item.id !== card.id)
     to.cards.push(card)
     return saveCardPosition(to, card)
   }
 
   return {
-    board, archive, filter, people, canEdit, canManage, load, refresh, startMove, endMove, setVisibility, setMember, removeMember,
-    addList, renameList, removeList, saveListPosition, moveList,
+    board, archive, aside, plan, filter, people, canEdit, canManage, load, refresh, startMove, endMove, setVisibility, setMember, removeMember,
+    addList, editList, removeList, saveListPosition, moveList,
     addLabel, editLabel, removeLabel,
-    addCard, editCard, removeCard, loadArchive, archiveCard, restoreCard, removeArchived, saveView, removeView, saveCardPosition, moveCard
+    addCard, editCard, removeCard, loadAside, loadPlan, addPlanned, planCard, addSprint, editSprint, completeSprint, removeSprint, loadArchive, archiveCard, restoreCard, removeArchived, saveView, removeView, saveCardPosition, moveCard
   }
 }

@@ -2,6 +2,7 @@ import type { ApiErrorBody, Person } from '~/types/api'
 
 // For errors whose code alone does not tell the user what to do.
 const messages: Record<string, string> = {
+  another_sprint_active: 'Complete the active sprint first',
   attachment_too_large: 'Files can be up to 10 MB',
   board_is_read_only: 'You can only view this board',
   board_owner_required: 'Only people who manage this board can do that',
@@ -10,9 +11,13 @@ const messages: Record<string, string> = {
   email_not_verified: 'An account with this email exists, but the email is not confirmed. Log in with your password and confirm it in your profile first.',
   invitation_closed: 'This invitation has expired or was already used',
   invitation_for_another_email: 'This invitation was sent to another email address',
+  invalid_parent: 'Epics hold tasks, and tasks hold subtasks. A card with cards inside cannot change its level.',
   last_workspace_admin: 'A workspace needs at least one admin',
+  link_exists: 'These cards are already linked like that',
+  link_makes_cycle: 'That link would make the cards wait for each other in a circle',
   workspace_admin_required: 'Only admins of the workspace can do that',
-  workspace_not_empty: 'Delete or move the boards of this workspace first'
+  workspace_not_empty: 'Delete or move the boards of this workspace first',
+  wrong_sprint_status: 'This sprint has already been started or completed'
 }
 
 export function apiErrorMessage(err: unknown, fallback = 'Something went wrong') {
